@@ -16,7 +16,9 @@
       "minimatch": "^11.0.3",
       "hono": "^4.13.16",
       "@hono/node-server": "^2.1.6",
-      "effect": "^3.22.1"
+      "effect": "^3.22.1",
+      "cross-spawn": "^7.1.0",
+      "engine.io": "^6.6.12"
     },
     "onlyBuiltDependencies": [
       "@google/genai",
