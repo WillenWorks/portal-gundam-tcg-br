@@ -228,7 +228,7 @@ describe("auditoria de duplicados entre fontes", async () => {
 });
 
 describe("DigiLab (API oficial)", async () => {
-  const { DigilabClient, baseCode, cacheFresh, entryKey, eventTypeLabel, flattenDecklist, planTournaments, seasonFor, toEvent } = await import(
+  const { DigilabClient, rateHeaders, baseCode, cacheFresh, entryKey, eventTypeLabel, flattenDecklist, planTournaments, seasonFor, toEvent } = await import(
     "../scripts/meta-sources/digilab.mjs"
   );
   const card = (card_id, count) => ({ card_id, count });
@@ -318,7 +318,6 @@ describe("DigiLab (API oficial)", async () => {
       () => Promise.resolve(new Response("{}", { status: 429, headers: { "retry-after": "7" } })),
       () => Promise.resolve(Response.json({ data: [1] })),
       () => Promise.resolve(new Response("{}", { status: 404 })),
-      () => Promise.resolve(new Response("{}", { status: 403 })),
     ];
     const seen = [];
     const slept = [];
@@ -334,11 +333,47 @@ describe("DigiLab (API oficial)", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await api.get("/tournaments?page=1")).toEqual({ data: [1] });
     expect(await api.get("/tournament/9")).toBeNull();
-    await expect(api.get("/tournament/9")).rejects.toThrow(/chave recusada/);
     log.mockRestore();
     expect(seen[0]).toEqual(["https://gundam.digilab.cards/api/tournaments?page=1", "k"]);
     expect(slept).toContain(7_000);
-    expect(api.requests).toBe(5);
+    expect(api.requests).toBe(4);
+  });
+
+  const client = (replies) =>
+    new DigilabClient({ key: "k", cacheDir: ".", fetchImpl: () => replies.shift()(), sleep: async () => {} });
+
+  it("cliente: 403 limpo da API é chave recusada e para na hora, com o corpo no erro", async () => {
+    const api = client([() => Promise.resolve(Response.json({ message: "Invalid API key" }, { status: 403 }))]);
+    await expect(api.get("/tournaments")).rejects.toThrow(/chave recusada \(HTTP 403\).*Invalid API key/);
+    expect(api.requests).toBe(1);
+  });
+
+  it("cliente: 403 depois de 429 é bloqueio do IP — espera e tenta de novo (02/12/2026)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const api = client([
+      () => Promise.resolve(new Response("{}", { status: 429 })),
+      () => Promise.resolve(new Response("{}", { status: 403 })),
+      () => Promise.resolve(Response.json({ data: [2] })),
+    ]);
+    expect(await api.get("/tournaments")).toEqual({ data: [2] });
+    const blocked = client(Array.from({ length: 5 }, (_, i) => () => Promise.resolve(new Response("{}", { status: i ? 403 : 429 }))));
+    await expect(blocked.get("/tournaments")).rejects.toThrow(/bloqueado \(HTTP 403 depois de 429\).*não a chave/);
+    log.mockRestore();
+  });
+
+  it("cabeçalhos de limite/cota vão para o log", () => {
+    const res = new Response("{}", { headers: { "x-ratelimit-remaining": "0", "retry-after": "30", server: "x" } });
+    expect(rateHeaders(res)).toBe("retry-after=30 x-ratelimit-remaining=0");
+    expect(rateHeaders(new Response("{}"))).toBe("sem cabeçalhos de limite");
+  });
+
+  it("cliente: página de firewall (HTML/cf-ray) no 403 também é bloqueio, não chave", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const page = () =>
+      Promise.resolve(new Response("<html>Access denied</html>", { status: 403, headers: { "content-type": "text/html", "cf-ray": "abc" } }));
+    const api = client([page, () => Promise.resolve(Response.json({ data: [] }))]);
+    expect(await api.get("/tournaments")).toEqual({ data: [] });
+    log.mockRestore();
   });
 });
 
