@@ -3,7 +3,7 @@
 // Os dados são carregados uma vez e ficam em memória por CACHE_TTL_MS: as importações rodam em outro processo
 // (workflow), então o site passa a mostrar torneios novos em até 5 minutos.
 import { timingSafeEqual } from "node:crypto";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
 import { deriveStateFromCity } from "./services/regionalMetaService.ts";
 import {
@@ -34,7 +34,16 @@ const TAREFAS = ["auditoria", "impressoes", "faq", "relacoes", "torneios", "digi
 let cache: { at: number; index: VedaIndex } | null = null;
 let loading: Promise<VedaIndex> | null = null;
 
+/**
+ * Lê tudo num só instantâneo do banco (transação REPEATABLE READ): a importação de torneios reescreve cada evento
+ * (apaga inscrições e listas e recria), e leituras soltas durante ela pegavam inscrições apontando para listas já
+ * apagadas — o índice saía sem parte dos eventos e o Zero System exportou a GD04 com 96 listas a menos (03/12/2026).
+ */
 export async function loadVedaData(prisma: PrismaClient): Promise<VedaData> {
+  return prisma.$transaction((tx) => readVedaData(tx), { isolationLevel: "RepeatableRead", maxWait: 10_000, timeout: 120_000 });
+}
+
+async function readVedaData(prisma: Prisma.TransactionClient): Promise<VedaData> {
   const [seasons, tournaments, entries] = await Promise.all([
     prisma.season.findMany({ orderBy: { startDate: "asc" }, select: { code: true, name: true, isCurrent: true } }),
     prisma.tournament.findMany({
