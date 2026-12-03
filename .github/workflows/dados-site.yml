@@ -4,6 +4,8 @@
 # O agendamento diário só coleta torneios e só grava se a variável DADOS_APLICAR_AGENDADO = true.
 # Torneios: Egman + DigiLab pela API oficial (mundo todo; segredo DIGILAB_API_KEY), incremental: só monta o que o
 # site ainda não tem ou foi importado há menos de 21 dias; a carga inicial termina em 2–3 dias (prazo por execução).
+# Se a API da DigiLab falhar (429/403 no IP do runner, 02/12/2026), a coleta da Egman segue e o job digilab-retry
+# repete a DigiLab noutra máquina (outro IP) depois de uma pausa; a execução só fica vermelha se as duas falharem.
 # "digilab" roda só a API; "digilab-br" é o plano B por páginas públicas (só Brasil), para quando a API falhar.
 # Depois de gravar, o job zero-system regenera os núcleos de arquétipo do bot (fixtures/metaCores.ts) com todas as
 # fontes e abre/atualiza o PR "auto/zero-system-meta" para a dev quando o meta mudou.
@@ -40,6 +42,8 @@ jobs:
   coletar:
     runs-on: ubuntu-latest
     timeout-minutes: 170
+    outputs:
+      digilab: ${{ steps.digilab.outcome }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -72,8 +76,17 @@ jobs:
           path: .cache/digilab-api
           key: digilab-api-${{ github.run_id }}
           restore-keys: digilab-api-
-      - name: Torneios da DigiLab (API oficial, mundo todo, incremental)
+      - name: Teste da API da DigiLab (IP do runner, chave e cota)
         if: env.TAREFA == 'digilab' || env.TAREFA == 'torneios' || env.TAREFA == 'tudo'
+        continue-on-error: true
+        env:
+          DIGILAB_API_KEY: ${{ secrets.DIGILAB_API_KEY }}
+        run: node scripts/meta-sources/digilab.mjs --probe
+      - name: Torneios da DigiLab (API oficial, mundo todo, incremental)
+        id: digilab
+        if: env.TAREFA == 'digilab' || env.TAREFA == 'torneios' || env.TAREFA == 'tudo'
+        # falha aqui não derruba a Egman: o job digilab-retry tenta de novo noutra máquina
+        continue-on-error: true
         env:
           DIGILAB_API_KEY: ${{ secrets.DIGILAB_API_KEY }}
         run: >-
@@ -98,14 +111,63 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  producao:
+  # DigiLab de novo noutra máquina (cada job do GitHub pega um runner novo, em geral com outro IP), depois de uma pausa
+  # para o limite da API esfriar. Só roda se a DigiLab falhou no coletar.
+  digilab-retry:
     needs: coletar
+    if: needs.coletar.outputs.digilab == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - name: Pausa para o limite da API esfriar
+        run: sleep 300
+      - name: Respostas da API da DigiLab (guardadas entre execuções)
+        uses: actions/cache@v6
+        with:
+          path: .cache/digilab-api
+          key: digilab-api-${{ github.run_id }}-retry
+          restore-keys: digilab-api-
+      - name: Teste da API da DigiLab (IP do runner, chave e cota)
+        continue-on-error: true
+        env:
+          DIGILAB_API_KEY: ${{ secrets.DIGILAB_API_KEY }}
+        run: node scripts/meta-sources/digilab.mjs --probe
+      - name: Torneios da DigiLab (segunda tentativa, outro runner)
+        env:
+          DIGILAB_API_KEY: ${{ secrets.DIGILAB_API_KEY }}
+        run: >-
+          node scripts/meta-sources/digilab.mjs --out=payload/events-digilab.json --cache=.cache/digilab-api
+          --known=https://anaheimhub.com --max-minutes=90
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dados-site-digilab
+          path: payload/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  producao:
+    needs: [coletar, digilab-retry]
+    # roda mesmo se a DigiLab falhou de vez (a Egman não se perde); não roda se o coletar falhou
+    if: always() && needs.coletar.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: dados-site-coleta
+          path: payload
+        continue-on-error: true
+      - name: DigiLab da segunda tentativa (se houve)
+        if: needs.digilab-retry.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: dados-site-digilab
           path: payload
         continue-on-error: true
       - run: mkdir -p payload && ls -la payload
@@ -162,7 +224,8 @@ jobs:
     needs: producao
     # (env não existe no if de job: a mesma regra do APLICAR/TAREFA lá de cima)
     if: >-
-      ((github.event_name == 'workflow_dispatch' && inputs.aplicar) || (github.event_name == 'schedule' && vars.DADOS_APLICAR_AGENDADO == 'true'))
+      always() && needs.producao.result == 'success'
+      && ((github.event_name == 'workflow_dispatch' && inputs.aplicar) || (github.event_name == 'schedule' && vars.DADOS_APLICAR_AGENDADO == 'true'))
       && contains(fromJSON('["torneios","digilab","tudo"]'), inputs.tarefa || 'torneios')
     runs-on: ubuntu-latest
     timeout-minutes: 30

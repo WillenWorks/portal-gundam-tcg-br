@@ -28,6 +28,7 @@ const MIN_INTERVAL_MS = 1_100;
 const PER_PAGE = 100;
 const REFRESH_DAYS = 21;
 const MAX_ATTEMPTS = 5;
+const BLOCK_WAIT_MS = 60_000;
 const DAY_MS = 86_400_000;
 
 /** Formatos que não são torneio de construído de temporada (Edition Beta, pré-lançamento do GD01) */
@@ -122,11 +123,29 @@ export function cacheFresh(entry, eventDate, now, refreshDays = REFRESH_DAYS) {
   return settled || now - Date.parse(entry.fetchedAt) < DAY_MS;
 }
 
+/** o que veio numa recusa (401/403): trecho do corpo e cabeçalhos que ajudam a separar chave inválida de firewall */
+/** cabeçalhos de limite/cota que a API mandar (X-RateLimit-*, Retry-After…), para o log */
+export function rateHeaders(res) {
+  const found = [...res.headers].filter(([name]) => /rate-?limit|quota|retry-after/i.test(name));
+  return found.length ? found.map(([name, value]) => `${name}=${value}`).join(" ") : "sem cabeçalhos de limite";
+}
+
+export async function refusalDetail(res) {
+  const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim();
+  const type = res.headers.get("content-type") ?? "";
+  const server = res.headers.get("server") ?? "";
+  const ray = res.headers.get("cf-ray");
+  const firewall = Boolean(ray) || /html/i.test(type) || /cloudflare|access denied|blocked|captcha/i.test(body);
+  const parts = [`server=${server || "?"}`, `content-type=${type || "?"}`, ray && `cf-ray=${ray}`, rateHeaders(res), `corpo="${body.slice(0, 300)}"`];
+  return { firewall, text: parts.filter(Boolean).join(" ") };
+}
+
 export class DigilabClient {
   constructor({ key, cacheDir, deadline = Infinity, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
     Object.assign(this, { key, cacheDir, deadline, fetchImpl, sleep });
     this.requests = 0;
     this.last = 0;
+    this.limited = false; // já levou 429 nesta execução
   }
 
   get outOfTime() {
@@ -151,11 +170,24 @@ export class DigilabClient {
         continue;
       }
       if (res.status === 404) return null;
-      if (res.status === 401 || res.status === 403) throw new Error(`[digilab] chave recusada (HTTP ${res.status}) — conferir o segredo DIGILAB_API_KEY`);
+      if (res.status === 401 || res.status === 403) {
+        const detail = await refusalDetail(res);
+        // 403 logo depois de 429 (ou página de firewall) é bloqueio do IP do runner, não chave inválida (02/12/2026):
+        // espera mais e tenta de novo; só a recusa "limpa" da API para na hora.
+        const blocked = res.status === 403 && (this.limited || detail.firewall);
+        if (!blocked) throw new Error(`[digilab] chave recusada (HTTP ${res.status}) — conferir o segredo DIGILAB_API_KEY · ${detail.text}`);
+        if (attempt === MAX_ATTEMPTS)
+          throw new Error(`[digilab] ${pathname}: bloqueado (HTTP 403${this.limited ? " depois de 429" : ""}) — provável limite/firewall do IP do runner, não a chave · ${detail.text}`);
+        const ms = BLOCK_WAIT_MS * attempt;
+        console.log(`[digilab] ${pathname}: HTTP 403 (bloqueio, não a chave), aguardando ${Math.round(ms / 1000)}s · ${detail.text}`);
+        await this.sleep(ms);
+        continue;
+      }
+      if (res.status === 429) this.limited = true;
       if (res.status === 429 || res.status >= 500) {
         const retry = Number(res.headers.get("retry-after"));
         const ms = res.status === 429 && retry > 0 ? retry * 1_000 : 2 ** attempt * 1_000;
-        console.log(`[digilab] ${pathname}: HTTP ${res.status}, aguardando ${Math.round(ms / 1000)}s`);
+        console.log(`[digilab] ${pathname}: HTTP ${res.status}, aguardando ${Math.round(ms / 1000)}s · ${rateHeaders(res)}`);
         await this.sleep(ms);
         continue;
       }
@@ -209,6 +241,20 @@ async function knownTournaments(siteUrl) {
   return known;
 }
 
+/**
+ * --probe: uma requisição só, para ver antes da coleta se o IP do runner e a chave passam e quanto resta da cota.
+ * Sai com 0 se a API respondeu 200 e 2 se não (o workflow só registra; quem decide é a coleta).
+ */
+async function probe(key) {
+  const ip = await fetch("https://api.ipify.org").then((r) => (r.ok ? r.text() : "?"), () => "?");
+  const res = await fetch(`${API}/tournaments?page=1&per_page=1`, {
+    headers: { "X-API-Key": key, Accept: "application/json", "User-Agent": "AnaheimHub/1.0 (+https://anaheimhub.com)" },
+  }).catch((error) => ({ ok: false, status: error.cause?.code ?? error.message, headers: new Headers() }));
+  const detail = res.ok ? rateHeaders(res) : typeof res.text === "function" ? (await refusalDetail(res)).text : rateHeaders(res);
+  console.log(`[digilab] teste: IP do runner ${ip} · HTTP ${res.status} · ${detail}`);
+  if (!res.ok) process.exitCode = 2;
+}
+
 async function main() {
   const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? "true"]));
   const key = process.env.DIGILAB_API_KEY;
@@ -216,6 +262,7 @@ async function main() {
     console.log("[digilab] DIGILAB_API_KEY ausente — coleta pulada");
     return;
   }
+  if (args.probe) return probe(key);
   const out = path.resolve(String(args.out ?? "payload/events-digilab.json"));
   const cacheDir = path.resolve(String(args.cache ?? ".cache/digilab-api"));
   const since = String(args.since ?? SEASONS[0].startDate);
