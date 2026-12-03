@@ -2,6 +2,8 @@
  * Baixa do site as listas de torneio de TODAS as fontes já importadas (Egman, DigiLab, reportes) no formato meta-raw,
  * o mesmo da coleta da Egman, para gerar os núcleos de arquétipo e os pools do bot com tudo o que temos.
  * Usa a rota /api/veda/export/lists, protegida pelo token DADOS_TOKEN (segredo do Actions e .env da VPS).
+ * Antes, descarta o cache do site (/api/admin/dados/cache/limpar): o índice fica 5 min em memória e, logo depois de
+ * uma importação, ainda pode ser o de antes dela (ou, antes da leitura em transação, um pego no meio dela — 03/12/2026).
  *
  *   DADOS_TOKEN=… node scripts/meta-sources/site-export.mjs --site=https://anaheimhub.com --out=meta-raw-site.json
  *   node scripts/gundam-meta-cores.mjs --raw=meta-raw-site.json      # regenera fixtures/metaCores.ts (no runner)
@@ -16,6 +18,18 @@ const token = process.env.DADOS_TOKEN;
 if (!token) {
   console.error("[site-export] DADOS_TOKEN ausente");
   process.exit(2);
+}
+
+// Cache novo: sem isso a exportação pode sair do índice montado antes (ou durante) a importação que acabou de rodar.
+try {
+  const clear = await fetch(`${site}/api/admin/dados/cache/limpar`, {
+    method: "POST",
+    headers: { "X-Dados-Token": token },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!clear.ok) console.warn(`[site-export] não consegui limpar o cache do site (HTTP ${clear.status}) — a exportação pode vir do índice anterior`);
+} catch (error) {
+  console.warn(`[site-export] não consegui limpar o cache do site (${error.cause?.code ?? error.message}) — a exportação pode vir do índice anterior`);
 }
 
 const query = new URLSearchParams();

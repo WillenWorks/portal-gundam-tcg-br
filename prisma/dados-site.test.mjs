@@ -378,7 +378,7 @@ describe("DigiLab (API oficial)", async () => {
 });
 
 describe("Zero System: diff dos núcleos de arquétipo", async () => {
-  const { diffMetaCores, parseFixture } = await import("../scripts/meta-cores-diff.mjs");
+  const { closedFormats, diffMetaCores, parseFixture } = await import("../scripts/meta-cores-diff.mjs");
   const file = (formats, generatedAt = "2026-10-10") => `export const META_CORES: MetaCoreFile = ${JSON.stringify({ generatedAt, source: "x", formats })};\n`;
 
   it("ignora a data de geração e aponta a temporada que mudou", () => {
@@ -388,5 +388,30 @@ describe("Zero System: diff dos núcleos de arquétipo", async () => {
     expect(d.changed).toBe(true);
     expect(d.rows[0]).toBe("| GD05 | 10 → 40 | 2 → 9 | 1 → 2 | **mudou** |");
     expect(parseFixture("sem fixture")).toBeNull();
+  });
+
+  const seasons = {
+    seasons: [
+      { code: "GD04", startDate: "2026-04-24" },
+      { code: "GD05", startDate: "2026-07-24" },
+      { code: "GD06", startDate: "2026-10-30" },
+    ],
+    slices: [{ id: "GD05.5", format: "GD05", since: "2026-09-25" }],
+  };
+
+  it("temporadas encerradas: as anteriores à mais recente aberta, com os recortes delas", () => {
+    expect([...closedFormats(seasons, "2026-12-03")].sort()).toEqual(["GD04", "GD05", "GD05.5"]);
+    expect([...closedFormats(seasons, "2026-10-01")].sort()).toEqual(["GD04"]);
+  });
+
+  it("temporada encerrada que perde listas ou eventos é sinal de exportação incompleta (GD04, 03/12/2026)", () => {
+    const closed = closedFormats(seasons, "2026-12-03");
+    const before = parseFixture(file({ GD04: { lists: 1148, events: 91, archetypes: [] }, GD06: { lists: 1124, events: 67, archetypes: [] } }));
+    const bad = diffMetaCores(before, parseFixture(file({ GD04: { lists: 1052, events: 78, archetypes: [] }, GD06: { lists: 1142, events: 70, archetypes: [] } })), closed);
+    expect(bad.shrunk).toEqual(["GD04"]);
+    expect(bad.rows[0]).toContain("perdeu dados");
+    const ok = diffMetaCores(before, parseFixture(file({ GD04: { lists: 1150, events: 91, archetypes: [] }, GD06: { lists: 1100, events: 66, archetypes: [] } })), closed);
+    expect(ok.shrunk).toEqual([]); // a temporada atual pode oscilar (fontes duplicadas trocadas)
+    expect(ok.changed).toBe(true);
   });
 });

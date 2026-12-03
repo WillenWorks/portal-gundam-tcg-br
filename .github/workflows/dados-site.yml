@@ -253,7 +253,14 @@ jobs:
           GH_TOKEN: ${{ secrets.ACTIONS_PR_TOKEN || github.token }}
         run: |
           if git diff --quiet -- src/modules/simulator/fixtures/metaCores.ts; then echo "metaCores sem mudança"; exit 0; fi
-          if node scripts/meta-cores-diff.mjs --base=HEAD >> "$GITHUB_STEP_SUMMARY"; then echo "só a data mudou"; exit 0; fi
+          # 0 = só a data mudou · 1 = meta mudou (PR) · 2 = temporada encerrada perdeu listas: exportação incompleta, sem PR
+          rc=0; node scripts/meta-cores-diff.mjs --base=HEAD >> "$GITHUB_STEP_SUMMARY" || rc=$?
+          if [ "$rc" = 0 ]; then echo "só a data mudou"; exit 0; fi
+          if [ "$rc" = 2 ]; then
+            echo "::error::temporada encerrada perdeu listas/eventos no meta novo (ver o resumo do run) — provável exportação incompleta do site; PR não aberto/atualizado"
+            exit 1
+          fi
+          if [ "$rc" != 1 ]; then exit "$rc"; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B auto/zero-system-meta
