@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+/*
+ * Onda de treino do Zero System (uma coleção por vez, acumulando: GD01 → GD02 → …).
+ *
+ *   node scripts/train/wave.mjs selfplay --pool=pool.json --shard=0/16 --games=4 --seed=1 [--net=campeao.json] --out=dir
+ *   node scripts/train/wave.mjs fit      --data=dir --out=net.json [--epochs=8] [--init=campeao.json]
+ *   node scripts/train/wave.mjs gate     --pool=pool.json --net=net.json --shard=0/16 --games=2 --seed=900 --out=gate-0.json
+ *   node scripts/train/wave.mjs report   --gate=dir --out=resumo.json [--min=0.52]
+ *
+ * selfplay: partidas entre todos os pares do pool (fatia `shard`), gravando posições amostradas das DUAS visões com o
+ *   resultado final (+1 venceu, -1 perdeu). Sem campeão, joga a heurística normal com ruído; com campeão (`--net`),
+ *   metade dos assentos joga a policy de valor com exploração (iteração de especialista: o campeão gera os dados do
+ *   próximo). Features quantizadas em bytes (x100) pra caber muito dado no artefato.
+ * fit: MLP de valor (tfjs) → pesos no formato `ValueNet` (JSON) que o bot avalia em JS puro.
+ * gate: policy de valor contra a heurística normal, assentos alternados — o portão da onda.
+ * report: junta os shards do gate, taxa de vitória com intervalo de confiança, aprovado/reprovado.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { register } from "tsx/esm/api";
+
+register();
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const sim = (p) => pathToFileURL(path.join(ROOT, "src/modules/simulator", p)).href;
+
+function parseArgs(argv) {
+  const [cmd, ...rest] = argv;
+  const args = { cmd };
+  for (const a of rest) {
+    const m = /^--([^=]+)(?:=(.*))?$/.exec(a);
+    if (m) args[m[1]] = m[2] ?? true;
+  }
+  return args;
+}
+
+function shardOf(spec) {
+  const [i, n] = String(spec ?? "0/1").split("/").map(Number);
+  if (!(n >= 1 && i >= 0 && i < n)) throw new Error(`--shard inválido: ${spec}`);
+  return { i, n };
+}
+
+/** rng determinístico (mulberry32) — o plano e a amostragem não dependem do Math.random */
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+async function engine() {
+  const { resolvePool, opts } = await import(pathToFileURL(path.join(ROOT, "scripts/lib/matchupRunner.mjs")).href);
+  const setup = await import(sim("engine/setup.ts"));
+  const legal = await import(sim("engine/legalActions.ts"));
+  const actions = await import(sim("engine/actions.ts"));
+  const view = await import(sim("engine/viewState.ts"));
+  const rng = await import(sim("engine/rng.ts"));
+  const features = await import(sim("engine/bot/features.ts"));
+  const vocabMod = await import(sim("engine/bot/cardVocab.ts"));
+  const heuristic = await import(sim("engine/bot/heuristicPolicy.ts"));
+  const vp = await import(sim("engine/bot/valuePolicy.ts"));
+  const vocab = vocabMod.makeCardVocab(opts.specs);
+  return { resolvePool, opts, setup, legal, actions, view, rng, features, heuristic, vp, vocab };
+}
+
+/** pares (a ≤ b, espelho incluso) × partidas, com seed e assento fixos; `shard` fica com o índice i, i+n, … */
+function planGames(nDecks, gamesPerPair, seed, shard) {
+  const plan = [];
+  let k = 0;
+  for (let a = 0; a < nDecks; a++) {
+    for (let b = a; b < nDecks; b++) {
+      for (let g = 0; g < gamesPerPair; g++, k++) {
+        if (k % shard.n !== shard.i) continue;
+        plan.push({ a: g % 2 ? b : a, b: g % 2 ? a : b, seed: seed * 100003 + k });
+      }
+    }
+  }
+  return plan;
+}
+
+const MAX_TURNS = 40;
+const MAX_STEPS = 6000;
+
+/** joga uma partida; `onState(state)` é chamado antes de cada decisão. Devolve o vencedor (ou null). */
+function playGame(E, deckA, deckB, seed, policyA, policyB, onState) {
+  const rng = E.rng.createRng((seed ^ 0x5eed1234) >>> 0);
+  let state = E.setup.createGame(deckA, deckB, { seed, firstPlayer: seed % 2 ? "B" : "A", interactiveMulligan: true });
+  for (let step = 0; step < MAX_STEPS && !state.gameOver; step++) {
+    if (state.turnNumber > MAX_TURNS) return null;
+    const owner = E.legal.actionOwner(state);
+    if (!owner) return null;
+    const legal = E.legal.enumerateLegalActions(state, owner, E.opts.specs, { predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver });
+    if (legal.length === 0) return null;
+    onState?.(state);
+    const policy = owner === "A" ? policyA : policyB;
+    const action = policy(E.view.viewStateFor(state, owner), legal, rng);
+    state = E.actions.applyPlayerAction(state, owner, action, E.opts.specs, E.opts.predicateResolver, E.opts.targetFilterResolver);
+  }
+  return state.gameOver ? state.gameOver.winner ?? null : null;
+}
+
+function loadNet(file) {
+  return file ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+}
+
+function valuePol(E, net, explore, margin) {
+  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin });
+}
+
+/** heurística normal com ruído (ε de jogada aleatória) — dá variedade ao dataset da 1ª onda */
+function noisyHeuristic(E, eps) {
+  const base = E.heuristic.heuristicPolicy({ level: "normal" });
+  return (view, legal, rng) => (rng() < eps ? legal[Math.floor(rng() * legal.length)] : base(view, legal, rng));
+}
+
+const Q = 100; // quantização das features: byte = round(x * Q), x em [0, 2.55]
+
+async function selfplay(args) {
+  const E = await engine();
+  const decks = E.resolvePool(args.pool);
+  const shard = shardOf(args.shard);
+  const plan = planGames(decks.length, Number(args.games ?? 2), Number(args.seed ?? 1), shard);
+  const net = loadNet(args.net);
+  const sample = Number(args.sample ?? 0.15);
+  const outDir = args.out ?? "wave-data";
+  fs.mkdirSync(outDir, { recursive: true });
+  const F = E.features.FEATURE_SIZE;
+  const rows = [];
+  const labels = [];
+  const t0 = Date.now();
+  let played = 0;
+  let decided = 0;
+  for (const g of plan) {
+    const r = mulberry(g.seed ^ 0x9e3779b9);
+    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1) : noisyHeuristic(E, 0.05));
+    const pending = [];
+    let winner = null;
+    try {
+      winner = playGame(E, decks[g.a].build(), decks[g.b].build(), g.seed, mk(), mk(), (state) => {
+        if (r() >= sample) return;
+        for (const seat of ["A", "B"]) {
+          const f = E.features.extractFeatures(E.view.viewStateFor(state, seat), seat, E.vocab);
+          const q = new Uint8Array(F);
+          for (let i = 0; i < F; i++) q[i] = Math.max(0, Math.min(255, Math.round(f[i] * Q)));
+          pending.push({ q, seat });
+        }
+      });
+    } catch (err) {
+      console.warn(`[wave] partida ${g.seed} abortada: ${err instanceof Error ? err.message : err}`);
+    }
+    played++;
+    if (winner) {
+      decided++;
+      for (const p of pending) {
+        rows.push(p.q);
+        labels.push(p.seat === winner ? 1 : -1);
+      }
+    }
+    if (played % 20 === 0) console.log(`[wave] shard ${shard.i}/${shard.n}: ${played}/${plan.length} partidas, ${rows.length} amostras, ${((Date.now() - t0) / played / 1000).toFixed(2)} s/partida`);
+  }
+  const buf = Buffer.alloc(rows.length * F);
+  rows.forEach((q, i) => buf.set(q, i * F));
+  const base = path.join(outDir, `shard-${shard.i}`);
+  fs.writeFileSync(`${base}.bin`, buf);
+  fs.writeFileSync(`${base}.json`, JSON.stringify({ featureSize: F, quant: Q, rows: rows.length, labels, games: played, decided, seconds: Math.round((Date.now() - t0) / 1000) }));
+  console.log(`[wave] shard ${shard.i}/${shard.n}: ${played} partidas (${decided} decididas), ${rows.length} amostras em ${Math.round((Date.now() - t0) / 1000)} s`);
+}
+
+async function fit(args) {
+  const { loadTf } = await import("./tf.mjs");
+  const { tf, backend } = await loadTf();
+  const dir = args.data ?? "wave-data";
+  const metas = fs.readdirSync(dir).filter((f) => /^shard-\d+\.json$/.test(f)).sort();
+  if (!metas.length) throw new Error(`nenhum shard em ${dir}`);
+  let F = 0;
+  const chunks = [];
+  const labels = [];
+  for (const m of metas) {
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, m), "utf8"));
+    F = meta.featureSize;
+    chunks.push({ buf: fs.readFileSync(path.join(dir, m.replace(/\.json$/, ".bin"))), rows: meta.rows, quant: meta.quant });
+    labels.push(...meta.labels);
+  }
+  const N = labels.length;
+  console.log(`[wave] fit: ${N} amostras × ${F} features (${metas.length} shards), backend ${backend}`);
+  const X = new Float32Array(N * F);
+  let off = 0;
+  for (const c of chunks) {
+    for (let i = 0; i < c.rows * F; i++) X[off + i] = c.buf[i] / c.quant;
+    off += c.rows * F;
+  }
+  // embaralha (determinístico) e separa 10% pra validação
+  const order = Array.from({ length: N }, (_, i) => i);
+  const r = mulberry(12345);
+  for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const Xs = new Float32Array(N * F);
+  const Ys = new Float32Array(N);
+  order.forEach((src, dst) => { Xs.set(X.subarray(src * F, src * F + F), dst * F); Ys[dst] = labels[src]; });
+
+  const hidden = String(args.hidden ?? "128,64").split(",").map(Number);
+  const model = tf.sequential();
+  hidden.forEach((u, i) => model.add(tf.layers.dense({ units: u, activation: "relu", inputShape: i === 0 ? [F] : undefined, kernelRegularizer: tf.regularizers.l2({ l2: 1e-5 }) })));
+  model.add(tf.layers.dense({ units: 1, activation: "tanh" }));
+  model.compile({ optimizer: tf.train.adam(Number(args.lr ?? 1e-3)), loss: "meanSquaredError" });
+  const init = loadNet(args.init);
+  if (init && init.featureSize === F && init.layers.length === model.layers.length) {
+    model.layers.forEach((l, i) => l.setWeights([tf.tensor2d(Array.from(init.layers[i].w), [init.layers[i].inSize, init.layers[i].outSize]), tf.tensor1d(Array.from(init.layers[i].b))]));
+    console.log("[wave] fit: partindo do campeão");
+  }
+  const xs = tf.tensor2d(Xs, [N, F]);
+  const ys = tf.tensor2d(Ys, [N, 1]);
+  const hist = await model.fit(xs, ys, { epochs: Number(args.epochs ?? 8), batchSize: Number(args.batch ?? 256), validationSplit: 0.1, shuffle: true, verbose: 0,
+    callbacks: { onEpochEnd: (e, logs) => console.log(`[wave] época ${e + 1}: loss ${logs.loss.toFixed(4)} val ${logs.val_loss.toFixed(4)}`) } });
+  const layers = model.layers.map((l, i) => {
+    const [k, b] = l.getWeights();
+    return { w: Array.from(k.dataSync()), b: Array.from(b.dataSync()), inSize: k.shape[0], outSize: k.shape[1], act: i === model.layers.length - 1 ? "tanh" : "relu" };
+  });
+  const val = hist.history.val_loss.at(-1);
+  const net = { featureSize: F, layers, meta: { samples: N, epochs: Number(args.epochs ?? 8), valLoss: val, wave: args.wave ?? null, date: new Date().toISOString() } };
+  fs.writeFileSync(args.out ?? "value-net.json", JSON.stringify(net));
+  console.log(`[wave] fit: rede salva em ${args.out ?? "value-net.json"} (val_loss ${val.toFixed(4)}; 1.0 = chute)`);
+}
+
+async function gate(args) {
+  const E = await engine();
+  const decks = E.resolvePool(args.pool);
+  const shard = shardOf(args.shard);
+  const plan = planGames(decks.length, Number(args.games ?? 2), Number(args.seed ?? 900), shard);
+  const net = loadNet(args.net);
+  const results = [];
+  const t0 = Date.now();
+  for (const [idx, g] of plan.entries()) {
+    const valueSeat = idx % 2 ? "B" : "A";
+    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin));
+    const ph = E.heuristic.heuristicPolicy({ level: "normal" });
+    let winner = null;
+    try {
+      winner = playGame(E, decks[g.a].build(), decks[g.b].build(), g.seed, valueSeat === "A" ? pv : ph, valueSeat === "B" ? pv : ph);
+    } catch (err) {
+      console.warn(`[wave] gate ${g.seed} abortada: ${err instanceof Error ? err.message : err}`);
+    }
+    results.push({ a: decks[g.a].id, b: decks[g.b].id, seed: g.seed, valueSeat, winner, valueWon: winner === null ? null : winner === valueSeat });
+    if ((idx + 1) % 20 === 0) console.log(`[wave] gate shard ${shard.i}: ${idx + 1}/${plan.length}`);
+  }
+  fs.writeFileSync(args.out ?? `gate-${shard.i}.json`, JSON.stringify({ seconds: Math.round((Date.now() - t0) / 1000), results }));
+  const dec = results.filter((r) => r.valueWon !== null);
+  console.log(`[wave] gate shard ${shard.i}: valor venceu ${dec.filter((r) => r.valueWon).length}/${dec.length}`);
+}
+
+function report(args) {
+  const dir = args.gate ?? "gate";
+  const results = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).results);
+  const dec = results.filter((r) => r.valueWon !== null);
+  const wins = dec.filter((r) => r.valueWon).length;
+  const p = dec.length ? wins / dec.length : 0;
+  const se = dec.length ? Math.sqrt((p * (1 - p)) / dec.length) : 0;
+  const min = Number(args.min ?? 0.52);
+  const byDeck = {};
+  for (const r of dec) {
+    const deck = r.valueSeat === "A" ? r.a : r.b;
+    byDeck[deck] ??= { w: 0, n: 0 };
+    byDeck[deck].n++;
+    if (r.valueWon) byDeck[deck].w++;
+  }
+  const out = { partidas: results.length, decididas: dec.length, vitoriasValor: wins, taxa: p, ic95: [p - 1.96 * se, p + 1.96 * se], minimo: min, aprovado: p - 1.96 * se > 0.5 && p >= min, porDeck: byDeck };
+  fs.writeFileSync(args.out ?? "wave-report.json", JSON.stringify(out, null, 2));
+  const md = [
+    `## Onda de treino — portão`,
+    ``,
+    `Policy de valor × heurística normal: **${(p * 100).toFixed(1)}%** (${wins}/${dec.length}; IC95 ${(out.ic95[0] * 100).toFixed(1)}–${(out.ic95[1] * 100).toFixed(1)}%) → **${out.aprovado ? "APROVADA" : "REPROVADA"}**`,
+    ``,
+    `| deck (pilotado pela rede) | vitórias |`,
+    `|---|---|`,
+    ...Object.entries(byDeck).sort((x, y) => y[1].w / y[1].n - x[1].w / x[1].n).map(([d, s]) => `| ${d} | ${s.w}/${s.n} (${Math.round((100 * s.w) / s.n)}%) |`),
+  ].join("\n");
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+  console.log(md);
+}
+
+const args = parseArgs(process.argv.slice(2));
+const cmds = { selfplay, fit, gate, report };
+if (!cmds[args.cmd]) {
+  console.error(`uso: wave.mjs <${Object.keys(cmds).join("|")}> [--opções]`);
+  process.exit(2);
+}
+await cmds[args.cmd](args);
