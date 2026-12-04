@@ -162,12 +162,15 @@ function buildQueueEntry(
     // Lote 5 (docs/debates 2026-09-13) — GD01-023 "Discard 1 (Zeon)/(Neo Zeon) Unit card"
     // (custo com filtro): restringe os candidatos, se o spec pedir.
     const legalHandIds = choice.filter ? rawCandidates.filter((id) => matchesCardDefFilter(findCard(state, id).def, choice.filter!)) : rawCandidates;
+    // "If you discard a (Special Move) … with this effect" (GD05-097): o traço que rende o efeito extra, pra quem decide
+    const rewardTrait = /^chosenHasTrait:discard:(.+)$/.exec(spec.condition?.predicate ?? "")?.[1];
     return {
       ...entry,
       handDiscard: {
         n: choice.n,
         legalHandIds,
         label: spec.sourceText,
+        ...(rewardTrait ? { rewardTrait } : {}),
       },
     };
   }

@@ -1632,7 +1632,14 @@ export type PendingDecision =
          * recém-comprada). A escolha viaja em `resolution.targetIds` e vira
          * `ctx.targets.discard`. `discardNamed` no `effectSpec`.
          */
-        handDiscard?: { n: number; legalHandIds: string[]; cards?: CardInstance[]; label: string };
+        handDiscard?: {
+          n: number;
+          legalHandIds: string[];
+          cards?: CardInstance[];
+          label: string;
+          /** descartar carta com este traço ativa um efeito extra (GD05-097 "If you discard a (Special Move)…") */
+          rewardTrait?: string;
+        };
         /**
          * ST02-015 Saint Gabriel 【Deploy】 "look at the top 2 cards of your deck
          * and return 1 to the top and 1 to the bottom" — o jogador atribui cada

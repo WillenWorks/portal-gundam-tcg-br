@@ -7,6 +7,7 @@ import type { SelfPlayPolicy } from "../selfPlay";
 import { EffectLookahead, type EffectLookaheadConfig } from "./actionLookahead";
 import { heuristicPolicy } from "./heuristicPolicy";
 import { hasLethalLine, LETHAL_ATTACK_SCORE } from "./lethal";
+import { discardChoiceScore } from "./discardChoice";
 
 export type ZeroSystemPersona = "amuro" | "char" | "heero" | "treize" | "adaptive";
 
@@ -505,7 +506,7 @@ function scoreZeroAction(action: LegalAction, _index: number, ctx: ZeroCtx): num
     case "resolveAbility": {
       const activated = action.resolutions.filter((r) => r.activate);
       if (activated.length === 0) return 2;
-      let score = 6 * activated.length;
+      let score = 6 * activated.length + discardChoiceScore(ctx.state, ctx.me, action);
       for (const r of activated) {
         if (r.targetIds.length > 0) {
           score += 12 * r.targetIds.length;

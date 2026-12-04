@@ -6,6 +6,7 @@ import type { Rng } from "../rng";
 import type { SelfPlayPolicy } from "../selfPlay";
 import { EffectLookahead, type EffectLookaheadConfig } from "./actionLookahead";
 import { hasLethalLine, LETHAL_ATTACK_SCORE } from "./lethal";
+import { discardChoiceScore } from "./discardChoice";
 
 /**
  * Bot heurístico (docs/44, Fase 2 — §4.1). `chooseAction` é PURA e
@@ -264,7 +265,7 @@ function scoreNormal(action: LegalAction, _index: number, ctx: Ctx): number {
     case "resolveAbility": {
       const activated = action.resolutions.filter((r) => r.activate);
       if (activated.length === 0) return 2;
-      let score = 4 * activated.length;
+      let score = 4 * activated.length + discardChoiceScore(ctx.state, ctx.me, action);
       for (const r of activated) {
         if (r.targetIds.length > 0) {
           score += 10 * r.targetIds.length;
