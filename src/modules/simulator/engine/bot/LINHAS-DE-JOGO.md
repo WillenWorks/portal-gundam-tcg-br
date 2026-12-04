@@ -1,0 +1,116 @@
+# Linhas de jogo e princípios — material para o bot
+
+Extraído de transcrições de vídeos de jogadores e criadores de conteúdo do Gundam Card Game (dez/2026).
+Cada item cita a fonte. É o material de onde saem puzzles (`engine/bot/puzzles/*`) e ajustes de avaliação.
+Itens já cobertos por puzzle estão marcados com ✅.
+
+## Fontes validadas
+
+| Canal | Inscritos | Por que usar |
+|---|---|---|
+| [Red Zone Rogue](https://youtube.com/@RedZoneRogue) | 26,5K | deck techs com linhas, Top 10 por formato; caster de mundial |
+| [TheEgman](https://youtube.com/@TheEgman) | 51,5K | tier lists e listas de torneio de todos os formatos (calibrar simulador) |
+| [AVAULT](https://youtube.com/@AVAULT) | 45,4K | "Battle Vault" (partidas narradas, 40–100K views) e guias de combo |
+| [Allonsyyy](https://youtube.com/@AllonsyyyTCG) | 6,6K | finalista de NTC; fundamentos e rankings |
+| [Talking Cards With Garrett](https://youtube.com/@TalkinCardsWithGarrett) | 2,2K | aulas de fundamentos (sequenciamento, trocas, mulligan) |
+| [Joe Curley Cards](https://youtube.com/@JoeCurleyCards) | 17,4K | coach profissional de TCG; dicas de base |
+| [VortexTCG](https://youtube.com/@VortexTCG) | 3,6K | top 16 em finais; deck profiles do GD06 |
+| [VinnyWinny_TCG](https://youtube.com/@vinnywinny_TCG) | 1,3K | guia de vencedor de NTC (MF) |
+| [p0ndskumm](https://youtube.com/@p0ndskummtcg) | 764 | guia de 1h40 de Mobile Fighter (15K views) |
+| [Grand Pilot TCG](https://youtube.com/@GrandPilotTCG) | 614 | campeão regional de Madri + 6 NTCs (SF Victory) |
+| [Canal do Beo](https://youtube.com/@CanaldoBeo) | 1K | gameplay comentado em PT-BR; juiz nível 1 Bandai |
+
+## Princípios gerais (avaliação do bot)
+
+1. **Atacar antes de gastar recursos.** Jogar cartas antes de atacar dá informação: o oponente sabe que não há
+   ping/ação vindo e bloqueia à vontade. Atacar primeiro, jogar depois (Allonsyyy, unAoVlVOPi4; Garrett, Vma5gKbT90I —
+   "Show of Resolve por último").
+2. **Só bater em escudo com propósito.** Cada escudo quebrado dá carta ao oponente (Burst / mão). Sem letal no turno
+   ou no próximo, preferir manter a Unit ativa para trocar. Garrett (9jXuq4FI1rI), Allonsyyy (unAoVlVOPi4): "monte o
+   board e vá pro letal de uma vez; não dê pilotos ao oponente".
+3. **Ordem de ataque nos escudos: pequenos primeiro.** Se um Burst gera Base ou remoção, ela acerta a Unit pequena
+   e as grandes ainda passam (Allonsyyy).
+4. **Arte da troca.** Bloquear com Unit que sobrevive e trocar de novo no turno seguinte; nunca ficar atrás em board
+   (Garrett).
+5. **Trocar no próprio termo.** Deixar o inimigo com 1 HP para que ele só tenha trocas ruins (Garrett, Wing Bird
+   mode a 1 HP).
+6. **Forçar dilema de bloqueio.** Atacar com a Unit menor primeiro para que o bloqueador seja usado, depois remover o
+   bloqueador com a Unit seguinte (Garrett, GM antes do Guncannon).
+7. **Respeitar recursos abertos do oponente** (Actions: Unforeseen Incident, Naval Bombardment, Close Combat).
+8. **Ler o trash do oponente.** Contar cópias restantes (quantos Amuro sobram) e não alimentar trash de quem escala
+   com ele (Banshee, G-Fred) — Allonsyyy ganhou top 2 de NTC assim.
+9. **Recurso EX:** guardar para subir de nível (Wing Bird mode: com EX guardado sobe 2 níveis); gastar quando a
+   curva já chegou ao topo do deck ou quando está perdendo (Joe Curley, QvzKxuIfkfs; Allonsyyy).
+10. **Link na hora certa.** Link dá ataque imediato; segurar o Link para o turno em que há troca boa. Piloto sem Link:
+    parear no turno seguinte (esconde informação, mesma janela de ataque) (Joe Curley).
+11. **Base do oponente:** atacar a Base EX sem pressionar escudos pode ser jogar a favor dele (ele repõe com Base
+    melhor). Repor a própria Base cedo se isso desenvolve o board (Joe Curley).
+12. **Se vai morrer no próximo turno, leve escudos** em vez de trocar Units (aggro vs controle) (Allonsyyy).
+13. **Planejar a curva**: saber a condição de vitória e os turnos-chave (ex.: Amuro+Gundam no 4, Kira+Aile no 5).
+14. **Bases são utilidade**, não só defesa (Archangel: atacar com bloqueadores e reativar).
+15. **Mulligan:** checar jogada para turnos 1–3 considerando ir 1º ou 2º (Garrett).
+
+## Linhas por deck
+
+### Blue/White Victory Strike Freedom (Grand Pilot, campeão Madri; 2GEaRmkLRRA)
+- Plano: early = bloqueadores; mid = Aile Strike / pacote Victory; late = Strike Freedom.
+- Strike Freedom devolve a Unit de **menor nível**: manter tokens League Militaire (base que gera token) como
+  "isca" protege suas Units do SF inimigo.
+- Victory V-dash: resta Units inimigas sem gastar recurso todo turno — impede o oponente de montar board largo.
+- Perfect Strike mata tokens Zaku/Corsica/League Militaire; Unforeseen Incident early contra rush.
+- Indo 2º: não linkar Kira + Aile no turno 5 (não queimar EX); esperar o 6.
+- White Kira = –2 na troca; Uso pode ir em token para fazer 3/2 e gerar outro token.
+
+### Blue/Green Londo Bell (Red Zone Rogue, wt1GzbylQZw)
+- Ordem do Nu Gundam: **Ra Cailum ativada primeiro** (–1 de dano na Unit Londo Bell pelo turno), depois Nu
+  Gundam, depois Amuro (Link): luta (exila 3 Londo Bell do trash), cura 2 (green Amuro), Breach, ataca de novo. ✅ parcial
+- Nu Gundam precisa de 3 cartas Londo Bell no **trash** → trocar Units cedo alimenta o combo.
+- RX-78-2 (set 1): parear com 2+ outras Units = compra.
+
+### Mobile Fighter / Shining (p0ndskumm r8p87TRqvTA; VinnyWinny 4Ud0CEQMErA; Red Zone upMrgUs7KZQ)
+- Domon descarta Special Move para ativá-la de graça ✅; Cyclone volta pilotando MF ✅.
+- **Descarte:** "quase sempre descarte a Shining Finger" (ela volta do trash); cuidado para não descartar Units
+  demais — o deck tem poucas, e a Shining precisa de 2 MF no trash.
+- **Ordem do combo:** baixar a Maxter (ou Rising) **antes** de parear Domon na Shining — senão a Cyclone Punch que
+  volta do trash não tem MF para parear. Resultado: 2 Links por 5 recursos e 2 cartas da mão.
+- **Ordem de gatilhos simultâneos:** resolver primeiro o efeito do Domon (dá –AP/dano) para que o efeito da
+  Rising Gundam passe a ter alvo (Unit com ≤4 HP).
+- Master Gundam + Master Asia: ao atacar, Master Asia dá 2 de dano; exilar 2 Special Moves do trash dá 5 no 1º
+  card da área de escudos → 2 escudos (ou Base + escudo) num ataque.
+- Darkness Finger: resposta imediata a uma Barbatos 1st Form despareada, antes que ela seja danificada e compre.
+- Contra Blue/White: cuidado com Widespread Annihilation no turno de 6 recursos — não comprometer o board todo.
+- Recursão de Command (pegar Special Move de volta do trash) é a única fonte real de vantagem de cartas do deck.
+
+### Purple/Red Gjallarhorn/Tekkadan (VortexTCG, top 4 NTC; YsSNqjxOE5g)
+- Ping de 1 em si mesmo + 1 no inimigo é o motor (Barbatos, Mikazuki ✅).
+- Cartas com nome Gjallarhorn no **trash** ligam efeitos (Ryan car, Bael): 4+ no trash ampliam o alvo do ping.
+- Indo 2º: usar o EX cedo para limpar uma Maxter antes do combo MF.
+
+### Blue/Green Londo Bell — perfil (David Sustaita, R7o3Cgz4KF0)
+- Perdeu partidas por **parear o Nu Gundam sem olhar o trash** (efeito exige 3 Londo Bell lá) — o bot precisa
+  checar isso antes de jogar.
+- Jogar agressivo e ganancioso; segurar o Link do Amuro se o Nu Gundam vem no turno seguinte.
+- Contra MF: forçar a Darkness Finger cedo (é a resposta de custo 1).
+
+### Blue/White Seed blockers (Garrett/Russ; 8J2sa3pGZj0)
+- White Kira em bloqueador (Alfred) para atacar e matar um "weenie" sem levar dano.
+- Overflowing Affection: jogar antes do turno 4 ou só depois do 7; não "pescar" cedo sem saber o matchup.
+
+## Regras do vídeo "10 Rulings" (EspiraTCG, oh85RpRKkCs) — conferir no motor
+- [x] Burst é opcional (`legalActions` oferece `resolveBurstDecision activate:false`).
+- [x] Limite de mão 10, descarte no fim do turno (`phases.ts`).
+- [ ] Unit e Piloto pareados se movem juntos (bounce leva os dois para a mão).
+- [ ] Não se troca Piloto de uma Unit já pareada.
+- [ ] Substituir Unit com board cheio (6) manda ao trash **sem** contar como destruída.
+- [ ] Action step: o jogador em espera age primeiro; alternância sem pilha; fase final abre com action step antes
+      do descarte de mão.
+- [ ] Se atacante ou alvo sai durante o efeito de ataque/bloqueio, pula o action step.
+- [ ] Gatilhos simultâneos: ativo ordena os seus, depois o em espera; Burst resolve primeiro; gatilho novo "fura a
+      fila".
+
+## Calibração do simulador (tier lists Egman/Red Zone/Allonsyyy)
+Tier lists do Egman são visuais (a transcrição não traz a posição de cada deck); usar os vídeos para conferir:
+- GD03: Blue/Purple "best deck"; Blue/Red no topo.
+- GD04: Red/White tier 1 consistente; Wing Zero presente desde o set 1.
+- GD05: Victory Strike Freedom venceu ~5 regionais (Grand Pilot); Londo Bell e MF tier 1.
+- GD06: Strike Freedom "tier 1, se não tier 0"; Blue Orb possivelmente o melhor; Justice tier 1; Nu Gundam tier 2.
