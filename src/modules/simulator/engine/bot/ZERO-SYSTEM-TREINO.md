@@ -63,6 +63,27 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 | 6 | PC local (`wave-local/GD01-r6`) | 200/par, campeão r5, portão 8/par; self-play 14 min | 15 ép., 10 min, val 0,560* | **64,3%** (62,6–66,1) | 27/27 decks com ganho significativo (GD01-024 v2: rede 46% × heurística 26%), mas geral 0,7 abaixo da meta; 1ª rodada sem subir |
 | 7 | PC local (`wave-local/GD01-r7`) | 200/par, campeão r6, portão 8/par; self-play 13,6 min | 15 ép., 10 min, val 0,556* | **64,4%** (62,7–66,2) | 27/27 com ganho; **platô** (2ª rodada seguida < +1 ponto) — parar rodadas iguais e mudar estrutura |
 
+### Depois do platô (05/12): margem, busca de 2 jogadas e o adversário de verdade
+
+Rede da rodada 7, mesmas seeds do portão (8/par, ~3000 partidas):
+
+| Variante | × heurística normal pura | × **Normal do app** (`--opp=normal`) |
+|---|---|---|
+| 1 passo, margem 0,15 (como nas rodadas) | 64,4% | — |
+| 1 passo, margem 0,25 | 59,3% | — |
+| 1 passo, margem 0,08 | 66,6% (meta batida) | **35,5%** |
+| + busca de 2 jogadas só na Main (`--plan=4`) | 81,4% | **54,3%** (6/27 decks com ganho) |
+| + busca em toda decisão (`--plan=4 --plan-all`) | 84,4% | **58,2%** (18/27) |
+
+- **Achado principal**: o portão das rodadas 1–7 media contra a heurística normal *pura*; o nível Normal do app é
+  heurística + lookahead de efeitos + planejador de turno. Contra ele, a rede de 1 passo perde (35,5%). Daqui em
+  diante o portão deve usar `--opp=normal`.
+- Busca de 2 jogadas (`valuePolicy` `plan`): as K melhores do 1 passo + a âncora são jogadas até o fim do turno
+  seguinte (heurística dos dois lados) e a posição final é avaliada pela rede. Com `--plan-all` vale também no
+  bloqueio, dano, Burst e Action Step do turno do oponente (ex.: segurar Unforeseen Incident pro ataque dele).
+- Contra a heurística pura parte do ganho da busca é viés (a continuação simula exatamente o adversário); contra o
+  Normal do app o viés some e o ganho continua: 35,5% → 58,2%.
+
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
 O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).
@@ -120,8 +141,8 @@ Saída em `wave-local/` (ignorada pelo git). A rede da rodada fica em `<dir>/net
 
 ## Próximos passos
 
-1. Fechar a onda GD01 (meta acima). Se platô: rede maior (`--hidden=256,128`, sem `--init`), busca de 2 jogadas,
-   ou features de "recurso do trash".
+1. Fechar a onda GD01 contra o **Normal do app** (`--opp=normal`) com a busca em toda decisão; próximo: self-play
+   com a busca ligada (rótulos de partidas mais fortes) e rede maior com os dados das rodadas 5–7.
 2. Onda GD02 com `--formats=GD01,GD02`, partindo do campeão final do GD01.
 3. Versionar o campeão aprovado de cada onda em `public/` e ligar a policy de valor ao nível Normal do app.
 4. Transformar as linhas de `LINHAS-DE-JOGO.md` em puzzles e usá-los como checagem extra no portão.

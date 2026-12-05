@@ -1,4 +1,5 @@
 import type { EffectSpec, PredicateResolver, TargetFilterResolver } from "../effectSpec";
+import type { GameState, PlayerId } from "../types";
 import type { LegalAction } from "../legalActions";
 import type { Rng } from "../rng";
 import type { SelfPlayPolicy } from "../selfPlay";
@@ -7,6 +8,7 @@ import { viewStateFor } from "../viewState";
 import { applyForEval, deriveRng, determinize } from "./evaluation";
 import { FEATURE_SIZE, extractFeatures, type CardVocabFn } from "./features";
 import { chooseAction as heuristicChoose } from "./heuristicPolicy";
+import { planTurn } from "./turnPlanner";
 import { predictValue, validateValueNet, type ValueNet } from "./valueNet";
 
 /**
@@ -29,6 +31,18 @@ export interface ValuePolicyOptions {
   maxBranching?: number;
   /** exploração no self-play: chance de jogar uma ação aleatória entre as 3 melhores — default 0 */
   explore?: number;
+  /**
+   * Busca de 2 jogadas na Main Phase própria: as `candidates` melhores pela avaliação de 1 passo (mais a âncora) são
+   * jogadas até o fim do turno SEGUINTE do oponente (resto do meu turno + a resposta dele, heurística dos dois lados)
+   * e a posição final é avaliada pela rede. Com `anyDecision`, vale também no Action Step, bloqueio e turno do oponente.
+   */
+  plan?: { candidates?: number; margin?: number; /** também no Action Step/bloqueio/turno do oponente */ anyDecision?: boolean };
+}
+
+/** valor da posição para `seat`: fim de jogo é ±2 (acima de qualquer saída da rede) */
+function netValue(opts: ValuePolicyOptions, state: GameState, seat: PlayerId): number {
+  if (state.gameOver) return state.gameOver.winner === seat ? 2 : -2;
+  return valueOfState(opts.net, viewStateFor(state, seat), opts.vocab);
 }
 
 export function valueOfState(net: ValueNet, view: ViewGameState, vocab: CardVocabFn): number {
@@ -48,7 +62,7 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
   for (const action of legal) {
     const after = applyForEval(action, determinized, seat, opts);
     if (after === null) continue;
-    const v = after.gameOver ? (after.gameOver.winner === seat ? 2 : -2) : valueOfState(opts.net, viewStateFor(after, seat), opts.vocab);
+    const v = netValue(opts, after, seat);
     scored.push({ action, v });
     if (action === anchor) anchorV = v;
   }
@@ -56,6 +70,27 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
   scored.sort((a, b) => b.v - a.v);
 
   if (opts.explore && rng() < opts.explore) return scored[Math.floor(rng() * Math.min(3, scored.length))].action;
+
+  if (opts.plan) {
+    const k = opts.plan.candidates ?? 4;
+    const candidates = [anchor, ...scored.map((s) => s.action).filter((a) => a !== anchor).slice(0, k)];
+    const plan = planTurn(view, candidates, {
+      specs: opts.specs,
+      predicateResolver: opts.predicateResolver,
+      targetFilterResolver: opts.targetFilterResolver,
+      preferred: anchor,
+      budgetMs: Number.POSITIVE_INFINITY, // custo limitado por `candidates`, não por relógio: resultado igual sob qualquer carga
+      seed: Math.floor(rng() * 2 ** 31),
+      evaluate: (state, s) => netValue(opts, state, s),
+      anyDecision: opts.plan.anyDecision,
+    });
+    if (plan) {
+      const anchorPlan = plan.ranked.find((r) => r.action === anchor);
+      if (!anchorPlan) return plan.best.action;
+      return plan.best.value > anchorPlan.value + (opts.plan.margin ?? 0.05) ? plan.best.action : anchor;
+    }
+  }
+
   const best = scored[0];
   if (anchorV === Number.NEGATIVE_INFINITY) return best.action;
   return best.v > anchorV + (opts.margin ?? 0.15) ? best.action : anchor;

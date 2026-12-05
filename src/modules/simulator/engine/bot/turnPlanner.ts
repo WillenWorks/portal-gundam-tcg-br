@@ -44,6 +44,13 @@ export interface TurnPlannerOptions extends EvalDeps {
   preferred?: LegalAction;
   /** pesos da avaliação da posição final (default `EVAL_WEIGHTS`; o Zero System passa os calibrados) */
   weights?: EvalWeights;
+  /** avaliação da posição no fim do horizonte, do ponto de vista de `seat` (default `evaluatePosition`; a policy de valor passa a rede) */
+  evaluate?: (state: GameState, seat: PlayerId) => number;
+  /**
+   * Planeja também fora da minha Main Phase: Action Step, bloqueio, Burst, inclusive no turno do oponente
+   * (ex.: segurar um Command de 【Action】 e usá-lo no ataque dele). Horizonte: fim do turno seguinte ao atual.
+   */
+  anyDecision?: boolean;
 }
 
 export interface RankedAction {
@@ -103,12 +110,13 @@ function rollout(
     if (!next) break;
     state = next;
   }
-  return evaluatePosition(state, seat, opts.weights);
+  return opts.evaluate ? opts.evaluate(state, seat) : evaluatePosition(state, seat, opts.weights);
 }
 
 /** `null` fora da Main Phase do bot, com uma jogada só, ou sem nada avaliado no orçamento */
 export function planTurn(view: ViewGameState, legal: LegalAction[], opts: TurnPlannerOptions): TurnPlan | null {
-  if (!isOwnMainPhase(view) || legal.length < 2) return null;
+  if (legal.length < 2 || view.gameOver) return null;
+  if (!isOwnMainPhase(view) && !opts.anyDecision) return null;
   const now = opts.now ?? Date.now;
   const deadline = now() + (opts.budgetMs ?? PLAN_BUDGET_MS);
   const checkBudget = () => {

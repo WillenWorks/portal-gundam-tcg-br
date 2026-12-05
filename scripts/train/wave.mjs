@@ -63,8 +63,9 @@ async function engine() {
   const vocabMod = await import(sim("engine/bot/cardVocab.ts"));
   const heuristic = await import(sim("engine/bot/heuristicPolicy.ts"));
   const vp = await import(sim("engine/bot/valuePolicy.ts"));
+  const levels = await import(sim("engine/bot/levelPolicies.ts"));
   const vocab = vocabMod.makeCardVocab(opts.specs);
-  return { resolvePool, opts, setup, legal, actions, view, rng, features, heuristic, vp, vocab };
+  return { resolvePool, opts, setup, legal, actions, view, rng, features, heuristic, vp, levels, vocab };
 }
 
 /** pares (a ≤ b, espelho incluso) × partidas, com seed e assento fixos; `shard` fica com o índice i, i+n, … */
@@ -107,8 +108,8 @@ function loadNet(file) {
   return file ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
 }
 
-function valuePol(E, net, explore, margin) {
-  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin });
+function valuePol(E, net, explore, margin, plan) {
+  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin, plan });
 }
 
 /** heurística normal com ruído (ε de jogada aleatória) — dá variedade ao dataset da 1ª onda */
@@ -173,16 +174,18 @@ async function selfplay(args) {
 async function fit(args) {
   const { loadTf } = await import("./tf.mjs");
   const { tf, backend } = await loadTf();
-  const dir = args.data ?? "wave-data";
-  const metas = fs.readdirSync(dir).filter((f) => /^shard-\d+\.json$/.test(f)).sort();
-  if (!metas.length) throw new Error(`nenhum shard em ${dir}`);
+  // `--data=a,b,c` junta os dados de várias rodadas (ex.: treinar uma rede maior com tudo que já foi gerado)
+  const dirs = String(args.data ?? "wave-data").split(",").map((d) => d.trim()).filter(Boolean);
+  const metas = dirs.flatMap((dir) => fs.readdirSync(dir).filter((f) => /^shard-\d+\.json$/.test(f)).sort().map((f) => path.join(dir, f)));
+  if (!metas.length) throw new Error(`nenhum shard em ${dirs.join(", ")}`);
   let F = 0;
   const chunks = [];
   const labels = [];
   for (const m of metas) {
-    const meta = JSON.parse(fs.readFileSync(path.join(dir, m), "utf8"));
+    const meta = JSON.parse(fs.readFileSync(m, "utf8"));
+    if (F && meta.featureSize !== F) throw new Error(`${m}: ${meta.featureSize} features, esperado ${F}`);
     F = meta.featureSize;
-    chunks.push({ buf: fs.readFileSync(path.join(dir, m.replace(/\.json$/, ".bin"))), rows: meta.rows, quant: meta.quant });
+    chunks.push({ buf: fs.readFileSync(m.replace(/\.json$/, ".bin")), rows: meta.rows, quant: meta.quant });
     for (const l of meta.labels) labels.push(l); // sem spread: shard com centenas de mil rótulos estoura a pilha
   }
   const N = labels.length;
@@ -262,8 +265,13 @@ async function gate(args) {
   const t0 = Date.now();
   for (const [idx, g] of plan.entries()) {
     const valueSeat = idx % 2 ? "B" : "A";
-    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin));
-    const ph = E.heuristic.heuristicPolicy({ level: "normal" });
+    // `--plan=K` liga a busca de 2 jogadas (K candidatas na Main Phase, avaliadas no fim do turno seguinte do oponente)
+    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), args.plan ? { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true" } : undefined);
+    // adversário: heurística normal pura (default, histórico do diário) ou `--opp=<nível do app>` (normal = heurística +
+    // lookahead de efeitos + planejador; dificil = MCTS), sem teto de tempo pra não depender da carga da máquina
+    const ph = args.opp
+      ? E.levels.policyForLevel(args.opp, { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, timeBudgets: false })
+      : E.heuristic.heuristicPolicy({ level: "normal" });
     let winner = null;
     try {
       winner = playGame(E, decks[g.a].build(), decks[g.b].build(), g.seed, valueSeat === "A" ? pv : ph, valueSeat === "B" ? pv : ph);
