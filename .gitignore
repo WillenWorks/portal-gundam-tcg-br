@@ -113,3 +113,6 @@ playwright-report/
 
 # Sons brutos do simulador (fonte do pnpm sfx:build; o que sobe é public/sfx)
 sons/
+
+# ondas de treino locais (scripts/train/wave-local.mjs)
+/wave-local/
