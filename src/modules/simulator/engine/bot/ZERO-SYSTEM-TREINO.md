@@ -55,7 +55,8 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 | 2 | [47470546247](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47470546247) | 40/par, 717 mil, campeão r1 | 10 ép., JS puro, val 0,535 | **57,7%** (55,2–60,3) | brancos melhoram; roxo-branco ST05 cai pra 34% |
 | 3 | [47475081241](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47475081241) | 120/par, 2,1 mi, campeão r2 | 15 ép., nativo, 9 min, val 0,568* | **61,5%** (59,1–64,0) | 22/27 decks acima de 50%; piores: roxo-branco ST05 46%, azul-verde GD01-024 v2 46%, branco ST04 48% |
 | 4 | [47477094316](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47477094316) | 200/par, 3,58 mi, campeão r3 | — | — | **falhou**: fit estourou a memória do runner (16 GB). Corrigido: fit em lotes a partir dos bytes |
-| 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, campeão r3, portão 8/par | | | em andamento |
+| 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, 3,6 mi, campeão r3, portão 8/par | 15 ép., nativo, em lotes, val 0,589* | **63,5%** (61,8–65,2) | piores: azul-verde GD01-024 v2 44,6%, roxo-branco ST05 45,9%, branco ST04 46,8% |
+| 5 | PC local (`wave-local/GD01-r5`) | 200/par, campeão r4, portão 8/par | | | em andamento (15 processos) |
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
@@ -67,6 +68,17 @@ O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 
   decks), 265 cartas Rare/LR, 3 cópias no lugar dos slots de tech, 4 partidas por (deck, oponente), heurística dos
   dois lados. Resultado no resumo do run e no artefato `staple-report` (`staples.json`, `staples.md`).
 - Amostra local: Darkness Finger +2,05 pp (IC −3,6…+7,7), já usada por 8 decks do GD06.
+- **Resultado** (veredito refeito localmente: o job `report` quebrou porque os shards eram gravados em `data/`, pasta
+  do repo com outros JSONs; corrigido para `staple-out/` e leitura só de `shard-*.json`):
+  - 9 staples (IC95 > 0): Gundam Exia Repair GD05-050 +5,2; Freedom GD03-070 +5,2; Look of Determination GD03-114 +4,9;
+    Improved Technique GD03-109 +4,9; Battle of Aces GD01-111 +4,5; Axis GD05-129 +4,2; Gundam Lfrith Thorn GD04-021
+    +3,1; Gwadan GD02-125 +2,9; A Healthy Curiosity GD03-101 +2,9. Darkness Finger +3,3 (IC −0,3…+7,0, quase).
+  - 140 neutras, 116 pioram (mediana −1,9 pp). Units e Pilots costumam piorar (−2,0 / −3,0 em média): dependem do
+    plano do deck; Commands e Bases são quase neutros em média — os staples genéricos são majoritariamente Command/Base.
+  - Piores: Sazabi GD05-052 −10,9; Aerial Rebuild, Zeta, Psycho Haro (EX), pilotos brancos (Beside Pain, Cagalli) ≈ −6.
+  - **Limitações**: o GD06 ficou de fora (inclusive Altron EW) porque `data/apitcg-gundam.json` não tem raridade do
+    GD06 — usar `--codes=` ou atualizar o arquivo. A heurística pilota igual pros dois lados, então carta que pede
+    linha específica (Barbatos, Wing Zero) pode ser subestimada; refazer com a policy de valor quando a onda fechar.
 
 ## Divisão de máquinas
 
