@@ -61,7 +61,7 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 | 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, 3,6 mi, campeão r3, portão 8/par | 15 ép., nativo em lotes, 21 min, val 0,589* | **63,5%** (61,8–65,2) | 24/27 acima de 50%; piores: azul-verde GD01-024 v2 44,6%, roxo-branco ST05 45,9%, branco ST04 46,8% |
 | 5 | PC local (`wave-local/GD01-r5`) | 200/par, 3,6 mi, campeão r4, portão 8/par; self-play 13,5 min (15 proc.) | 15 ép., nativo, 10 min, val 0,587* | **66,5%** (64,8–68,2) | meta geral batida; **azul-verde GD01-024 v2 caiu pra 37,6%**, roxo-branco ST05 46,5%, branco ST04 50,5% |
 | 6 | PC local (`wave-local/GD01-r6`) | 200/par, campeão r5, portão 8/par; self-play 14 min | 15 ép., 10 min, val 0,560* | **64,3%** (62,6–66,1) | 27/27 decks com ganho significativo (GD01-024 v2: rede 46% × heurística 26%), mas geral 0,7 abaixo da meta; 1ª rodada sem subir |
-| 7 | PC local (`wave-local/GD01-r7`) | 200/par, campeão r6, portão 8/par | | | em andamento |
+| 7 | PC local (`wave-local/GD01-r7`) | 200/par, campeão r6, portão 8/par; self-play 13,6 min | 15 ép., 10 min, val 0,556* | **64,4%** (62,7–66,2) | 27/27 com ganho; **platô** (2ª rodada seguida < +1 ponto) — parar rodadas iguais e mudar estrutura |
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
