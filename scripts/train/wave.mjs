@@ -187,19 +187,48 @@ async function fit(args) {
   }
   const N = labels.length;
   console.log(`[wave] fit: ${N} amostras × ${F} features (${metas.length} shards), backend ${backend}`);
-  const X = new Float32Array(N * F);
+  // dados ficam em bytes (1 byte por feature) e viram float só por lote: a matriz float32 inteira não cabe na
+  // memória de um runner com milhões de amostras (3,5 mi × 327 ≈ 4,7 GB, fora a cópia da validação)
+  const U8 = new Uint8Array(N * F);
+  const quant = chunks[0].quant;
   let off = 0;
   for (const c of chunks) {
-    for (let i = 0; i < c.rows * F; i++) X[off + i] = c.buf[i] / c.quant;
+    if (c.quant !== quant) throw new Error("shards com quantização diferente");
+    U8.set(c.buf.subarray(0, c.rows * F), off);
     off += c.rows * F;
   }
+  chunks.length = 0;
+  const Y = Float32Array.from(labels);
+  labels.length = 0;
   // embaralha (determinístico) e separa 10% pra validação
-  const order = Array.from({ length: N }, (_, i) => i);
+  const order = new Uint32Array(N);
+  for (let i = 0; i < N; i++) order[i] = i;
   const r = mulberry(12345);
-  for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const Xs = new Float32Array(N * F);
-  const Ys = new Float32Array(N);
-  order.forEach((src, dst) => { Xs.set(X.subarray(src * F, src * F + F), dst * F); Ys[dst] = labels[src]; });
+  for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+  const nVal = Math.floor(N * 0.1);
+  const valIdx = order.subarray(0, nVal);
+  const trainIdx = order.slice(nVal);
+  const batch = Number(args.batch ?? 256);
+  const toBatch = (idx, from, to) => {
+    const n = to - from;
+    const x = new Float32Array(n * F);
+    const y = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const src = idx[from + k];
+      const base = src * F;
+      for (let f = 0; f < F; f++) x[k * F + f] = U8[base + f] / quant;
+      y[k] = Y[src];
+    }
+    return { xs: tf.tensor2d(x, [n, F]), ys: tf.tensor2d(y, [n, 1]) };
+  };
+  const shuffleRng = mulberry(777);
+  const trainSet = tf.data.generator(function* () {
+    for (let i = trainIdx.length - 1; i > 0; i--) { const j = Math.floor(shuffleRng() * (i + 1)); const t = trainIdx[i]; trainIdx[i] = trainIdx[j]; trainIdx[j] = t; }
+    for (let b = 0; b < trainIdx.length; b += batch) yield toBatch(trainIdx, b, Math.min(b + batch, trainIdx.length));
+  });
+  const valSet = tf.data.generator(function* () {
+    for (let b = 0; b < valIdx.length; b += 4096) yield toBatch(valIdx, b, Math.min(b + 4096, valIdx.length));
+  });
 
   const hidden = String(args.hidden ?? "128,64").split(",").map(Number);
   const model = tf.sequential();
@@ -211,9 +240,7 @@ async function fit(args) {
     model.layers.forEach((l, i) => l.setWeights([tf.tensor2d(Array.from(init.layers[i].w), [init.layers[i].inSize, init.layers[i].outSize]), tf.tensor1d(Array.from(init.layers[i].b))]));
     console.log("[wave] fit: partindo do campeão");
   }
-  const xs = tf.tensor2d(Xs, [N, F]);
-  const ys = tf.tensor2d(Ys, [N, 1]);
-  const hist = await model.fit(xs, ys, { epochs: Number(args.epochs ?? 8), batchSize: Number(args.batch ?? 256), validationSplit: 0.1, shuffle: true, verbose: 0,
+  const hist = await model.fitDataset(trainSet, { epochs: Number(args.epochs ?? 8), validationData: valSet, verbose: 0,
     callbacks: { onEpochEnd: (e, logs) => console.log(`[wave] época ${e + 1}: loss ${logs.loss.toFixed(4)} val ${logs.val_loss.toFixed(4)}`) } });
   const layers = model.layers.map((l, i) => {
     const [k, b] = l.getWeights();
