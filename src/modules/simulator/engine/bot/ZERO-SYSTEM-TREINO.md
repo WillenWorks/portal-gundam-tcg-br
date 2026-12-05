@@ -55,7 +55,7 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 | 2 | [47470546247](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47470546247) | 40/par, 717 mil, campeão r1 | 10 ép., JS puro, val 0,535 | **57,7%** (55,2–60,3) | brancos melhoram; roxo-branco ST05 cai pra 34% |
 | 3 | [47475081241](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47475081241) | 120/par, 2,1 mi, campeão r2 | 15 ép., nativo, 9 min, val 0,568* | **61,5%** (59,1–64,0) | 22/27 decks acima de 50%; piores: roxo-branco ST05 46%, azul-verde GD01-024 v2 46%, branco ST04 48% |
 | 4 | [47477094316](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47477094316) | 200/par, 3,58 mi, campeão r3 | — | — | **falhou**: fit estourou a memória do runner (16 GB). Corrigido: fit em lotes a partir dos bytes |
-| 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, campeão r3, portão 8/par | | | em andamento |
+| 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, 3,6 mi, campeão r3 | 15 ép., nativo em lotes, 21 min, val 0,589 | **63,5%** (61,8–65,2), portão 8/par | 24/27 acima de 50%; piores: azul-verde GD01-024 v2 45%, roxo-branco ST05 46%, branco ST04 47% |
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
@@ -66,6 +66,11 @@ O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 
 - Run [47477514527](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47477514527): pool GD06 (39
   decks), 265 cartas Rare/LR, 3 cópias no lugar dos slots de tech, 4 partidas por (deck, oponente), heurística dos
   dois lados. Resultado no resumo do run e no artefato `staple-report` (`staples.json`, `staples.md`).
+- O run jogou tudo (20/20 jobs), mas o `report` quebrou (`results is not iterable` num arquivo da pasta de dados);
+  corrigido no `staple.mjs` (lê só `shard-*.json` com `results`). Para obter o resultado desse run sem rodar de novo:
+  `gh run download 47477514527 -n staple-setup -D staple-r1/staple` e
+  `gh run download 47477514527 -p "staple-data-*" -D staple-r1/data`, depois
+  `node scripts/train/staple.mjs report --plan=staple-r1/staple/plan.json --dir=staple-r1/data --out=staple-r1/staples.json --md=staple-r1/staples.md`.
 - Amostra local: Darkness Finger +2,05 pp (IC −3,6…+7,7), já usada por 8 decks do GD06.
 
 ## Divisão de máquinas
