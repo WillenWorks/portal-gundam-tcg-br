@@ -28,7 +28,12 @@ function run(script, argv) {
   });
 }
 
+// `--from=fit|gate|report` retoma uma rodada interrompida sem refazer as etapas anteriores (mesmo `--dir`)
+const ORDER = ["pool", "self-play", "fit", "portão", "veredito"];
+const FROM = { pool: 0, selfplay: 1, "self-play": 1, fit: 2, gate: 3, report: 4 }[args.from ?? "pool"] ?? 0;
+
 async function stage(name, fn) {
+  if (ORDER.indexOf(name) < FROM) return console.log(`[local] ${name}: pulado (--from=${args.from})`);
   const t0 = Date.now();
   console.log(`\n[local] ${name}…`);
   await fn();

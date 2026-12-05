@@ -183,7 +183,7 @@ async function fit(args) {
     const meta = JSON.parse(fs.readFileSync(path.join(dir, m), "utf8"));
     F = meta.featureSize;
     chunks.push({ buf: fs.readFileSync(path.join(dir, m.replace(/\.json$/, ".bin"))), rows: meta.rows, quant: meta.quant });
-    labels.push(...meta.labels);
+    for (const l of meta.labels) labels.push(l); // sem spread: shard com centenas de mil rótulos estoura a pilha
   }
   const N = labels.length;
   console.log(`[wave] fit: ${N} amostras × ${F} features (${metas.length} shards), backend ${backend}`);
