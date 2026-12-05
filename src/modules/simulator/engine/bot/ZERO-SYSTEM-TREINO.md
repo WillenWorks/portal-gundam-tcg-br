@@ -84,6 +84,23 @@ Rede da rodada 7, mesmas seeds do portão (8/par, ~3000 partidas):
 - Contra a heurística pura parte do ganho da busca é viés (a continuação simula exatamente o adversário); contra o
   Normal do app o viés some e o ganho continua: 35,5% → 58,2%.
 
+| Rodada | Execução | Self-play | Fit | × Normal do app | Observação |
+|---|---|---|---|---|---|
+| 8 | PC local (`wave-local/GD01-r8`) | 200/par com busca em toda decisão (`--plan=4 --plan-all`, margem 0,08), campeão r7 | 15 ép., 12,6 min, val 0,558 | **56,4%** (54,7–58,2) | 13/27 com ganho; **não melhorou** sobre a rede r7 com a mesma busca (58,2%, 18/27). O portão caiu 1× por falta de RAM do PC e foi retomado com `--from=gate` |
+
+Sonda de linhas (`scripts/train/probe.mjs`, rede r8 + busca × Normal do app, 756 partidas, `wave-local/probe-r8`):
+
+- **Unforeseen Incident**: a rede usa no turno do oponente em 7% dos usos; o Normal, em 49%. A rede gasta no
+  próprio turno e quase nunca segura pro ataque dele — o contrário da linha do catálogo.
+- **Pareamentos-chave** feitos quando possíveis: rede 76–91%, Normal 91–100% (Char → Char's Zaku é o pior: 76%).
+- **Bases substituindo outra no próprio turno**: rede 29%, Normal 52% (Corsica 37% × 64%). A rede troca menos base
+  pra pegar escudo/tokens.
+- **Jogou Unit/Command antes de atacar**: rede 39%, Normal 53%.
+- A favor da rede: bloqueador sobrevive em 34% dos bloqueios (Normal 26%); Wing Zero e anthem iguais ao Normal.
+- Leitura: a busca melhora o resultado, mas a rede aprendeu valores que desfavorecem segurar recurso e trocar base;
+  rodadas iguais não corrigem isso. Próximo: rede maior com dados das rodadas 5–8 e rótulos de partidas contra o
+  Normal do app (não só self-play).
+
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
 O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).
@@ -142,7 +159,8 @@ Saída em `wave-local/` (ignorada pelo git). A rede da rodada fica em `<dir>/net
 ## Próximos passos
 
 1. Fechar a onda GD01 contra o **Normal do app** (`--opp=normal`) com a busca em toda decisão; próximo: self-play
-   com a busca ligada (rótulos de partidas mais fortes) e rede maior com os dados das rodadas 5–7.
+   com a busca ligada já feito (r8, sem ganho); próximo: rede maior com os dados das rodadas 5–8 e partidas contra
+   o Normal do app no conjunto de treino.
 2. Onda GD02 com `--formats=GD01,GD02`, partindo do campeão final do GD01.
 3. Versionar o campeão aprovado de cada onda em `public/` e ligar a policy de valor ao nível Normal do app.
 4. Transformar as linhas de `LINHAS-DE-JOGO.md` em puzzles e usá-los como checagem extra no portão.
