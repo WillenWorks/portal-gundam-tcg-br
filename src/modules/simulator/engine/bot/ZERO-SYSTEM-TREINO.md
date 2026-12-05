@@ -1,0 +1,111 @@
+# Zero System — plano e diário de treino
+
+Documento de passagem de contexto: qualquer sessão (sua ou do Claude, no CLI, na web ou em outra máquina) deve ler
+isto antes de mexer no treino. **Atualize o diário a cada rodada.**
+
+Material de jogo (fontes, princípios, linhas por deck): [`LINHAS-DE-JOGO.md`](./LINHAS-DE-JOGO.md).
+
+## Objetivo
+
+Um bot que **lê as cartas** (não decora códigos) e decide melhor que a heurística, aprendendo coleção por coleção:
+GD01 → GD02 → … → GD06. Cada onda acumula o pool das anteriores e parte do campeão da anterior. Depois: spoilers
+entram direto no treino; partidas de jogadores humanos ganham peso; dados de torneio (Egman/DigiLab) calibram os
+pools.
+
+Decisões já tomadas pelo dono do projeto:
+
+- Nível do bot: **manter só o Normal por enquanto** (a ideia futura é um modelo só com força ajustável:
+  Treino / Normal / Zero System).
+- Treinar **de baixo pra cima**, uma coleção por vez, começando só pela 1ª onda (GD01).
+- LR/R importam todas, não só as do meta (cartas antigas voltam: Barbatos, RX-78). Staples cruzam decks
+  (Altron EW, Darkness Finger em qualquer vermelho; Silver Bullet + Harry).
+- Rodar o mais rápido possível, em paralelo (Actions e/ou o PC local).
+
+## Arquitetura (código)
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| Vocabulário de cartas | `engine/bot/cardVocab.ts` | carta → vetor de ~51 dims (tipo, atributos, keywords, famílias de efeito, gatilhos, requisitos), lido dos `EffectSpec` |
+| Features v2 | `engine/bot/features.ts` | 72 features agregadas + vocabulário somado por zona (meu campo/mão/trash, campo/trash do oponente) = 327 |
+| Rede de valor | `engine/bot/valueNet.ts` | MLP em JS puro (roda no navegador); pesos em JSON |
+| Policy de valor | `engine/bot/valuePolicy.ts` | aplica cada ação num estado determinizado, avalia pela rede; troca a jogada da heurística só se ganhar por `margin` (0.15) |
+| Pipeline | `scripts/train/wave.mjs` | `selfplay` / `fit` / `gate` / `report` |
+| Pool da onda | `scripts/train/wave-pool.mjs` | decks de torneio (metaCores) das temporadas, validados no motor |
+| Onda local | `scripts/train/wave-local.mjs` | pipeline inteiro na máquina local, todos os núcleos |
+| TensorFlow | `scripts/train/tf.mjs` | nativo (`SIM_TRAINER_TF_BACKEND=node|gpu|js`, `SIM_TRAINER_TF_DIR=pasta`); shim pro Node 23+ |
+| Teste de staple | `scripts/train/staple.mjs` | Δ de vitória por carta ao entrar em decks da mesma cor |
+| Workflows | `.github/workflows/train-wave.yml`, `staple-test.yml` | sob demanda; precisam existir no `main` pra disparar |
+
+Iteração de especialista: o campeão da rodada N joga metade dos assentos do self-play da rodada N+1 e é o ponto de
+partida do fit. Portão: rede × heurística normal, assentos alternados.
+
+## Critérios
+
+- **Aprovação de rodada**: IC95 > 50% e taxa ≥ 52% contra a heurística normal.
+- **Meta da onda GD01 ("ganho considerável")**: **≥ 65%** no geral (limite inferior do IC95 > 62%) **e todos os decks
+  acima de 45%**. Só então passar ao GD02.
+- **Parada por platô**: duas rodadas seguidas subindo < 1 ponto → parar e mudar a estrutura (rede maior, olhar 2
+  jogadas à frente, features novas) em vez de mais rodadas iguais.
+
+## Diário de rodadas — onda GD01 (27 decks)
+
+| Rodada | Run | Dados | Fit | Portão | Notas |
+|---|---|---|---|---|---|
+| 1 | [47467206524](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47467206524) | 40 partidas/par, 683 mil amostras | 10 ép., JS puro, 29 min, val 0,535 | **57,6%** (55,0–60,1) | 5 decks brancos abaixo de 45% |
+| 2 | [47470546247](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47470546247) | 40/par, 717 mil, campeão r1 | 10 ép., JS puro, val 0,535 | **57,7%** (55,2–60,3) | brancos melhoram; roxo-branco ST05 cai pra 34% |
+| 3 | [47475081241](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47475081241) | 120/par, 2,1 mi, campeão r2 | 15 ép., nativo, 9 min, val 0,568* | **61,5%** (59,1–64,0) | 22/27 decks acima de 50%; piores: roxo-branco ST05 46%, azul-verde GD01-024 v2 46%, branco ST04 48% |
+| 4 | [47477094316](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47477094316) | 200/par, 3,58 mi, campeão r3 | — | — | **falhou**: fit estourou a memória do runner (16 GB). Corrigido: fit em lotes a partir dos bytes |
+| 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, campeão r3, portão 8/par | | | em andamento |
+
+\* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
+
+O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).
+
+## Teste de staple
+
+- Run [47477514527](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47477514527): pool GD06 (39
+  decks), 265 cartas Rare/LR, 3 cópias no lugar dos slots de tech, 4 partidas por (deck, oponente), heurística dos
+  dois lados. Resultado no resumo do run e no artefato `staple-report` (`staples.json`, `staples.md`).
+- Amostra local: Darkness Finger +2,05 pp (IC −3,6…+7,7), já usada por 8 decks do GD06.
+
+## Divisão de máquinas
+
+- **PC local** (Ryzen 7 7700X, 16 threads, 32 GB, RTX 4070 Ti Super; Windows 11): assume as rodadas de treino a
+  partir da 5ª. Uma rodada de 200/par ≈ 25–30 min. GPU não é usada (tfjs-node-gpu só em Linux/WSL2, e a rede é
+  pequena).
+- **Actions**: tarefas grandes e paralelas (teste de staple, matrizes). Não rodar duas linhagens de treino ao mesmo
+  tempo (Actions e PC) — os campeões divergem.
+
+### Setup do PC local (Windows, PowerShell) — feito em 05/12/2026
+
+```powershell
+git fetch origin; git switch claude/wizardly-johnson-cdesao; git pull --ff-only
+corepack pnpm install --frozen-lockfile
+# TensorFlow nativo fora do projeto (o npm bloqueia o script de instalação; passos manuais):
+mkdir $HOME\tfn; cd $HOME\tfn
+Set-Content -Path package.json -Value '{"private":true}' -Encoding ascii
+npm i @tensorflow/tfjs-node@4.22.0
+cd node_modules\@tensorflow\tfjs-node; node scripts/install.js   # baixa a libtensorflow (erro do node-pre-gyp no fim é esperado)
+Copy-Item deps\lib\tensorflow.dll lib\napi-v8\
+node -e "const tf=require('@tensorflow/tfjs-node'); console.log('ok', tf.getBackend())"   # → ok tensorflow
+```
+
+### Rodar uma rodada no PC local
+
+```powershell
+gh run download <run-do-campeão> -n zero-net -D wave-local/champion-rN
+$env:SIM_TRAINER_TF_DIR="$HOME\tfn"; $env:SIM_TRAINER_TF_BACKEND="node"
+node scripts/train/wave-local.mjs --formats=GD01 --games=200 --epochs=15 --gate-games=8 --champion=wave-local/champion-rN/value-net.json
+```
+
+Saída em `wave-local/` (ignorada pelo git). A rede da rodada fica em `<dir>/net/value-net.json` — é o
+`--champion` da próxima. Registre a rodada no diário acima e faça commit **só deste arquivo** (não dos pesos).
+
+## Próximos passos
+
+1. Fechar a onda GD01 (meta acima). Se platô: rede maior (`--hidden=256,128`, sem `--init`), busca de 2 jogadas,
+   ou features de "recurso do trash".
+2. Onda GD02 com `--formats=GD01,GD02`, partindo do campeão final do GD01.
+3. Versionar o campeão aprovado de cada onda em `public/` e ligar a policy de valor ao nível Normal do app.
+4. Transformar as linhas de `LINHAS-DE-JOGO.md` em puzzles e usá-los como checagem extra no portão.
+5. Conferir as 6 regras do vídeo de rulings ainda não checadas no motor.
