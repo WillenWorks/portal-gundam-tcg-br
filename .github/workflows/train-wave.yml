@@ -138,7 +138,14 @@ jobs:
           pattern: wave-data-*
           path: data
           merge-multiple: true
+      - name: TensorFlow nativo (só no fit; ~15x o tfjs puro-JS, fora do lockfile do app)
+        run: |
+          mkdir -p /tmp/tfn && cd /tmp/tfn && echo '{"private":true}' > package.json
+          npm i --no-audit --no-fund @tensorflow/tfjs-node@4.22.0
+          ln -sfn /tmp/tfn/node_modules/@tensorflow/tfjs-node "$GITHUB_WORKSPACE/node_modules/@tensorflow/tfjs-node"
       - name: Fit da rede de valor
+        env:
+          SIM_TRAINER_TF_BACKEND: node
         run: |
           INIT=""; [ -f wave/champion/value-net.json ] && INIT="--init=wave/champion/value-net.json"
           mkdir -p net
