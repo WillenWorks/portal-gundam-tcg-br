@@ -10,6 +10,20 @@
  */
 import { createRequire } from "node:module";
 import path from "node:path";
+import util from "node:util";
+
+// tfjs-node 4.22 usa helpers de `util` removidos no Node 23+ — repõe antes de carregar o nativo.
+for (const [name, fn] of Object.entries({
+  isNullOrUndefined: (x) => x === null || x === undefined,
+  isArray: Array.isArray,
+  isNumber: (x) => typeof x === "number",
+  isString: (x) => typeof x === "string",
+  isBoolean: (x) => typeof x === "boolean",
+  isFunction: (x) => typeof x === "function",
+  isObject: (x) => x !== null && typeof x === "object",
+})) {
+  if (typeof util[name] !== "function") util[name] = fn;
+}
 
 const preference = process.env.SIM_TRAINER_TF_BACKEND ?? "auto";
 
