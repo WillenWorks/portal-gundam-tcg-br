@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /*
  * Teste de staple: quanto uma carta melhora decks que NÃO foram montados em volta dela.
  *
@@ -150,12 +150,18 @@ function report() {
   const dir = args.dir ?? "staple-data";
   const base = new Map();
   const vres = new Map();
-  for (const f of fs.readdirSync(dir).filter((f) => /^shard-\d+\.json$/.test(f))) {
-    for (const [v, d, o, g, s] of JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).results) {
+  const files = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => /(^|[\\/])shard-\d+\.json$/.test(f));
+  let shards = 0;
+  for (const f of files) {
+    const data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+    if (!Array.isArray(data.results)) { console.warn(`[staple] ignorado (sem results): ${f}`); continue; }
+    shards++;
+    for (const [v, d, o, g, s] of data.results) {
       if (v < 0) base.set(`${d}|${o}|${g}`, s);
       else { if (!vres.has(v)) vres.set(v, []); vres.get(v).push([d, o, g, s]); }
     }
   }
+  console.log(`[staple] ${shards} shards lidos de ${dir}`);
   const byCard = new Map();
   for (const [vi, rows] of vres) {
     const v = p.variants[vi];
