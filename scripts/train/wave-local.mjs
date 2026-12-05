@@ -20,6 +20,9 @@ const workers = Number(args.workers ?? Math.max(1, os.cpus().length - 1));
 const seed = Number(args.seed ?? Date.now() % 100000);
 const dir = path.resolve(args.dir ?? path.join("wave-local", `${formats.replace(/,/g, "+")}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}`));
 const champion = args.champion ? path.resolve(args.champion) : null;
+// busca de 2 jogadas (self-play e portão) e adversário do portão: repassados como vieram
+const passthrough = (...keys) => keys.filter((k) => args[k] !== undefined).map((k) => (args[k] === "true" ? `--${k}` : `--${k}=${args[k]}`));
+const planArgs = passthrough("plan", "plan-all", "plan-margin");
 
 function run(script, argv) {
   return new Promise((resolve, reject) => {
@@ -50,11 +53,11 @@ fs.mkdirSync(path.join(dir, "gate"), { recursive: true });
 await stage("pool", () => run("wave-pool.mjs", [`--formats=${formats}`, `--out=${pool}`]));
 await stage("self-play", () =>
   Promise.all([...Array(workers).keys()].map((k) =>
-    run("wave.mjs", ["selfplay", `--pool=${pool}`, `--shard=${k}/${workers}`, `--games=${args.games ?? 120}`, `--seed=${seed}`, `--out=${path.join(dir, "data")}`, ...(champion ? [`--net=${champion}`] : [])]))));
+    run("wave.mjs", ["selfplay", `--pool=${pool}`, `--shard=${k}/${workers}`, `--games=${args.games ?? 120}`, `--seed=${seed}`, `--out=${path.join(dir, "data")}`, `--margin=${args.margin ?? 0.15}`, ...planArgs, ...(champion ? [`--net=${champion}`] : [])]))));
 await stage("fit", () =>
   run("wave.mjs", ["fit", `--data=${path.join(dir, "data")}`, `--out=${net}`, `--epochs=${args.epochs ?? 15}`, `--wave=${formats}`, ...(champion ? [`--init=${champion}`] : [])]));
 await stage("portão", () =>
   Promise.all([...Array(workers).keys()].map((k) =>
-    run("wave.mjs", ["gate", `--pool=${pool}`, `--net=${net}`, `--shard=${k}/${workers}`, `--games=${args["gate-games"] ?? 4}`, `--seed=${seed + 7}`, `--margin=${args.margin ?? 0.15}`, `--out=${path.join(dir, "gate", `gate-${k}.json`)}`]))));
+    run("wave.mjs", ["gate", `--pool=${pool}`, `--net=${net}`, `--shard=${k}/${workers}`, `--games=${args["gate-games"] ?? 4}`, `--seed=${seed + 7}`, `--margin=${args.margin ?? 0.15}`, ...planArgs, ...passthrough("opp"), `--out=${path.join(dir, "gate", `gate-${k}.json`)}`]))));
 await stage("veredito", () => run("wave.mjs", ["report", `--gate=${path.join(dir, "gate")}`, `--out=${path.join(dir, "wave-report.json")}`]));
 console.log(`\n[local] campeão desta rodada: ${net}\n[local] próxima rodada: --champion=${net}`);

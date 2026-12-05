@@ -112,6 +112,12 @@ function valuePol(E, net, explore, margin, plan) {
   return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin, plan });
 }
 
+/** `--plan=K [--plan-all] [--plan-margin=x]` → opções da busca de 2 jogadas da policy de valor */
+function planOpts(args) {
+  if (!args.plan) return undefined;
+  return { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true" };
+}
+
 /** heurística normal com ruído (ε de jogada aleatória) — dá variedade ao dataset da 1ª onda */
 function noisyHeuristic(E, eps) {
   const base = E.heuristic.heuristicPolicy({ level: "normal" });
@@ -137,7 +143,7 @@ async function selfplay(args) {
   let decided = 0;
   for (const g of plan) {
     const r = mulberry(g.seed ^ 0x9e3779b9);
-    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1) : noisyHeuristic(E, 0.05));
+    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1, args.margin === undefined ? undefined : Number(args.margin), planOpts(args)) : noisyHeuristic(E, 0.05));
     const pending = [];
     let winner = null;
     try {
@@ -266,7 +272,7 @@ async function gate(args) {
   for (const [idx, g] of plan.entries()) {
     const valueSeat = idx % 2 ? "B" : "A";
     // `--plan=K` liga a busca de 2 jogadas (K candidatas na Main Phase, avaliadas no fim do turno seguinte do oponente)
-    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), args.plan ? { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true" } : undefined);
+    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), planOpts(args));
     // adversário: heurística normal pura (default, histórico do diário) ou `--opp=<nível do app>` (normal = heurística +
     // lookahead de efeitos + planejador; dificil = MCTS), sem teto de tempo pra não depender da carga da máquina
     const ph = args.opp

@@ -96,6 +96,30 @@ Itens já cobertos por puzzle estão marcados com ✅.
 - White Kira em bloqueador (Alfred) para atacar e matar um "weenie" sem levar dano.
 - Overflowing Affection: jogar antes do turno 4 ou só depois do 7; não "pescar" cedo sem saber o matchup.
 
+## Linhas por carta — GD01 (dono do projeto, 05/12/2026)
+
+Linhas de referência das cartas mais usadas do pool GD01 (LR, R e staples). **Não são regras para o bot**: ele tem
+de chegar nelas pela busca e pela rede, adaptando-se à partida. Servem para conferir, com a sonda
+(`scripts/train/probe.mjs`), se ele chega.
+
+**Princípio acima de todos**: decidir pela situação atual, não por roteiro. O bot não sabe o draw nem o que há nos
+escudos, então tem de capitalizar os recursos de cada turno; ler o deck do oponente carta a carta (o que ele pode
+fazer com os recursos que tem); calcular dano e recursos; e pensar na rota para a vitória vários passos à frente
+(5 a 10, na prática de quem joga bem). No GD01 havia poucas Units com efeito: o meta girava em torno das cartas mais
+usadas e de muitas **vanilla de custo baixo e AP alto** (daí o Zeon rush, que casa com o anthem do RX-78).
+
+| Carta(s) | Linha | O que a sonda mede |
+|---|---|---|
+| Unforeseen Incident (ST01-014, 8 decks) e outros Commands de 【Action】 (Close Combat, Battle of Aces, Hawk, Witch and the Bride, Intercept Orders) | Se o oponente tem ataque que leva uma Unit importante ou bate no escudo, segurar o recurso em vez da jogada básica de baixar Unit, e usar no ataque dele: AP-3 salva a Unit; ataque com AP 0 não destrói o escudo | uso no turno do oponente e no atacante; fim de turno com a carta na mão e recurso aberto |
+| Wing Gundam Zero (GD01-024) | Limpa campo (3 dano em todas as Units de Lv ≤ 5), mas **depois** de atacar com as Units fracas próprias, que o Deploy também mata | ataques antes do Deploy; Units inimigas × minhas destruídas |
+| Deathscythe (GD01-025) + Duo (GD01-090) | Parear para ganhar recurso (+1 recurso rested) e First Strike | pareamento feito no turno em que era possível |
+| Gundam RX-78 (ST01-001) + Amuro (ST01-010) | Anthem (+1 AP em todas as Units no meu turno) em decks agressivos de Units pequenas e ágeis (One Year War, misturado com Zeon) — parear **antes** de atacar | pareamento; ataques antes × depois dele |
+| Char's Zaku II (GD01-026 / ST03-006) + Char (ST03-011) | Linkado ganha High-Maneuver e ataca mesmo se for destruído: o ST03-006 destruído filtra o topo (vantagem de filtro) | ataques do Zaku linkado e quantos vão no jogador |
+| Aile Strike (ST04-001) + Kira (ST04-010), Strike/Freedom com Amuro em verde/azul | Usar **blockers com cautela**; combinar as habilidades de Kira (AP-2 no ataque) e Amuro (rest) | pareamento; bloqueios em que o blocker sobrevive |
+| Kshatriya (GD01-044) e Banshee (GD01-003), vermelho/azul agressivo | "Pingar" dano nas Units pequenas ou concentrar o dano de efeito numa Unit pesada para remover a ameaça | pareamento com Newtype |
+| Corsica Base (ST02-016, limitada a 2 cópias) e Bases em geral | Substituir a Base **no próprio turno** para pegar um escudo para a mão gera vantagem; a Corsica ainda gera token Tallgeese (por isso foi limitada) | Bases jogadas no próprio turno, substituindo outra |
+| Geral | Atacar antes de gastar recursos; não terminar o turno com recurso parado sem motivo (segurar para 【Action】 é motivo) | turnos em que jogou antes de atacar; recursos abertos no fim do turno |
+
 ## Regras do vídeo "10 Rulings" (EspiraTCG, oh85RpRKkCs) — conferir no motor
 - [x] Burst é opcional (`legalActions` oferece `resolveBurstDecision activate:false`).
 - [x] Limite de mão 10, descarte no fim do turno (`phases.ts`).
