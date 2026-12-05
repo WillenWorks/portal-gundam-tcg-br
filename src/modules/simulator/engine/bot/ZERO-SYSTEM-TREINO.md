@@ -42,8 +42,11 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 ## Critérios
 
 - **Aprovação de rodada**: IC95 > 50% e taxa ≥ 52% contra a heurística normal.
-- **Meta da onda GD01 ("ganho considerável")**: **≥ 65%** no geral (limite inferior do IC95 > 62%) **e todos os decks
-  acima de 45%**. Só então passar ao GD02.
+- **Meta da onda ("ganho considerável")**: **≥ 65%** no geral (limite inferior do IC95 > 62%) **e ganho
+  significativo em todo deck**: o deck vence mais pilotado pela rede do que pilotado pela heurística contra a rede
+  (IC95 inferior do ganho > 0, sem espelhos). O `report` calcula isso (`metaOnda`). Só então passar à próxima onda.
+  - Decidido em 05/12/2026, no lugar de "todo deck acima de 45%": esse corte media a força da lista, não a jogada —
+    o azul-verde GD01-024 v2 (3 listas, muitas 2-cópias) vence só 24% pilotado pela heurística; com a rede, 35–46%.
 - **Parada por platô**: duas rodadas seguidas subindo < 1 ponto → parar e mudar a estrutura (rede maior, olhar 2
   jogadas à frente, features novas) em vez de mais rodadas iguais.
 
@@ -56,7 +59,9 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 | 3 | [47475081241](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47475081241) | 120/par, 2,1 mi, campeão r2 | 15 ép., nativo, 9 min, val 0,568* | **61,5%** (59,1–64,0) | 22/27 decks acima de 50%; piores: roxo-branco ST05 46%, azul-verde GD01-024 v2 46%, branco ST04 48% |
 | 4 | [47477094316](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47477094316) | 200/par, 3,58 mi, campeão r3 | — | — | **falhou**: fit estourou a memória do runner (16 GB). Corrigido: fit em lotes a partir dos bytes |
 | 4b | [47479341199](https://github.com/WillenWorks/portal-gundam-tcg-br/actions/runs/47479341199) | 200/par, 3,6 mi, campeão r3, portão 8/par | 15 ép., nativo em lotes, 21 min, val 0,589* | **63,5%** (61,8–65,2) | 24/27 acima de 50%; piores: azul-verde GD01-024 v2 44,6%, roxo-branco ST05 45,9%, branco ST04 46,8% |
-| 5 | PC local (`wave-local/GD01-r5`) | 200/par, campeão r4, portão 8/par | | | em andamento (15 processos) |
+| 5 | PC local (`wave-local/GD01-r5`) | 200/par, 3,6 mi, campeão r4, portão 8/par; self-play 13,5 min (15 proc.) | 15 ép., nativo, 10 min, val 0,587* | **66,5%** (64,8–68,2) | meta geral batida; **azul-verde GD01-024 v2 caiu pra 37,6%**, roxo-branco ST05 46,5%, branco ST04 50,5% |
+| 6 | PC local (`wave-local/GD01-r6`) | 200/par, campeão r5, portão 8/par; self-play 14 min | 15 ép., 10 min, val 0,560* | **64,3%** (62,6–66,1) | 27/27 decks com ganho significativo (GD01-024 v2: rede 46% × heurística 26%), mas geral 0,7 abaixo da meta; 1ª rodada sem subir |
+| 7 | PC local (`wave-local/GD01-r7`) | 200/par, campeão r6, portão 8/par | | | em andamento |
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 

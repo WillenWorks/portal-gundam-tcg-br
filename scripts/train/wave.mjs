@@ -286,23 +286,46 @@ function report(args) {
   const p = dec.length ? wins / dec.length : 0;
   const se = dec.length ? Math.sqrt((p * (1 - p)) / dec.length) : 0;
   const min = Number(args.min ?? 0.52);
+  // por deck: vitórias com a rede pilotando (w/n) e com a heurística pilotando contra a rede (hw/hn), sem espelhos.
+  // ganho = rede − heurística com o MESMO deck: separa a qualidade da jogada da força da lista.
   const byDeck = {};
   for (const r of dec) {
-    const deck = r.valueSeat === "A" ? r.a : r.b;
-    byDeck[deck] ??= { w: 0, n: 0 };
-    byDeck[deck].n++;
-    if (r.valueWon) byDeck[deck].w++;
+    const net = r.valueSeat === "A" ? r.a : r.b;
+    const heur = r.valueSeat === "A" ? r.b : r.a;
+    byDeck[net] ??= { w: 0, n: 0, hw: 0, hn: 0, xw: 0, xn: 0 };
+    byDeck[heur] ??= { w: 0, n: 0, hw: 0, hn: 0, xw: 0, xn: 0 };
+    byDeck[net].n++;
+    if (r.valueWon) byDeck[net].w++;
+    if (r.a === r.b) continue;
+    byDeck[net].xn++; // rede pilotando, sem espelho (base do ganho)
+    if (r.valueWon) byDeck[net].xw++;
+    byDeck[heur].hn++;
+    if (!r.valueWon) byDeck[heur].hw++;
   }
-  const out = { partidas: results.length, decididas: dec.length, vitoriasValor: wins, taxa: p, ic95: [p - 1.96 * se, p + 1.96 * se], minimo: min, aprovado: p - 1.96 * se > 0.5 && p >= min, porDeck: byDeck };
+  for (const s of Object.values(byDeck)) {
+    const pn = s.xn ? s.xw / s.xn : 0;
+    const ph = s.hn ? s.hw / s.hn : 0;
+    const g = pn - ph;
+    const gse = Math.sqrt((s.xn ? (pn * (1 - pn)) / s.xn : 0) + (s.hn ? (ph * (1 - ph)) / s.hn : 0));
+    s.ganho = +g.toFixed(4);
+    s.ganhoIc95Inf = +(g - 1.96 * gse).toFixed(4);
+  }
+  const target = Number(args.target ?? 0.65);
+  const decksComGanho = Object.values(byDeck).filter((s) => s.ganhoIc95Inf > 0).length;
+  const metaOnda = p >= target && p - 1.96 * se > target - 0.03 && decksComGanho === Object.keys(byDeck).length;
+  const out = { partidas: results.length, decididas: dec.length, vitoriasValor: wins, taxa: p, ic95: [p - 1.96 * se, p + 1.96 * se], minimo: min, aprovado: p - 1.96 * se > 0.5 && p >= min, meta: target, decksComGanho, metaOnda, porDeck: byDeck };
   fs.writeFileSync(args.out ?? "wave-report.json", JSON.stringify(out, null, 2));
+  const pct = (x) => `${Math.round(100 * x)}%`;
   const md = [
     `## Onda de treino — portão`,
     ``,
     `Policy de valor × heurística normal: **${(p * 100).toFixed(1)}%** (${wins}/${dec.length}; IC95 ${(out.ic95[0] * 100).toFixed(1)}–${(out.ic95[1] * 100).toFixed(1)}%) → **${out.aprovado ? "APROVADA" : "REPROVADA"}**`,
+    `Meta da onda (≥ ${pct(target)}, IC inferior > ${pct(target - 0.03)}, ganho significativo em todo deck): ganho em ${decksComGanho}/${Object.keys(byDeck).length} decks → **${metaOnda ? "BATIDA" : "não batida"}**`,
     ``,
-    `| deck (pilotado pela rede) | vitórias |`,
-    `|---|---|`,
-    ...Object.entries(byDeck).sort((x, y) => y[1].w / y[1].n - x[1].w / x[1].n).map(([d, s]) => `| ${d} | ${s.w}/${s.n} (${Math.round((100 * s.w) / s.n)}%) |`),
+    `| deck | rede pilotando | heurística pilotando | ganho (IC95 inf.) |`,
+    `|---|---|---|---|`,
+    ...Object.entries(byDeck).sort((x, y) => x[1].ganhoIc95Inf - y[1].ganhoIc95Inf).map(([d, s]) =>
+      `| ${d} | ${s.w}/${s.n} (${pct(s.w / Math.max(1, s.n))}) | ${s.hw}/${s.hn} (${pct(s.hw / Math.max(1, s.hn))}) | ${s.ganho > 0 ? "+" : ""}${Math.round(100 * s.ganho)} (${Math.round(100 * s.ganhoIc95Inf)}) |`),
   ].join("\n");
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
   console.log(md);
