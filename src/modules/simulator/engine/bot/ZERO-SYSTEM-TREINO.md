@@ -101,6 +101,18 @@ Sonda de linhas (`scripts/train/probe.mjs`, rede r8 + busca × Normal do app, 75
   rodadas iguais não corrigem isso. Próximo: rede maior com dados das rodadas 5–8 e rótulos de partidas contra o
   Normal do app (não só self-play).
 
+| Rodada | Execução | Self-play | Fit | × Normal do app | Observação |
+|---|---|---|---|---|---|
+| 9 | PC local (`wave-local/GD01-r9`) | 120/par, rede r7 + busca × **Normal do app** (`--mix-opp=normal`), 3 h | **rede 256×128 do zero** (`--scratch`), dados r5–r9 (16,7 mi), lote 1024, lr 0,002, 10 ép., 28 min, val 0,585 | **58,2%** (56,5–60,0) | 19/27 com ganho; igual à rede r7 com a mesma busca. Rede maior e dados contra o Normal não mudaram o patamar |
+
+- O fit caiu 1× por memória (lia todos os shards e copiava para o buffer final, pico ≈ 2× os dados); agora lê cada
+  `.bin` direto no buffer (16,7 mi amostras ≈ 5,9 GB no processo).
+- Sonda r9: mesmo padrão da r8 — Unforeseen Incident no turno do oponente 8% × 47% do Normal; bases substituindo
+  outra 31% × 48%; jogou antes de atacar 39% × 53%. Pareamentos melhoraram um pouco (Kira→Aile 93% = Normal).
+- **Causa provável**: a âncora da `valuePolicy` é a heurística *pura* (`heuristicChoose(..., "normal")`), não o nível
+  Normal do app. A rede só desvia da âncora com margem, então herda o que a heurística pura não faz (segurar Action
+  pro ataque do oponente é obra do lookahead do Normal). Próximo: âncora = `policyForLevel("normal")`.
+
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
 O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).

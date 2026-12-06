@@ -53,9 +53,11 @@ fs.mkdirSync(path.join(dir, "gate"), { recursive: true });
 await stage("pool", () => run("wave-pool.mjs", [`--formats=${formats}`, `--out=${pool}`]));
 await stage("self-play", () =>
   Promise.all([...Array(workers).keys()].map((k) =>
-    run("wave.mjs", ["selfplay", `--pool=${pool}`, `--shard=${k}/${workers}`, `--games=${args.games ?? 120}`, `--seed=${seed}`, `--out=${path.join(dir, "data")}`, `--margin=${args.margin ?? 0.15}`, ...planArgs, ...(champion ? [`--net=${champion}`] : [])]))));
+    run("wave.mjs", ["selfplay", `--pool=${pool}`, `--shard=${k}/${workers}`, `--games=${args.games ?? 120}`, `--seed=${seed}`, `--out=${path.join(dir, "data")}`, `--margin=${args.margin ?? 0.15}`, ...planArgs, ...passthrough("mix-opp"), ...(champion ? [`--net=${champion}`] : [])]))));
+// `--extra-data=a,b` junta dados de rodadas anteriores; `--hidden=256,128 --scratch` treina rede nova sem partir do campeão
+const fitData = [path.join(dir, "data"), ...(args["extra-data"] ? args["extra-data"].split(",").map((d) => path.resolve(d)) : [])].join(",");
 await stage("fit", () =>
-  run("wave.mjs", ["fit", `--data=${path.join(dir, "data")}`, `--out=${net}`, `--epochs=${args.epochs ?? 15}`, `--wave=${formats}`, ...(champion ? [`--init=${champion}`] : [])]));
+  run("wave.mjs", ["fit", `--data=${fitData}`, `--out=${net}`, `--epochs=${args.epochs ?? 15}`, `--wave=${formats}`, ...passthrough("hidden", "batch", "lr"), ...(champion && !args.scratch ? [`--init=${champion}`] : [])]));
 await stage("portão", () =>
   Promise.all([...Array(workers).keys()].map((k) =>
     run("wave.mjs", ["gate", `--pool=${pool}`, `--net=${net}`, `--shard=${k}/${workers}`, `--games=${args["gate-games"] ?? 4}`, `--seed=${seed + 7}`, `--margin=${args.margin ?? 0.15}`, ...planArgs, ...passthrough("opp"), `--out=${path.join(dir, "gate", `gate-${k}.json`)}`]))));

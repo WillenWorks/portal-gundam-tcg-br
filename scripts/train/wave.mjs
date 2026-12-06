@@ -143,7 +143,9 @@ async function selfplay(args) {
   let decided = 0;
   for (const g of plan) {
     const r = mulberry(g.seed ^ 0x9e3779b9);
-    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1, args.margin === undefined ? undefined : Number(args.margin), planOpts(args)) : noisyHeuristic(E, 0.05));
+    // `--mix-opp=normal`: o lado que não é a rede usa o nível do app (heurística + lookahead + planejador), não a heurística pura
+    const other = () => (args["mix-opp"] ? E.levels.policyForLevel(args["mix-opp"], { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, timeBudgets: false }) : noisyHeuristic(E, 0.05));
+    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1, args.margin === undefined ? undefined : Number(args.margin), planOpts(args)) : other());
     const pending = [];
     let winner = null;
     try {
@@ -185,30 +187,31 @@ async function fit(args) {
   const metas = dirs.flatMap((dir) => fs.readdirSync(dir).filter((f) => /^shard-\d+\.json$/.test(f)).sort().map((f) => path.join(dir, f)));
   if (!metas.length) throw new Error(`nenhum shard em ${dirs.join(", ")}`);
   let F = 0;
-  const chunks = [];
-  const labels = [];
-  for (const m of metas) {
+  // 1ª passada só nos metadados (tamanho); 2ª lê cada .bin direto no buffer final — sem cópia intermediária, o pico
+  // de memória fica em ~N×F bytes (16 mi × 327 ≈ 5,5 GB) em vez do dobro
+  const metaList = metas.map((m) => {
     const meta = JSON.parse(fs.readFileSync(m, "utf8"));
     if (F && meta.featureSize !== F) throw new Error(`${m}: ${meta.featureSize} features, esperado ${F}`);
     F = meta.featureSize;
-    chunks.push({ buf: fs.readFileSync(m.replace(/\.json$/, ".bin")), rows: meta.rows, quant: meta.quant });
-    for (const l of meta.labels) labels.push(l); // sem spread: shard com centenas de mil rótulos estoura a pilha
-  }
-  const N = labels.length;
+    return { file: m.replace(/\.json$/, ".bin"), rows: meta.rows, quant: meta.quant, labels: meta.labels };
+  });
+  const N = metaList.reduce((s, m) => s + m.rows, 0);
   console.log(`[wave] fit: ${N} amostras × ${F} features (${metas.length} shards), backend ${backend}`);
-  // dados ficam em bytes (1 byte por feature) e viram float só por lote: a matriz float32 inteira não cabe na
-  // memória de um runner com milhões de amostras (3,5 mi × 327 ≈ 4,7 GB, fora a cópia da validação)
+  // dados ficam em bytes (1 byte por feature) e viram float só por lote: a matriz float32 inteira não cabe na memória
   const U8 = new Uint8Array(N * F);
-  const quant = chunks[0].quant;
-  let off = 0;
-  for (const c of chunks) {
-    if (c.quant !== quant) throw new Error("shards com quantização diferente");
-    U8.set(c.buf.subarray(0, c.rows * F), off);
-    off += c.rows * F;
+  const Y = new Float32Array(N);
+  const quant = metaList[0].quant;
+  let row = 0;
+  for (const m of metaList) {
+    if (m.quant !== quant) throw new Error("shards com quantização diferente");
+    const fd = fs.openSync(m.file, "r");
+    const bytes = m.rows * F;
+    for (let done = 0; done < bytes; ) done += fs.readSync(fd, U8, row * F + done, Math.min(bytes - done, 1 << 30), done);
+    fs.closeSync(fd);
+    for (let i = 0; i < m.rows; i++) Y[row + i] = m.labels[i];
+    m.labels = null;
+    row += m.rows;
   }
-  chunks.length = 0;
-  const Y = Float32Array.from(labels);
-  labels.length = 0;
   // embaralha (determinístico) e separa 10% pra validação
   const order = new Uint32Array(N);
   for (let i = 0; i < N; i++) order[i] = i;
