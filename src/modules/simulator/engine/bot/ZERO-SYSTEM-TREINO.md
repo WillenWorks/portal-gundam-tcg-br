@@ -113,6 +113,15 @@ Sonda de linhas (`scripts/train/probe.mjs`, rede r8 + busca × Normal do app, 75
   Normal do app. A rede só desvia da âncora com margem, então herda o que a heurística pura não faz (segurar Action
   pro ataque do oponente é obra do lookahead do Normal). Próximo: âncora = `policyForLevel("normal")`.
 
+**Âncora = Normal do app** (`valuePolicy` `anchorPolicy`, `--anchor=normal`; rede r9 sem treino novo, mesmas seeds do
+portão r9): **63,0%** (61,3–64,8), ganho em **25/27** decks (faltam verde-vermelho ST03-001 v1 e v2, ganho +12,6/+13,1
+com IC raspando 0). Portão 26 min (o dobro: o Normal roda a cada decisão pra dar a âncora). Sonda:
+
+- Unforeseen Incident no turno do oponente: 8% → **27%** (Normal 46%); ST02-014: 8% → 30%.
+- Bloqueador sobrevive em **43%** dos bloqueios (Normal 21%); jogou antes de atacar 39% → 47% (Normal 52%).
+- Ainda abaixo do Normal: pareamentos Char→Zaku 72% × 90% e Kira→Aile 78% × 92%; bases substituindo outra 28% × 42%.
+  Nesses a rede desvia da âncora pra pior — a margem/busca deixa trocar por jogada que a rede superestima.
+
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
 O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).

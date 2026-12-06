@@ -37,6 +37,12 @@ export interface ValuePolicyOptions {
    * e a posição final é avaliada pela rede. Com `anyDecision`, vale também no Action Step, bloqueio e turno do oponente.
    */
   plan?: { candidates?: number; margin?: number; /** também no Action Step/bloqueio/turno do oponente */ anyDecision?: boolean };
+  /**
+   * Policy da jogada-âncora (a que a rede só troca com margem). Default: heurística pura "normal". Com o nível Normal do
+   * app (heurística + lookahead de efeitos + planejador), a rede herda as linhas dele — ex.: segurar Command de
+   * 【Action】 pro ataque do oponente — em vez das lacunas da heurística pura.
+   */
+  anchorPolicy?: SelfPlayPolicy;
 }
 
 /** valor da posição para `seat`: fim de jogo é ±2 (acima de qualquer saída da rede) */
@@ -49,10 +55,21 @@ export function valueOfState(net: ValueNet, view: ViewGameState, vocab: CardVoca
   return predictValue(net, extractFeatures(view, view.viewer, vocab));
 }
 
+function pickAnchor(view: ViewGameState, legal: LegalAction[], rng: Rng, opts: ValuePolicyOptions): LegalAction {
+  if (opts.anchorPolicy) {
+    const a = opts.anchorPolicy(view, legal, deriveRng(rng));
+    if (legal.includes(a)) return a;
+    const key = JSON.stringify(a);
+    const same = legal.find((l) => JSON.stringify(l) === key); // policy que devolve cópia da ação
+    if (same) return same;
+  }
+  return heuristicChoose(view, legal, deriveRng(rng), "normal");
+}
+
 export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rng, opts: ValuePolicyOptions): LegalAction {
   if (legal.length === 0) throw new Error("valuePolicy: lista de ações legais vazia");
   if (legal.length === 1) return legal[0];
-  const anchor = heuristicChoose(view, legal, deriveRng(rng), "normal");
+  const anchor = pickAnchor(view, legal, rng, opts);
   if (legal.length > (opts.maxBranching ?? 40)) return anchor;
 
   const seat = view.viewer;

@@ -108,8 +108,10 @@ function loadNet(file) {
   return file ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
 }
 
-function valuePol(E, net, explore, margin, plan) {
-  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin, plan });
+function valuePol(E, net, explore, margin, plan, anchor) {
+  // `--anchor=normal`: a jogada-âncora vem do nível do app, não da heurística pura
+  const anchorPolicy = anchor ? E.levels.policyForLevel(anchor, { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, timeBudgets: false }) : undefined;
+  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin, plan, anchorPolicy });
 }
 
 /** `--plan=K [--plan-all] [--plan-margin=x]` → opções da busca de 2 jogadas da policy de valor */
@@ -145,7 +147,7 @@ async function selfplay(args) {
     const r = mulberry(g.seed ^ 0x9e3779b9);
     // `--mix-opp=normal`: o lado que não é a rede usa o nível do app (heurística + lookahead + planejador), não a heurística pura
     const other = () => (args["mix-opp"] ? E.levels.policyForLevel(args["mix-opp"], { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, timeBudgets: false }) : noisyHeuristic(E, 0.05));
-    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1, args.margin === undefined ? undefined : Number(args.margin), planOpts(args)) : other());
+    const mk = () => (net && r() < 0.5 ? valuePol(E, net, 0.1, args.margin === undefined ? undefined : Number(args.margin), planOpts(args), args.anchor) : other());
     const pending = [];
     let winner = null;
     try {
@@ -275,7 +277,7 @@ async function gate(args) {
   for (const [idx, g] of plan.entries()) {
     const valueSeat = idx % 2 ? "B" : "A";
     // `--plan=K` liga a busca de 2 jogadas (K candidatas na Main Phase, avaliadas no fim do turno seguinte do oponente)
-    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), planOpts(args));
+    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), planOpts(args), args.anchor);
     // adversário: heurística normal pura (default, histórico do diário) ou `--opp=<nível do app>` (normal = heurística +
     // lookahead de efeitos + planejador; dificil = MCTS), sem teto de tempo pra não depender da carga da máquina
     const ph = args.opp

@@ -121,7 +121,7 @@ function makePolicy(E, label, args, net) {
   const base = { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver };
   if (label === "rede") {
     const plan = args.plan ? { candidates: Number(args.plan), anyDecision: String(args["plan-all"]) === "true" } : undefined;
-    return E.vp.valuePolicy({ ...base, net, vocab: E.vocab, margin: args.margin === undefined ? undefined : Number(args.margin), plan });
+    return E.vp.valuePolicy({ ...base, net, vocab: E.vocab, margin: args.margin === undefined ? undefined : Number(args.margin), plan, anchorPolicy: args.anchor ? E.levels.policyForLevel(args.anchor, { ...base, timeBudgets: false }) : undefined });
   }
   if (label === "heur") return E.heuristic.heuristicPolicy({ level: "normal" });
   return E.levels.policyForLevel(label, { ...base, timeBudgets: false });
