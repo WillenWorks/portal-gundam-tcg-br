@@ -177,10 +177,15 @@ function scoreBlock(ctx: Ctx, blockerId: string): number {
     const saved = byId(ctx.myUnits, target.unitId);
     if (!saved) return -5;
     const savedDies = remHp(saved, ctx.state) <= atkAp;
+    if (!savedDies) return -5;
+    // compara os dois desfechos: sem bloqueio, a Unit atacada morre mas pode levar o atacante junto (troca 1 por 1,
+    // e o bloqueador fica); com bloqueio, perde-se o bloqueador (se morrer) e o atacante só cai se ele o matar
     const savedVal = unitValue(saved, ctx.state);
-    if (savedDies && savedVal > blockerVal) {
-      return 12 + (savedVal - blockerVal) + survivalBonus;
-    }
+    const attackerVal = unitValue(attacker, ctx.state);
+    const savedKillsAtk = effectiveAp(saved, ctx.state) >= remHp(attacker, ctx.state);
+    const noBlock = -savedVal + (savedKillsAtk ? attackerVal : 0);
+    const block = (blockerSurvives ? 0 : -blockerVal) + (blockerKillsAtk ? attackerVal : 0);
+    if (block > noBlock) return 12 + (block - noBlock) + survivalBonus;
     return -5;
   }
 

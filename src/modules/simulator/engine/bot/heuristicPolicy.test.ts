@@ -100,7 +100,8 @@ describe("heuristicPolicy — cenários fixos (nível normal)", () => {
       "A",
       def({ code: "BLK", cardType: "UNIT", ap: 1, hp: 2, effectKeywords: ["Blocker"] }),
     );
-    const attacker = card("atk", "B", def({ code: "ATK", cardType: "UNIT", ap: 5, hp: 3 }));
+    // 6 HP: a Unit atacada morre sem levar o atacante junto (se levasse, a troca é melhor que o chump-block)
+    const attacker = card("atk", "B", def({ code: "ATK", cardType: "UNIT", ap: 5, hp: 6 }));
 
     const v = view({
       viewer: "A",

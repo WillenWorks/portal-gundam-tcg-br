@@ -79,15 +79,30 @@ export const COMBAT_PUZZLES: Puzzle[] = [
     accepted: [{ describe: "bloqueia com o <Blocker>", match: (a, r) => a.kind === "activateBlocker" && a.blockerId === r.blocker }],
   },
   {
+    id: "bloqueio-troca-em-vez-de-chump",
+    title: "Deixar a troca acontecer em vez de chump-block",
+    category: "bloqueio",
+    why: "A 5/2 atacada morre, mas o 5 AP dela destrói o atacante 3/3: troca 1 por 1 e o <Blocker> 1/1 fica. Bloquear perde o 1/1 e o atacante sobrevive (leitura do Willen, 06/12).",
+    build: () => {
+      let state = board("B");
+      const star = put(state, "A", "battleArea", unit("PZ-STAR", 5, 2), { rested: true });
+      put(state, "A", "battleArea", unit("PZ-CHUMP", 1, 1, { effectKeywords: ["Blocker"] }));
+      const attacker = put(state, "B", "battleArea", unit("PZ-ATK", 3, 3));
+      state = act(state, "B", { kind: "declareAttack", attackerId: attacker, target: { unitId: star } });
+      return { state, seat: "A", refs: {} };
+    },
+    accepted: [{ describe: "não bloqueia (troca)", match: (a) => a.kind === "skipBlock" }],
+  },
+  {
     id: "bloqueio-salva-unit-valiosa",
     title: "Chump-block pra salvar Unit muito mais valiosa",
     category: "bloqueio",
-    why: "A 5/2 atacada morre; o <Blocker> 1/1 vale bem menos que ela.",
+    why: "A 5/2 atacada morre sem destruir o atacante 3/6; o <Blocker> 1/1 vale bem menos que ela.",
     build: () => {
       let state = board("B");
       const star = put(state, "A", "battleArea", unit("PZ-STAR", 5, 2), { rested: true });
       const blocker = put(state, "A", "battleArea", unit("PZ-CHUMP", 1, 1, { effectKeywords: ["Blocker"] }));
-      const attacker = put(state, "B", "battleArea", unit("PZ-ATK", 3, 3));
+      const attacker = put(state, "B", "battleArea", unit("PZ-ATK", 3, 6));
       state = act(state, "B", { kind: "declareAttack", attackerId: attacker, target: { unitId: star } });
       return { state, seat: "A", refs: { blocker } };
     },
