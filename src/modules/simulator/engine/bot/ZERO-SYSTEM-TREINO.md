@@ -122,6 +122,10 @@ com IC raspando 0). Portão 26 min (o dobro: o Normal roda a cada decisão pra d
 - Ainda abaixo do Normal: pareamentos Char→Zaku 72% × 90% e Kira→Aile 78% × 92%; bases substituindo outra 28% × 42%.
   Nesses a rede desvia da âncora pra pior — a margem/busca deixa trocar por jogada que a rede superestima.
 
+Margem da busca (`--plan-margin`), mesma rede/âncora/seeds: 0,05 → 63,0% (25/27); **0,10 → 63,8%** (62,0–65,5; 25/27,
+faltam vermelho-branco GD01-066 v2 e verde GD01-023 com IC raspando 0); 0,15 → 62,1% (27/27). Diferenças dentro do
+ruído: a margem não é a alavanca. Fica 0,10. Próximo: rodada de treino com a âncora do Normal também no self-play.
+
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
 O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).
