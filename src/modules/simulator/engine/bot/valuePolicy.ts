@@ -36,7 +36,14 @@ export interface ValuePolicyOptions {
    * jogadas até o fim do turno SEGUINTE do oponente (resto do meu turno + a resposta dele, heurística dos dois lados)
    * e a posição final é avaliada pela rede. Com `anyDecision`, vale também no Action Step, bloqueio e turno do oponente.
    */
-  plan?: { candidates?: number; margin?: number; /** também no Action Step/bloqueio/turno do oponente */ anyDecision?: boolean };
+  plan?: {
+    candidates?: number;
+    margin?: number;
+    /** também no Action Step/bloqueio/turno do oponente */
+    anyDecision?: boolean;
+    /** veto da avaliação de posição feita à mão sobre a troca da âncora — default ligado; `false` desliga */
+    veto?: boolean;
+  };
   /**
    * Policy da jogada-âncora (a que a rede só troca com margem). Default: heurística pura "normal". Com o nível Normal do
    * app (heurística + lookahead de efeitos + planejador), a rede herda as linhas dele — ex.: segurar Command de
@@ -104,7 +111,24 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
     if (plan) {
       const anchorPlan = plan.ranked.find((r) => r.action === anchor);
       if (!anchorPlan) return plan.best.action;
-      return plan.best.value > anchorPlan.value + (opts.plan.margin ?? 0.05) ? plan.best.action : anchor;
+      if (plan.best.value <= anchorPlan.value + (opts.plan.margin ?? 0.05)) return anchor;
+      if (opts.plan.veto === false) return plan.best.action;
+      // veto: a troca só vale se a avaliação de posição feita à mão (a do Normal) também não a achar pior — a rede
+      // sozinha já preferiu perder a Base a bloquear (banco de situações); dois juízes discordando = fica a âncora
+      const check = planTurn(view, [anchor, plan.best.action], {
+        specs: opts.specs,
+        predicateResolver: opts.predicateResolver,
+        targetFilterResolver: opts.targetFilterResolver,
+        preferred: anchor,
+        budgetMs: Number.POSITIVE_INFINITY,
+        seed: Math.floor(rng() * 2 ** 31),
+        anyDecision: opts.plan.anyDecision,
+      });
+      const byHand = (a: LegalAction) => check?.ranked.find((r) => r.action === a)?.value;
+      const anchorHand = byHand(anchor);
+      const bestHand = byHand(plan.best.action);
+      if (anchorHand !== undefined && bestHand !== undefined && bestHand < anchorHand) return anchor;
+      return plan.best.action;
     }
   }
 

@@ -61,7 +61,8 @@ export const LINHAS_GD01_PUZZLES: Puzzle[] = [
       resources(state, "A", 3);
       const unforeseen = put(state, "A", "hand", real(UNFORESEEN));
       const attacker = put(state, "B", "battleArea", unit("PZ-ATK", 3, 3));
-      put(state, "B", "battleArea", unit("PZ-NEXT", 3, 3));
+      // a outra Unit dele já atacou: é o único ataque do turno — guardar não tem segundo alvo, mirar a descansada é inútil
+      put(state, "B", "battleArea", unit("PZ-NEXT", 3, 3), { rested: true });
       state = attackOn(state, "B", attacker, "player");
       return { state, seat: "A", refs: { unforeseen, attacker } };
     },
@@ -92,7 +93,8 @@ export const LINHAS_GD01_PUZZLES: Puzzle[] = [
       const state = board("A");
       resources(state, "A", 4);
       const zaku = put(state, "A", "battleArea", real("GD01-026"));
-      put(state, "A", "battleArea", unit("PZ-OTHER", 3, 3));
+      // a outra Unit já atacou: só o Zaku ataca neste turno — o Link decide se o ataque passa
+      put(state, "A", "battleArea", unit("PZ-OTHER", 3, 3), { rested: true });
       const char = put(state, "A", "hand", real("ST03-011"));
       setShields(state, "B", 1);
       put(state, "B", "battleArea", unit("PZ-BLK", 2, 4, { effectKeywords: ["Blocker"] }));

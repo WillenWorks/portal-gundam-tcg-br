@@ -620,7 +620,10 @@ export function resolveDamageStep(state: GameState): GameState {
         return guard === true || isBoardConditionMet(state, c.owner, guard.boardCondition, c.instanceId);
       });
       const shieldsProtected = shieldAreaProtectedFrom(state, attacker) || restedGuard;
-      if (!shieldsProtected) {
+      // Regras 8-5-2-2/8-5-2-3-1: o atacante causa dano igual ao AP; só escudo com 1+ de dano é destruído, e
+      // FAQ: "a Unit with 0 AP does not deal damage" — com AP 0 (ex.: Unforeseen Incident) nem escudo nem derrota
+      const dealsDamage = effectiveAp(attacker, state) > 0;
+      if (!shieldsProtected && dealsDamage) {
         const hadShields = state.players[defendingPlayer].shields.length > 0;
         events.push(...shieldDamageEvents(defendingPlayer, suppression ? 2 : 1, state));
         if (hadShields) {

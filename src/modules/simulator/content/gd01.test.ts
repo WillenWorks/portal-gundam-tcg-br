@@ -280,6 +280,9 @@ describe("Primitivas existentes reaproveitadas (deployThisCard/spawnToken/addShi
     const next = applyEvents(state, events);
     const token = next.players.A.battleArea.find((c) => c.def.isToken);
     expect(token?.rested).toBe(true);
+    // é o token T-006 [Char's Zaku Ⅱ] AP3･HP1 do texto, não o T-007 [Zaku Ⅱ] AP1･HP1
+    expect(token?.def.code).toBe("T-006");
+    expect([token?.def.ap, token?.def.hp]).toEqual([3, 1]);
     expect(CHARS_ZAKU_II_DESTROYED.duringPair).toBe(true);
   });
 
