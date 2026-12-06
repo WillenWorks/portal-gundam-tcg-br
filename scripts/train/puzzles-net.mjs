@@ -28,7 +28,7 @@ const opts = { specs: ALL_EFFECT_SPECS, predicateResolver: defaultPredicateResol
 const vocab = makeCardVocab(ALL_EFFECT_SPECS);
 const net = args.net ? JSON.parse(fs.readFileSync(args.net, "utf8")) : null;
 const num = (k) => (args[k] === undefined ? undefined : Number(args[k]));
-const plan = args.plan ? { candidates: Number(args.plan), margin: num("plan-margin"), anyDecision: args["plan-all"] === "true" } : undefined;
+const plan = args.plan ? { candidates: Number(args.plan), margin: num("plan-margin"), anyDecision: args["plan-all"] === "true", veto: args["plan-veto"] === "true" ? true : args["plan-veto"] } : undefined;
 const anchor = args.anchor ?? "normal";
 
 const policies = {

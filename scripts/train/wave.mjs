@@ -117,7 +117,7 @@ function valuePol(E, net, explore, margin, plan, anchor) {
 /** `--plan=K [--plan-all] [--plan-margin=x]` → opções da busca de 2 jogadas da policy de valor */
 function planOpts(args) {
   if (!args.plan) return undefined;
-  return { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true" };
+  return { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true", veto: args["plan-veto"] === undefined || args["plan-veto"] === "false" ? false : args["plan-veto"] === "true" ? true : args["plan-veto"] };
 }
 
 /** heurística normal com ruído (ε de jogada aleatória) — dá variedade ao dataset da 1ª onda */

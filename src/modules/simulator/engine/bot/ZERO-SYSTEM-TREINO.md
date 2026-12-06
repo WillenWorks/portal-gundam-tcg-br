@@ -126,6 +126,30 @@ Margem da busca (`--plan-margin`), mesma rede/âncora/seeds: 0,05 → 63,0% (25/
 faltam vermelho-branco GD01-066 v2 e verde GD01-023 com IC raspando 0); 0,15 → 62,1% (27/27). Diferenças dentro do
 ruído: a margem não é a alavanca. Fica 0,10. Próximo: rodada de treino com a âncora do Normal também no self-play.
 
+### Régua de situações (06/12) — em vez de mais rodadas
+
+Decisão: parar as rodadas de treino iguais (a rede aprende com partidas de bots com falhas e pode aprender errado) e
+medir "jogou certo em situação conhecida". 9 linhas do catálogo viraram situações com cartas reais
+(`puzzles/linhasGD01.ts`); `scripts/train/puzzles-net.mjs` roda o banco (36) em 5 seeds pra heurística, Normal e rede.
+
+- Primeira leitura: heurística 64%, Normal 94%, rede 89%. A régua achou **2 bugs do motor**: ataque com 0 AP quebrava
+  escudo (regra 8-5-2-3-1 + FAQ: 0 AP não causa dano) e o token do Char's Zaku II (GD01-026) saía 1/1 em vez de 3/1.
+  Corrigidos (golden regravado). Duas situações estavam mal montadas (havia 2 jogadas equivalentes) e foram ajustadas.
+- Depois: **Normal 100%**, rede 97% (erra só o chump-block, em que a avaliação à mão concorda com ela — situação a
+  rever com o dono do projeto).
+- A rede preferia perder a Base a bloquear. **Veto** da avaliação à mão sobre a troca da âncora (rede r9, motor
+  corrigido, × Normal do app):
+
+| Veto | × Normal do app | Decks com ganho |
+|---|---|---|
+| em toda decisão | 55,7% (53,9–57,4) | 11/27 |
+| nenhum | 64,0% (62,3–65,7) | 27/27 |
+| **só no bloqueio** (`--plan-veto=block`) | **63,4%** (61,7–65,1) | **27/27** |
+
+  Veto geral destrói o ganho da rede (a avaliação à mão é mais fraca); só no bloqueio corrige o erro sem custo
+  mensurável. Fica `block`. Pela 1ª vez a rede tem ganho significativo em todos os 27 decks; falta o geral ≥ 65%.
+- Os dados de treino das rodadas 1–9 foram gerados com a regra errada do 0 AP.
+
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
 O campeão de cada rodada é o artefato `zero-net` do run (`value-net.json`, 90 dias).

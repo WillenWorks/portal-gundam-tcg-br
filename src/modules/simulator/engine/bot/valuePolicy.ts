@@ -41,8 +41,12 @@ export interface ValuePolicyOptions {
     margin?: number;
     /** também no Action Step/bloqueio/turno do oponente */
     anyDecision?: boolean;
-    /** veto da avaliação de posição feita à mão sobre a troca da âncora — default ligado; `false` desliga */
-    veto?: boolean;
+    /**
+     * veto da avaliação de posição feita à mão sobre a troca da âncora: `"block"` só nas decisões de bloqueio (onde a
+     * rede preferia perder a Base a bloquear); `true` em toda decisão — medido: derruba de 64% pra 55,7% contra o Normal
+     * (a avaliação à mão é mais fraca que a rede no resto). Default desligado.
+     */
+    veto?: boolean | "block";
   };
   /**
    * Policy da jogada-âncora (a que a rede só troca com margem). Default: heurística pura "normal". Com o nível Normal do
@@ -112,7 +116,9 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
       const anchorPlan = plan.ranked.find((r) => r.action === anchor);
       if (!anchorPlan) return plan.best.action;
       if (plan.best.value <= anchorPlan.value + (opts.plan.margin ?? 0.05)) return anchor;
-      if (opts.plan.veto === false) return plan.best.action;
+      const isBlock = (a: LegalAction) => a.kind === "activateBlocker" || a.kind === "skipBlock";
+      const vetoOn = opts.plan.veto === true || (opts.plan.veto === "block" && isBlock(anchor));
+      if (!vetoOn) return plan.best.action;
       // veto: a troca só vale se a avaliação de posição feita à mão (a do Normal) também não a achar pior — a rede
       // sozinha já preferiu perder a Base a bloquear (banco de situações); dois juízes discordando = fica a âncora
       const check = planTurn(view, [anchor, plan.best.action], {
