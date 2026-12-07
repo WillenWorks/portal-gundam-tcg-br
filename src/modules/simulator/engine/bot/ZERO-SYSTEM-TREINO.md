@@ -165,7 +165,13 @@ Rede r9 ajustada (sem scratch) com self-play já no motor corrigido, contra o No
 | r9 | 62,5% (60,8–64,3) | 25/27 | 100% |
 | r10 | 62,4% (60,6–64,1) | 24/27 | 97% (passa o turno em vez de jogar o ST04-012 do token) |
 
-Empate no portão e regressão na régua: **fica a r9**. Mais uma rodada de self-play não trouxe ganho mesmo com a regra
+Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a régua de situações:
+
+- Exceção do chump-block com 【Action】 de dano (`gd01-bloqueio-e-battle-of-aces`): Normal errava (deixava a troca),
+  rede r9 acertava; `scoreBlock` passou a contar o dano de 【Action】 pagável da mão. Normal e r9: 100% em 38.
+- Checklist "10 Rulings" do catálogo virou `engine/rulings10.test.ts`: 3 regras conferem; a 4ª achou **bug do
+  motor** — atacante ou alvo saindo no Attack/Block/Action Step não encerrava a batalha (8-2-4/8-3-5/8-4-2). Golden:
+  1 par mudou (ST03×ST04 seed 9: Unit devolvida à mão no Action Step ainda levava dano e era "destruída" na mão). Mais uma rodada de self-play não trouxe ganho mesmo com a regra
 certa. O Normal ficou mais forte com o bloqueio (r9: 63,4% → 62,5% contra ele).
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).

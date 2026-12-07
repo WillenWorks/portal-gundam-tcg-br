@@ -225,7 +225,34 @@ export function declareAttack(state: GameState, attackerId: string, target: Atta
 export function proceedToBlockStep(state: GameState): GameState {
   const combat = requireCombat(state);
   if (combat.step !== "attack") throw new Error("Não é o Attack Step");
+  if (battleParticipantGone(state)) return endBattleEarly(state); // 8-2-4
   return applyEvent(state, { type: "COMBAT_STEP_CHANGE", step: "block" });
+}
+
+function inBattleArea(state: GameState, instanceId: string): boolean {
+  return state.players.A.battleArea.some((c) => c.instanceId === instanceId) || state.players.B.battleArea.some((c) => c.instanceId === instanceId);
+}
+
+/**
+ * Regras 8-2-4 / 8-3-5 / 8-4-2: no fim do Attack, Block e Action Step, se o atacante ou a Unit alvo do ataque (a do
+ * <Blocker>, depois do bloqueio) foi destruída ou saiu da Battle Area, a batalha vai direto ao Battle End Step.
+ */
+export function battleParticipantGone(state: GameState): boolean {
+  const combat = state.combat;
+  if (!combat || combat.damageOnly) return false;
+  if (!inBattleArea(state, combat.attackerId)) return true;
+  const target = combat.currentTarget;
+  return target !== "player" && !inBattleArea(state, target.unitId);
+}
+
+/** 8-3-5 depois de reações ao bloqueio: se uma delas tirou atacante ou bloqueador, não há Action Step */
+export function endBattleIfParticipantGone(state: GameState): GameState {
+  if (state.combat?.step !== "action" || state.pendingDecision.A || state.pendingDecision.B) return state;
+  return battleParticipantGone(state) ? endBattleEarly(state) : state;
+}
+
+function endBattleEarly(state: GameState): GameState {
+  return resolveBattleEndStep(applyEvent(state, { type: "COMBAT_STEP_CHANGE", step: "damage" }));
 }
 
 // ---------------------------------------------------------------------------
@@ -267,6 +294,7 @@ export function activateBlocker(state: GameState, blockerId: string): GameState 
 export function skipBlock(state: GameState): GameState {
   const combat = requireCombat(state);
   if (combat.step !== "block") throw new Error("Só é possível pular o Block Step durante o Block Step");
+  if (battleParticipantGone(state)) return endBattleEarly(state); // 8-3-5
   return applyEvent(state, { type: "COMBAT_STEP_CHANGE", step: "action" });
 }
 
@@ -287,6 +315,7 @@ export function passAction(state: GameState, player: PlayerId): GameState {
   let next = applyEvent(state, { type: "ACTION_PASS", player });
   const bothPassed = next.combat!.actionPasses.A && next.combat!.actionPasses.B;
   if (bothPassed) {
+    if (battleParticipantGone(next)) return endBattleEarly(next); // 8-4-2
     next = applyEvent(next, { type: "COMBAT_STEP_CHANGE", step: "damage" });
   }
   return next;

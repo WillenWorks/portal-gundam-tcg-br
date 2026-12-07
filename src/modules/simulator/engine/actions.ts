@@ -5,7 +5,7 @@ import { actionsBeforeChoice, commandCostUnpayable, costRestsSecondaryTarget, co
 import { applyEvent, applyEvents, findCard } from "./events";
 import { canPayLevel, deployCard, playCommand } from "./deploy";
 import { costRestsSelf, specResourceCost } from "./costs";
-import { declareAttack, proceedToBlockStep, activateBlocker, skipBlock, passAction, resolveDamageStep, resolveBattleEndStep } from "./combat";
+import { declareAttack, proceedToBlockStep, activateBlocker, skipBlock, passAction, resolveDamageStep, resolveBattleEndStep, endBattleIfParticipantGone } from "./combat";
 import { advanceToMainPhase, beginEndPhaseActionStep, finishEndPhaseAndAdvance, passEndPhaseAction } from "./phases";
 import { burstEligibleShieldIds, dispatchTrigger, findTriggerSpecs, specOncePerTurnMarker, specsListenTo } from "./dispatcher";
 import {
@@ -378,10 +378,11 @@ function applyPlayerActionInner(
       }
       // W13b — "When this Unit activates <Blocker>" (GD06-097)
       const blocked = activateBlocker(state, action.blockerId);
-      return dispatchReactions(blocked, [{ event: "blockerActivated", subjectId: action.blockerId, owner: actingPlayer }], specs, {
+      const reacted = dispatchReactions(blocked, [{ event: "blockerActivated", subjectId: action.blockerId, owner: actingPlayer }], specs, {
         predicateResolver,
         targetFilterResolver,
       });
+      return reacted.gameOver ? reacted : endBattleIfParticipantGone(reacted);
     }
 
     case "skipBlock": {

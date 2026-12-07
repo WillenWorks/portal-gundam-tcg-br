@@ -115,6 +115,7 @@ usadas e de muitas **vanilla de custo baixo e AP alto** (daí o Zeon rush, que c
 | Deathscythe (GD01-025) + Duo (GD01-090) | Parear para ganhar recurso (+1 recurso rested) e First Strike | pareamento feito no turno em que era possível |
 | Gundam RX-78 (ST01-001) + Amuro (ST01-010) | Anthem (+1 AP em todas as Units no meu turno) em decks agressivos de Units pequenas e ágeis (One Year War, misturado com Zeon) — parear **antes** de atacar | pareamento; ataques antes × depois dele |
 | Char's Zaku II (GD01-026 / ST03-006) + Char (ST03-011) | Linkado ganha High-Maneuver e ataca mesmo se for destruído: o ST03-006 destruído filtra o topo (vantagem de filtro) | ataques do Zaku linkado e quantos vão no jogador |
+| Chump-block (leitura de 06/12) | Isolado, deixar a troca quando a Unit atacada leva o atacante (o bloqueador fica). Bloquear se: uma 【Action】 de dano termina o atacante depois do bloqueio ✅ (Battle of Aces); há ameaça maior do oponente; ou a leitura de vários turnos mostra que a Unit salva leva Base/Unit em seguida | `bloqueio-troca-em-vez-de-chump`, `bloqueio-salva-unit-valiosa`, `gd01-bloqueio-e-battle-of-aces` |
 | Aile Strike (ST04-001) + Kira (ST04-010), Strike/Freedom com Amuro em verde/azul | Usar **blockers com cautela**; combinar as habilidades de Kira (AP-2 no ataque) e Amuro (rest) | pareamento; bloqueios em que o blocker sobrevive |
 | Kshatriya (GD01-044) e Banshee (GD01-003), vermelho/azul agressivo | "Pingar" dano nas Units pequenas ou concentrar o dano de efeito numa Unit pesada para remover a ameaça | pareamento com Newtype |
 | Corsica Base (ST02-016, limitada a 2 cópias) e Bases em geral | Substituir a Base **no próprio turno** para pegar um escudo para a mão gera vantagem; a Corsica ainda gera token Tallgeese (por isso foi limitada) | Bases jogadas no próprio turno, substituindo outra |
@@ -123,12 +124,15 @@ usadas e de muitas **vanilla de custo baixo e AP alto** (daí o Zeon rush, que c
 ## Regras do vídeo "10 Rulings" (EspiraTCG, oh85RpRKkCs) — conferir no motor
 - [x] Burst é opcional (`legalActions` oferece `resolveBurstDecision activate:false`).
 - [x] Limite de mão 10, descarte no fim do turno (`phases.ts`).
-- [ ] Unit e Piloto pareados se movem juntos (bounce leva os dois para a mão).
-- [ ] Não se troca Piloto de uma Unit já pareada.
-- [ ] Substituir Unit com board cheio (6) manda ao trash **sem** contar como destruída.
+- [x] Unit e Piloto pareados se movem juntos (bounce leva os dois para a mão) — `engine/rulings10.test.ts`.
+- [x] Não se troca Piloto de uma Unit já pareada — `engine/rulings10.test.ts`.
+- [x] Substituir Unit com board cheio (6) manda ao trash **sem** contar como destruída (【Destroyed】 não dispara,
+      Piloto vai junto) — `engine/rulings10.test.ts`.
 - [ ] Action step: o jogador em espera age primeiro; alternância sem pilha; fase final abre com action step antes
       do descarte de mão.
-- [ ] Se atacante ou alvo sai durante o efeito de ataque/bloqueio, pula o action step.
+- [x] Se atacante ou alvo sai durante o efeito de ataque/bloqueio, pula o action step (regras 8-2-4/8-3-5/8-4-2).
+      **Bug corrigido em 06/12**: o motor seguia para Block/Action/Damage Step — o defensor podia bloquear com outro
+      <Blocker> depois de o alvo morrer, e uma Unit devolvida à mão no Action Step ainda levava dano de batalha.
 - [ ] Gatilhos simultâneos: ativo ordena os seus, depois o em espera; Burst resolve primeiro; gatilho novo "fura a
       fila".
 
