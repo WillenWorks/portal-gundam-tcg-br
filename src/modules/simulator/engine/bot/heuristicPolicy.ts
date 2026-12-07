@@ -1,5 +1,5 @@
 import type { AttackTarget, CardDef, CardInstance, GameState, PlayerId } from "../types";
-import { effectiveAp, effectiveHp, hasKeyword, otherPlayer, satisfiesLinkCondition } from "../types";
+import { effectiveAp, effectiveCost, effectiveHp, effectiveLevel, hasKeyword, otherPlayer, satisfiesLinkCondition } from "../types";
 import type { ViewCardInstance, ViewGameState, ViewPlayerState } from "../viewState";
 import type { LegalAction } from "../legalActions";
 import type { Rng } from "../rng";
@@ -155,6 +155,29 @@ function playerAttackWouldDoomBase(ctx: Ctx, attacker: CardInstance): boolean {
   return survivesIfHeld && diesIfAttacks;
 }
 
+/**
+ * maior dano de um Command 【Action】 da mão, pagável agora, numa Unit inimiga danificada (o atacante, depois de
+ * bloqueado). Só alvos sem filtro ou com filtro "damaged" — os demais filtros ficam de fora (conservador).
+ */
+function actionDamageInHand(ctx: Ctx): number {
+  const specs = ctx.lookahead?.specs;
+  if (!specs) return 0;
+  const me = ctx.state.players[ctx.me];
+  const openResources = me.resourceArea.filter((r) => !r.rested).length;
+  let best = 0;
+  for (const card of ctx.myHand) {
+    if (card.def.cardType !== "COMMAND") continue;
+    if (me.resourceArea.length < effectiveLevel(card.def, ctx.state, ctx.me)) continue;
+    if (effectiveCost(card.def, ctx.state, ctx.me) > openResources) continue;
+    for (const spec of specs) {
+      if (spec.cardCode !== card.def.code || spec.trigger !== "Action" || spec.targetScope !== "enemyUnit") continue;
+      if (spec.targetFilter !== undefined && spec.targetFilter !== "damaged") continue;
+      for (const a of spec.actions) if (a.op === "damageUnit" && typeof a.amount === "number") best = Math.max(best, a.amount);
+    }
+  }
+  return best;
+}
+
 function scoreBlock(ctx: Ctx, blockerId: string): number {
   const combat = ctx.view.combat;
   if (!combat) return -5;
@@ -165,7 +188,11 @@ function scoreBlock(ctx: Ctx, blockerId: string): number {
   const atkAp = effectiveAp(attacker, ctx.state);
   const blockerVal = unitValue(blocker, ctx.state);
   const blockerSurvives = remHp(blocker, ctx.state) > atkAp;
-  const blockerKillsAtk = effectiveAp(blocker, ctx.state) >= remHp(attacker, ctx.state);
+  const blockerAp = effectiveAp(blocker, ctx.state);
+  const atkHpAfter = remHp(attacker, ctx.state) - blockerAp;
+  // o bloqueador mata o atacante sozinho, ou deixa dano que um 【Action】 de dano da mão termina depois
+  // (ex.: 1/1 + Battle of Aces no 3/3) — leitura do dono do projeto: aí o bloqueio vale mais que a troca
+  const blockerKillsAtk = atkHpAfter <= 0 || (blockerAp > 0 && actionDamageInHand(ctx) >= atkHpAfter);
 
   // bloquear redireciona o ataque inteiro pro bloqueador — a Unit/Base originalmente
   // mirada não recebe nada. Vale mesmo com chump-block (bloqueador morre) se o que

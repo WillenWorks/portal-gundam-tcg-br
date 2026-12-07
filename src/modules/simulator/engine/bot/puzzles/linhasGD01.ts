@@ -188,4 +188,22 @@ export const LINHAS_GD01_PUZZLES: Puzzle[] = [
     },
     accepted: [{ describe: "joga a Corsica Base", match: (a, r) => a.kind === "deployCard" && a.cardInstanceId === r.corsica }],
   },
+  {
+    id: "gd01-bloqueio-e-battle-of-aces",
+    title: "Chump-block + Battle of Aces: salva a Unit atacada e ainda remove o atacante",
+    category: "bloqueio",
+    why:
+      "Isolado, deixar a troca é o certo (a 5/2 leva o 3/3). Com Battle of Aces (GD01-111, 3 de dano em Unit danificada) e recurso aberto, o 1/1 bloqueia, deixa 1 de dano no atacante e a Action o termina: perde-se o 1/1 e uma carta, a 5/2 fica (leitura do dono do projeto, 06/12).",
+    build: () => {
+      let state = board("B");
+      resources(state, "A", 3);
+      put(state, "A", "hand", real("GD01-111"));
+      const star = put(state, "A", "battleArea", unit("PZ-STAR", 5, 2, { color: "red" }), { rested: true });
+      const blocker = put(state, "A", "battleArea", unit("PZ-CHUMP", 1, 1, { effectKeywords: ["Blocker"] }));
+      const attacker = put(state, "B", "battleArea", unit("PZ-ATK", 3, 3));
+      state = act(state, "B", { kind: "declareAttack", attackerId: attacker, target: { unitId: star } });
+      return { state, seat: "A", refs: { blocker } };
+    },
+    accepted: [{ describe: "bloqueia com o 1/1", match: (a, r) => a.kind === "activateBlocker" && a.blockerId === r.blocker }],
+  },
 ];
