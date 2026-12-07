@@ -185,6 +185,14 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
 - Situação nova `escudo-sem-proposito-entrega-unit` (princípio 2: atacar o escudo deixa a 3/3 descansada para a
   4/5 do oponente): a r9 acerta 5/5; o Normal e a heurística, 0/5. Régua com 40 situações: heurística 60%,
   Normal 98%, r9 100%. Primeira situação em que a r9 supera o Normal.
+- Mais 4 situações da família "não se expor": `danificada-nao-se-expoe` (Normal erra, r9 acerta),
+  `blocker-segura-letal` (heurística erra), `escudo-so-com-quem-aguenta` e `mata-descansada-que-ameaca` (todos
+  acertam; ficam de regressão). Uma candidata saiu por não ter resposta única (trocar a 3/3 por uma 1/1 contra
+  2 escudos).
+- Bug da régua: o cache do vocabulário de cartas (`makeCardVocab`) era só pelo código, e Units montadas com o
+  mesmo código e status diferentes (PZ-WALL 6/6 numa situação, 2/7 noutra) herdavam o vetor da primeira; a mesma
+  situação dava 5/5 sozinha e 0/5 na régua inteira. Agora a chave leva os campos que o vetor lê. Partida real não
+  muda (cada código tem uma definição). Régua com 44 situações: heurística 59%, Normal 95%, r9 100%.
 
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).

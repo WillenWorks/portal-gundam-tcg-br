@@ -27,8 +27,8 @@ Itens já cobertos por puzzle estão marcados com ✅.
    "Show of Resolve por último").
 2. **Só bater em escudo com propósito.** Cada escudo quebrado dá carta ao oponente (Burst / mão). Sem letal no turno
    ou no próximo, preferir manter a Unit ativa para trocar. Garrett (9jXuq4FI1rI), Allonsyyy (unAoVlVOPi4): "monte o
-   board e vá pro letal de uma vez; não dê pilotos ao oponente". ✅ `escudo-sem-proposito-entrega-unit` (07/12: Normal
-   erra, r9 acerta).
+   board e vá pro letal de uma vez; não dê pilotos ao oponente". ✅ `escudo-sem-proposito-entrega-unit`, `danificada-nao-se-expoe`
+   (07/12: Normal erra, r9 acerta), `escudo-so-com-quem-aguenta`, `blocker-segura-letal`, `mata-descansada-que-ameaca`.
 3. **Ordem de ataque nos escudos: pequenos primeiro.** Se um Burst gera Base ou remoção, ela acerta a Unit pequena
    e as grandes ainda passam (Allonsyyy).
 4. **Arte da troca.** Bloquear com Unit que sobrevive e trocar de novo no turno seguinte; nunca ficar atrás em board

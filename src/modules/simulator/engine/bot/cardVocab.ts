@@ -166,13 +166,20 @@ export function makeCardVocab(allSpecs: readonly EffectSpec[]): (def: CardDef) =
     if (list) list.push(s);
     else byCode.set(s.cardCode, [s]);
   }
+  // A chave leva os campos que o vetor lê: o mesmo código pode vir com status diferentes (Units montadas na régua de
+  // situações), e o cache só pelo código devolvia o vetor da primeira definição vista.
+  const byDef = new WeakMap<CardDef, Float32Array>();
   const cache = new Map<string, Float32Array>();
   return (def) => {
-    let v = cache.get(def.code);
+    let v = byDef.get(def);
+    if (v) return v;
+    const key = `${def.code}|${def.cardType}|${def.level}|${def.cost}|${def.ap}|${def.hp}|${def.link ? 1 : 0}|${(def.effectKeywords ?? []).join(",")}|${(def.keywordTags ?? []).join(",")}`;
+    v = cache.get(key);
     if (!v) {
       v = cardVocabVector(def, byCode.get(def.code) ?? []);
-      cache.set(def.code, v);
+      cache.set(key, v);
     }
+    byDef.set(def, v);
     return v;
   };
 }

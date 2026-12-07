@@ -200,4 +200,77 @@ export const COMBAT_PUZZLES: Puzzle[] = [
       { describe: "não ataca o jogador com a 3/3", match: (a, r) => !(a.kind === "declareAttack" && a.attackerId === r.mine) },
     ],
   },
+  {
+    id: "escudo-so-com-quem-aguenta",
+    title: "Bater no escudo só com a Unit que aguenta ficar descansada",
+    category: "combate",
+    why:
+      "A 3/3 do oponente não mata a 5/5 descansada (e morre se tentar), mas mata a 2/2. Atacar com a 5/5 é escudo de " +
+      "graça; atacar com a 2/2 entrega a Unit (princípio 2).",
+    build: () => {
+      const state = board("A");
+      setShields(state, "B", 5);
+      put(state, "A", "battleArea", unit("PZ-BIG", 5, 5));
+      const small = put(state, "A", "battleArea", unit("PZ-SMALL", 2, 2));
+      put(state, "B", "battleArea", unit("PZ-MID", 3, 3));
+      return { state, seat: "A", refs: { small } };
+    },
+    accepted: [
+      { describe: "não ataca com a 2/2", match: (a, r) => !(a.kind === "declareAttack" && a.attackerId === r.small) },
+    ],
+  },
+  {
+    id: "blocker-segura-letal",
+    title: "Não gastar o <Blocker> num ataque quando ele segura o letal do oponente",
+    category: "combate",
+    why:
+      "Com 1 escudo e duas 3/3 inimigas de pé, o oponente tem letal se o <Blocker> estiver descansado. Quebrar o " +
+      "escudo dele (sobram 2) não vale a partida: o <Blocker> fica de pé e segura um dos dois ataques.",
+    build: () => {
+      const state = board("A");
+      setShields(state, "A", 1);
+      const blocker = put(state, "A", "battleArea", unit("PZ-BLK", 3, 4, { effectKeywords: ["Blocker"] }));
+      put(state, "B", "battleArea", unit("PZ-ATK1", 3, 3));
+      put(state, "B", "battleArea", unit("PZ-ATK2", 3, 3));
+      setShields(state, "B", 3);
+      return { state, seat: "A", refs: { blocker } };
+    },
+    accepted: [
+      { describe: "não ataca com o <Blocker>", match: (a, r) => !(a.kind === "declareAttack" && a.attackerId === r.blocker) },
+    ],
+  },
+  {
+    id: "mata-descansada-que-ameaca",
+    title: "Matar a Unit descansada que mataria a minha no turno dele",
+    category: "combate",
+    why:
+      "A 4/2 do oponente está descansada: a 3/5 a destrói e sobrevive. Se for no escudo, a 3/5 fica descansada e a 4/2 " +
+      "(que acorda) ainda vive para pressionar; a troca grátis vale mais que o escudo.",
+    build: () => {
+      const state = board("A");
+      setShields(state, "B", 5);
+      const mine = put(state, "A", "battleArea", unit("PZ-MINE", 3, 5));
+      const prey = put(state, "B", "battleArea", unit("PZ-PREY", 4, 2), { rested: true });
+      return { state, seat: "A", refs: { mine, prey } };
+    },
+    accepted: [
+      { describe: "ataca a 4/2 descansada", match: (a, r) => a.kind === "declareAttack" && a.target !== "player" && a.target.unitId === r.prey },
+    ],
+  },
+  {
+    id: "danificada-nao-se-expoe",
+    title: "Unit danificada no escudo: o dano fica e a 2/7 termina o serviço",
+    category: "combate",
+    why:
+      "A 6/6 tem 4 de dano (2 de HP). Descansada depois de bater no escudo, a 2/7 do oponente a destrói e sobrevive. " +
+      "De pé, ela não pode ser atacada; o escudo não vale a Unit.",
+    build: () => {
+      const state = board("A");
+      setShields(state, "B", 5);
+      const mine = put(state, "A", "battleArea", unit("PZ-HURT", 6, 6), { damage: 4 });
+      put(state, "B", "battleArea", unit("PZ-WALL", 2, 7));
+      return { state, seat: "A", refs: { mine } };
+    },
+    accepted: [{ describe: "não ataca com a 6/6 danificada", match: (a, r) => !(a.kind === "declareAttack" && a.attackerId === r.mine) }],
+  },
 ];
