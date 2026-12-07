@@ -182,4 +182,22 @@ export const COMBAT_PUZZLES: Puzzle[] = [
       { describe: "ataca a 2/2", match: (a, r) => a.kind === "declareAttack" && a.target !== "player" && a.target.unitId === r.prey },
     ],
   },
+  {
+    id: "escudo-sem-proposito-entrega-unit",
+    title: "Só bater em escudo com propósito: não deixar a Unit descansada para morrer",
+    category: "combate",
+    why:
+      "Sem letal à vista (5 escudos), atacar o escudo com a 3/3 a deixa descansada, e a 4/5 do oponente a destrói de " +
+      "graça no turno dele. De pé, ela não pode ser atacada: o escudo vale menos que a Unit (princípio 2, Garrett/Allonsyyy).",
+    build: () => {
+      const state = board("A");
+      setShields(state, "B", 5);
+      const mine = put(state, "A", "battleArea", unit("PZ-MINE", 3, 3));
+      put(state, "B", "battleArea", unit("PZ-BIG", 4, 5));
+      return { state, seat: "A", refs: { mine } };
+    },
+    accepted: [
+      { describe: "não ataca o jogador com a 3/3", match: (a, r) => !(a.kind === "declareAttack" && a.attackerId === r.mine) },
+    ],
+  },
 ];

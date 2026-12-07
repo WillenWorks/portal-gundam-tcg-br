@@ -4,7 +4,7 @@ import { handKeepValue } from "./discardChoice";
 import { real } from "./puzzles/fixtures";
 
 const card = (code: string): CardInstance =>
-  ({ instanceId: code, def: real(code), owner: "A", zone: "hand", rested: false, damage: 0, statModifiers: [], keywordGrants: [], usedKeywordsThisTurn: [] }) as CardInstance;
+  ({ instanceId: code, def: real(code), owner: "A", zone: "hand", rested: false, damage: 0, statModifiers: [], keywordGrants: [], usedKeywordsThisTurn: [] }) as unknown as CardInstance;
 
 describe("handKeepValue", () => {
   it("Unit de nível alto vale mais na mão que Command e Piloto", () => {

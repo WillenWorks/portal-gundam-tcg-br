@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { actionOwner, enumerateLegalActions, type LegalAction } from "./legalActions";
-import type { GameState, PlayerAction, PlayerId } from "./types";
+import type { GameState, PlayerId } from "./types";
 import type { EffectSpec } from "./effectSpec";
-import { applyPlayerAction } from "./actions";
+import { applyPlayerAction, type PlayerAction } from "./actions";
 import { act, board, put, real, resources, unit } from "./bot/puzzles/fixtures";
 import { VANILLA_CARD_DEFS } from "../fixtures/vanillaDeck";
 import { ALL_EFFECT_SPECS, defaultPredicateResolver, defaultTargetFilterResolver } from "../content";

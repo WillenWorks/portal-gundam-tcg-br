@@ -182,6 +182,9 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
     antigo; uma medição nova só vale com a próxima rodada.
 - Situação nova `gd01-rx78-anthem-antes-de-atacar` (Piloto no RX-78 antes de atacar; a linha conferida no motor):
   Normal e r9 acertam, heurística não. Régua: 39 situações.
+- Situação nova `escudo-sem-proposito-entrega-unit` (princípio 2: atacar o escudo deixa a 3/3 descansada para a
+  4/5 do oponente): a r9 acerta 5/5; o Normal e a heurística, 0/5. Régua com 40 situações: heurística 60%,
+  Normal 98%, r9 100%. Primeira situação em que a r9 supera o Normal.
 
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
