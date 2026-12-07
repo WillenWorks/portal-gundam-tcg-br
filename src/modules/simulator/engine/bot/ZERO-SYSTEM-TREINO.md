@@ -135,8 +135,8 @@ medir "jogou certo em situação conhecida". 9 linhas do catálogo viraram situa
 - Primeira leitura: heurística 64%, Normal 94%, rede 89%. A régua achou **2 bugs do motor**: ataque com 0 AP quebrava
   escudo (regra 8-5-2-3-1 + FAQ: 0 AP não causa dano) e o token do Char's Zaku II (GD01-026) saía 1/1 em vez de 3/1.
   Corrigidos (golden regravado). Duas situações estavam mal montadas (havia 2 jogadas equivalentes) e foram ajustadas.
-- Depois: **Normal 100%**, rede 97% (erra só o chump-block, em que a avaliação à mão concorda com ela — situação a
-  rever com o dono do projeto).
+- Depois: **Normal 100%**, rede 97% (erra só o chump-block, em que a avaliação à mão concorda com ela — revista
+  abaixo).
 - A rede preferia perder a Base a bloquear. **Veto** da avaliação à mão sobre a troca da âncora (rede r9, motor
   corrigido, × Normal do app):
 
@@ -149,6 +149,24 @@ medir "jogou certo em situação conhecida". 9 linhas do catálogo viraram situa
   Veto geral destrói o ganho da rede (a avaliação à mão é mais fraca); só no bloqueio corrige o erro sem custo
   mensurável. Fica `block`. Pela 1ª vez a rede tem ganho significativo em todos os 27 decks; falta o geral ≥ 65%.
 - Os dados de treino das rodadas 1–9 foram gerados com a regra errada do 0 AP.
+- Chump-block: leitura do dono do projeto — isolado, deixa a troca (a Unit atacada leva o atacante) e mantém o 1/1.
+  A heurística/Normal bloqueava; `scoreBlock` passou a comparar os dois desfechos. Situação nova
+  (`bloqueio-troca-em-vez-de-chump`) e a de chump-block com atacante 3/6. Normal e rede r9: **100% em 37**.
+
+### Rodada 10 (06/12) — uma rodada com a regra certa
+
+Rede r9 ajustada (sem scratch) com self-play já no motor corrigido, contra o Normal do app, na config do candidato
+(âncora Normal, plan 4 + plan-all, plan-margin 0,10, margem 0,08, veto no bloqueio); fit com dados r10 + r9
+(6,0 M amostras, val 0,6048 → 0,6007). Self-play: 8h10 (`--games=200` é por par: 75 mil partidas). Portão pareado
+(mesma seed) contra o Normal novo, com a correção do bloqueio:
+
+| Rede | × Normal (novo) | Decks com ganho | Régua (37) |
+|---|---|---|---|
+| r9 | 62,5% (60,8–64,3) | 25/27 | 100% |
+| r10 | 62,4% (60,6–64,1) | 24/27 | 97% (passa o turno em vez de jogar o ST04-012 do token) |
+
+Empate no portão e regressão na régua: **fica a r9**. Mais uma rodada de self-play não trouxe ganho mesmo com a regra
+certa. O Normal ficou mais forte com o bloqueio (r9: 63,4% → 62,5% contra ele).
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 
