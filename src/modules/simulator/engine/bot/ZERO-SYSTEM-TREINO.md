@@ -171,8 +171,20 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
   rede r9 acertava; `scoreBlock` passou a contar o dano de 【Action】 pagável da mão. Normal e r9: 100% em 38.
 - Checklist "10 Rulings" do catálogo virou `engine/rulings10.test.ts`: 3 regras conferem; a 4ª achou **bug do
   motor** — atacante ou alvo saindo no Attack/Block/Action Step não encerrava a batalha (8-2-4/8-3-5/8-4-2). Golden:
-  1 par mudou (ST03×ST04 seed 9: Unit devolvida à mão no Action Step ainda levava dano e era "destruída" na mão). Mais uma rodada de self-play não trouxe ganho mesmo com a regra
-certa. O Normal ficou mais forte com o bloqueio (r9: 63,4% → 62,5% contra ele).
+  1 par mudou (ST03×ST04 seed 9: Unit devolvida à mão no Action Step ainda levava dano e era "destruída" na mão).
+- 07/12, as 2 regras que faltavam do checklist, mais 2 bugs do motor:
+  - Action Step (9-3/9-4): depois de uma 【Action】/【Activate·Action】 a vez ficava com quem jogou e o passe anterior
+    do oponente continuava valendo — o step fechava sem resposta. Golden: 27 de 36 pares mudaram, todos no ponto da
+    regra (num GD01×GD01 o oponente passa a responder com um 【Activate·Action】).
+  - Gatilhos simultâneos (10-1-6-5): escolhas da fila feitas todas antes do 1º efeito, e automáticos sempre primeiro.
+    Agora a escolha reabre quando as opções mudam, e os automáticos de outra carta entram na fila. Golden: 6 pares.
+  - Régua depois das duas: Normal 100%, r9 100%, heurística 63% (38 situações). O portão da r9 foi medido no motor
+    antigo; uma medição nova só vale com a próxima rodada.
+- Situação nova `gd01-rx78-anthem-antes-de-atacar` (Piloto no RX-78 antes de atacar; a linha conferida no motor):
+  Normal e r9 acertam, heurística não. Régua: 39 situações.
+
+Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
+(r9: 63,4% → 62,5% contra ele).
 
 \* val_loss não é comparável entre rodadas com e sem campeão no self-play (os resultados ficam mais difíceis de prever).
 

@@ -74,7 +74,8 @@ Itens já cobertos por puzzle estão marcados com ✅.
 - **Ordem do combo:** baixar a Maxter (ou Rising) **antes** de parear Domon na Shining — senão a Cyclone Punch que
   volta do trash não tem MF para parear. Resultado: 2 Links por 5 recursos e 2 cartas da mão.
 - **Ordem de gatilhos simultâneos:** resolver primeiro o efeito do Domon (dá –AP/dano) para que o efeito da
-  Rising Gundam passe a ter alvo (Unit com ≤4 HP).
+  Rising Gundam passe a ter alvo (Unit com ≤4 HP). (07/12: nenhum Special Move do GD05 reduz HP; a dependência
+  real é rara. A ordem vale mais para efeito que pede Unit "danificada" depois de um efeito de dano.)
 - Master Gundam + Master Asia: ao atacar, Master Asia dá 2 de dano; exilar 2 Special Moves do trash dá 5 no 1º
   card da área de escudos → 2 escudos (ou Base + escudo) num ataque.
 - Darkness Finger: resposta imediata a uma Barbatos 1st Form despareada, antes que ela seja danificada e compre.
@@ -113,7 +114,7 @@ usadas e de muitas **vanilla de custo baixo e AP alto** (daí o Zeon rush, que c
 | Unforeseen Incident (ST01-014, 8 decks) e outros Commands de 【Action】 (Close Combat, Battle of Aces, Hawk, Witch and the Bride, Intercept Orders) | Se o oponente tem ataque que leva uma Unit importante ou bate no escudo, segurar o recurso em vez da jogada básica de baixar Unit, e usar no ataque dele: AP-3 salva a Unit; ataque com AP 0 não destrói o escudo | uso no turno do oponente e no atacante; fim de turno com a carta na mão e recurso aberto |
 | Wing Gundam Zero (GD01-024) | Limpa campo (3 dano em todas as Units de Lv ≤ 5), mas **depois** de atacar com as Units fracas próprias, que o Deploy também mata | ataques antes do Deploy; Units inimigas × minhas destruídas |
 | Deathscythe (GD01-025) + Duo (GD01-090) | Parear para ganhar recurso (+1 recurso rested) e First Strike | pareamento feito no turno em que era possível |
-| Gundam RX-78 (ST01-001) + Amuro (ST01-010) | Anthem (+1 AP em todas as Units no meu turno) em decks agressivos de Units pequenas e ágeis (One Year War, misturado com Zeon) — parear **antes** de atacar | pareamento; ataques antes × depois dele |
+| Gundam RX-78 (ST01-001) + Amuro (ST01-010) | Anthem (+1 AP em todas as Units no meu turno) em decks agressivos de Units pequenas e ágeis (One Year War, misturado com Zeon) — parear **antes** de atacar ✅ | pareamento; ataques antes × depois dele; `gd01-rx78-anthem-antes-de-atacar` |
 | Char's Zaku II (GD01-026 / ST03-006) + Char (ST03-011) | Linkado ganha High-Maneuver e ataca mesmo se for destruído: o ST03-006 destruído filtra o topo (vantagem de filtro) | ataques do Zaku linkado e quantos vão no jogador |
 | Chump-block (leitura de 06/12) | Isolado, deixar a troca quando a Unit atacada leva o atacante (o bloqueador fica). Bloquear se: uma 【Action】 de dano termina o atacante depois do bloqueio ✅ (Battle of Aces); há ameaça maior do oponente; ou a leitura de vários turnos mostra que a Unit salva leva Base/Unit em seguida | `bloqueio-troca-em-vez-de-chump`, `bloqueio-salva-unit-valiosa`, `gd01-bloqueio-e-battle-of-aces` |
 | Aile Strike (ST04-001) + Kira (ST04-010), Strike/Freedom com Amuro em verde/azul | Usar **blockers com cautela**; combinar as habilidades de Kira (AP-2 no ataque) e Amuro (rest) | pareamento; bloqueios em que o blocker sobrevive |
@@ -128,13 +129,18 @@ usadas e de muitas **vanilla de custo baixo e AP alto** (daí o Zeon rush, que c
 - [x] Não se troca Piloto de uma Unit já pareada — `engine/rulings10.test.ts`.
 - [x] Substituir Unit com board cheio (6) manda ao trash **sem** contar como destruída (【Destroyed】 não dispara,
       Piloto vai junto) — `engine/rulings10.test.ts`.
-- [ ] Action step: o jogador em espera age primeiro; alternância sem pilha; fase final abre com action step antes
-      do descarte de mão.
+- [x] Action step: o jogador em espera age primeiro; alternância sem pilha; fase final abre com action step antes
+      do descarte de mão — `engine/rulings10.test.ts`. **Bug corrigido em 07/12:** depois de uma 【Action】 a vez
+      ficava com quem jogou e o passe anterior do oponente continuava valendo, então o step fechava sem o oponente
+      poder responder (regras 9-3/9-4: a vez passa e os passes precisam ser consecutivos).
 - [x] Se atacante ou alvo sai durante o efeito de ataque/bloqueio, pula o action step (regras 8-2-4/8-3-5/8-4-2).
       **Bug corrigido em 06/12**: o motor seguia para Block/Action/Damage Step — o defensor podia bloquear com outro
       <Blocker> depois de o alvo morrer, e uma Unit devolvida à mão no Action Step ainda levava dano de batalha.
-- [ ] Gatilhos simultâneos: ativo ordena os seus, depois o em espera; Burst resolve primeiro; gatilho novo "fura a
-      fila".
+- [x] Gatilhos simultâneos: ativo ordena os seus, depois o em espera; Burst resolve primeiro; gatilho novo "fura a
+      fila" — `engine/rulings10.test.ts`. **Corrigido em 07/12 (10-1-6-5):** os alvos de todos os efeitos da fila
+      eram escolhidos de uma vez, sobre o estado anterior ao 1º; agora, se as opções de um efeito mudam depois que o
+      anterior resolve, a escolha reabre. Os automáticos de outra carta entram na mesma fila (antes resolviam sempre
+      primeiro) e o bot enumera as ordens (fila de 2–3).
 
 ## Calibração do simulador (tier lists Egman/Red Zone/Allonsyyy)
 Tier lists do Egman são visuais (a transcrição não traz a posição de cada deck); usar os vídeos para conferir:

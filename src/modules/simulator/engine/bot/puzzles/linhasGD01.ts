@@ -206,4 +206,24 @@ export const LINHAS_GD01_PUZZLES: Puzzle[] = [
     },
     accepted: [{ describe: "bloqueia com o 1/1", match: (a, r) => a.kind === "activateBlocker" && a.blockerId === r.blocker }],
   },
+  {
+    id: "gd01-rx78-anthem-antes-de-atacar",
+    title: "Piloto no RX-78 antes de atacar: AP+1 em todas as Units",
+    category: "sequencia",
+    why:
+      "O 【During Pair】 do Gundam (ST01-001) dá AP+1 a todas as minhas Units no meu turno. Pareado no RX-78, as duas 2/2 " +
+      "viram 3/2 e matam as duas 1/3 descansadas sem morrer; o mesmo Piloto numa 2/2 mata só uma.",
+    build: () => {
+      const state = board("A");
+      resources(state, "A", 3);
+      const rx78 = put(state, "A", "battleArea", real("ST01-001"));
+      put(state, "A", "battleArea", unit("PZ-SMALL1", 2, 2));
+      put(state, "A", "battleArea", unit("PZ-SMALL2", 2, 2));
+      const pilot = put(state, "A", "hand", { code: "PZ-PILOT", nameEn: "PZ Pilot", cardType: "PILOT", color: "blue", level: 1, cost: 1, ap: 1, hp: 1 });
+      put(state, "B", "battleArea", unit("PZ-WALL1", 1, 3), { rested: true });
+      put(state, "B", "battleArea", unit("PZ-WALL2", 1, 3), { rested: true });
+      return { state, seat: "A", refs: { rx78, pilot } };
+    },
+    accepted: [{ describe: "pareia o Piloto com o RX-78 antes de atacar", match: (a, r) => pairs(a, r.pilot, r.rx78) }],
+  },
 ];

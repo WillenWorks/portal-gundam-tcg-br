@@ -69,6 +69,54 @@ export function awaitingFollowUpOf(state: GameState, sourceInstanceId: string): 
 type AbilityQueueEntry = Extract<PendingDecision, { kind: "abilityResolution" }>["queue"][number];
 
 /**
+ * CR 10-1-6-5 — efeitos simultâneos do mesmo jogador resolvem UM POR VEZ, e cada escolha é feita na hora de
+ * resolver. Depois que um efeito da fila resolve, as opções dos que faltam são recalculadas sobre o estado novo.
+ * Entradas de custo/combate/continuação ficam como estão.
+ */
+export function refreshQueueEntry(
+  state: GameState,
+  q: AbilityQueueEntry,
+  specs: EffectSpec[],
+  opts: { targetFilterResolver?: TargetFilterResolver; predicateResolver?: PredicateResolver },
+): AbilityQueueEntry {
+  if (q.costStage || q.costPaid || q.combatTrigger) return q;
+  const spec = specs.find((s) => s.id === q.specId);
+  if (!spec) return q;
+  let source: CardInstance;
+  try {
+    source = findCard(state, q.sourceInstanceId);
+  } catch {
+    return q; // saiu do jogo (removida): CR 10-1-6-4, o efeito segue com o que já tinha
+  }
+  const ctx: EffectContext = {
+    state,
+    controller: source.owner,
+    sourceInstanceId: q.sourceInstanceId,
+    turnNumber: state.turnNumber,
+    targets: { ...(q.implicitTargets ?? {}) },
+  };
+  const activeCalls = specActiveCalls(spec, ctx, opts.predicateResolver);
+  const fresh = buildQueueEntry(state, source.owner, spec, q.sourceInstanceId, opts.targetFilterResolver, activeCalls, q.implicitTargets, specs);
+  return { ...fresh, optional: q.optional, label: q.label };
+}
+
+/** o que o jogador vê para escolher numa entrada da fila — mudou, a escolha feita antes não vale mais */
+export function queueEntryOptionsSignature(q: AbilityQueueEntry): string {
+  return JSON.stringify([
+    q.needsTarget,
+    q.legalTargets,
+    q.secondaryTarget?.legalTargets,
+    q.handChoice?.legalHandIds,
+    q.handDiscard?.legalHandIds,
+    q.trashSearch?.legalTrashIds,
+    q.deckTopReveal?.revealableIds,
+    q.deckReorder?.topCards.map((c) => c.instanceId),
+    q.enumChoice?.options.map((o) => o.value),
+    q.trashExile?.legalTrashIds,
+  ]);
+}
+
+/**
  * Monta a entrada da fila de `abilityResolution` pra 1 spec interativo. Se o
  * spec usa `deployFromHandTriggered`/`lookAtTopFilterReveal`, calcula aqui (no
  * servidor, uma única vez) o conjunto de cartas elegíveis — `resolveAbility`
@@ -375,9 +423,19 @@ export function deferOrDispatchAbilities(
     return next;
   }
 
-  // automáticos primeiro; interativos vão pra fila da decisão.
+  // CR 10-1-6-5 — com algum efeito que pede escolha, TODOS os simultâneos vão pra fila: o jogador escolhe a ordem
+  // (antes os automáticos resolviam sempre primeiro). Command e continuação são um texto só: automáticos na frente.
+  // Só há simultaneidade entre cartas diferentes: os specs de uma mesma carta são partes do mesmo texto, em ordem.
+  const simultaneous =
+    trigger !== "Main" &&
+    trigger !== "Action" &&
+    trigger !== "Burst" &&
+    !trigger.startsWith("Activate") &&
+    !isFollowUpTrigger(trigger) &&
+    new Set(activeEntries.map((e) => e.sourceInstanceId)).size > 1;
+  const queued = simultaneous ? activeEntries : interactive;
   let next = state;
-  for (const { spec, sourceInstanceId, implicitTargets } of activeEntries.filter((e) => !interactive.includes(e))) {
+  for (const { spec, sourceInstanceId, implicitTargets } of activeEntries.filter((e) => !queued.includes(e))) {
     queueBudget.count += 1;
     const guardedIter = checkTriggerLoopGuard(next, cascadeDepth, queueBudget);
     if (guardedIter) return guardedIter;
@@ -397,7 +455,7 @@ export function deferOrDispatchAbilities(
         // V0 (docs/25): candidatos legais (alvo em campo, carta da mão, topo do
         // deck) calculados UMA VEZ aqui, no servidor — a UI só lista,
         // `resolveAbility` valida contra isto (nunca confia no cliente).
-        queue: interactive.map(({ spec, sourceInstanceId, activeCalls, implicitTargets }) =>
+        queue: queued.map(({ spec, sourceInstanceId, activeCalls, implicitTargets }) =>
           buildQueueEntry(state, player, spec, sourceInstanceId, opts.targetFilterResolver, activeCalls, implicitTargets, specs),
         ),
       },
