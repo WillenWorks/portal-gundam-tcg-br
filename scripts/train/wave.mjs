@@ -111,8 +111,11 @@ function loadNet(file) {
 function valuePol(E, net, explore, margin, plan, anchor) {
   // `--anchor=normal`: a jogada-âncora vem do nível do app, não da heurística pura
   const anchorPolicy = anchor ? E.levels.policyForLevel(anchor, { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, timeBudgets: false }) : undefined;
-  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin, plan, anchorPolicy });
+  return E.vp.valuePolicy({ net, vocab: E.vocab, specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, explore, margin, plan, anchorPolicy, mulliganByAnchor: MULLIGAN_BY_ANCHOR });
 }
+
+/** `--mulligan-anchor`: mulligan pela âncora (a rede não avalia bem uma mão nova sorteada) */
+const MULLIGAN_BY_ANCHOR = process.argv.includes("--mulligan-anchor");
 
 /** `--plan=K [--plan-all] [--plan-margin=x]` → opções da busca de 2 jogadas da policy de valor */
 function planOpts(args) {
@@ -328,18 +331,22 @@ function report(args) {
     const gse = Math.sqrt((s.xn ? (pn * (1 - pn)) / s.xn : 0) + (s.hn ? (ph * (1 - ph)) / s.hn : 0));
     s.ganho = +g.toFixed(4);
     s.ganhoIc95Inf = +(g - 1.96 * gse).toFixed(4);
+    s.ganhoIc95Sup = +(g + 1.96 * gse).toFixed(4);
   }
   const target = Number(args.target ?? 0.65);
   const decksComGanho = Object.values(byDeck).filter((s) => s.ganhoIc95Inf > 0).length;
-  const metaOnda = p >= target && p - 1.96 * se > target - 0.03 && decksComGanho === Object.keys(byDeck).length;
-  const out = { partidas: results.length, decididas: dec.length, vitoriasValor: wins, taxa: p, ic95: [p - 1.96 * se, p + 1.96 * se], minimo: min, aprovado: p - 1.96 * se > 0.5 && p >= min, meta: target, decksComGanho, metaOnda, porDeck: byDeck };
+  // critério do dono do projeto (07/12): nem todo deck é competitivo contra o leque, então não se exige ganho
+  // significativo em todos — exige-se que nenhum deck piore de forma significativa com a rede pilotando
+  const decksComPerda = Object.values(byDeck).filter((s) => s.ganhoIc95Sup < 0).length;
+  const metaOnda = p >= target && p - 1.96 * se > target - 0.03 && decksComPerda === 0;
+  const out = { partidas: results.length, decididas: dec.length, vitoriasValor: wins, taxa: p, ic95: [p - 1.96 * se, p + 1.96 * se], minimo: min, aprovado: p - 1.96 * se > 0.5 && p >= min, meta: target, decksComGanho, decksComPerda, metaOnda, porDeck: byDeck };
   fs.writeFileSync(args.out ?? "wave-report.json", JSON.stringify(out, null, 2));
   const pct = (x) => `${Math.round(100 * x)}%`;
   const md = [
     `## Onda de treino — portão`,
     ``,
     `Policy de valor × heurística normal: **${(p * 100).toFixed(1)}%** (${wins}/${dec.length}; IC95 ${(out.ic95[0] * 100).toFixed(1)}–${(out.ic95[1] * 100).toFixed(1)}%) → **${out.aprovado ? "APROVADA" : "REPROVADA"}**`,
-    `Meta da onda (≥ ${pct(target)}, IC inferior > ${pct(target - 0.03)}, ganho significativo em todo deck): ganho em ${decksComGanho}/${Object.keys(byDeck).length} decks → **${metaOnda ? "BATIDA" : "não batida"}**`,
+    `Meta da onda (≥ ${pct(target)}, IC inferior > ${pct(target - 0.03)}, nenhum deck com perda significativa): ganho em ${decksComGanho}/${Object.keys(byDeck).length} decks, perda em ${decksComPerda} → **${metaOnda ? "BATIDA" : "não batida"}**`,
     ``,
     `| deck | rede pilotando | heurística pilotando | ganho (IC95 inf.) |`,
     `|---|---|---|---|`,
@@ -350,8 +357,94 @@ function report(args) {
   console.log(md);
 }
 
+/** continua uma partida a partir de `state` (mesmos limites do `playGame`); devolve o vencedor ou null */
+function continueGame(E, state, policyA, policyB, rng) {
+  for (let step = 0; step < MAX_STEPS && !state.gameOver; step++) {
+    if (state.turnNumber > MAX_TURNS) return null;
+    const owner = E.legal.actionOwner(state);
+    if (!owner) return null;
+    const legal = E.legal.enumerateLegalActions(state, owner, E.opts.specs, { predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver });
+    if (legal.length === 0) return null;
+    const action = (owner === "A" ? policyA : policyB)(E.view.viewStateFor(state, owner), legal, rng);
+    state = E.actions.applyPlayerAction(state, owner, action, E.opts.specs, E.opts.predicateResolver, E.opts.targetFilterResolver);
+  }
+  return state.gameOver ? state.gameOver.winner ?? null : null;
+}
+
+/**
+ * Minerador de erros reais (07/12): para cada partida que a rede PERDEU no portão (`--gate=<dir>`), repete a partida
+ * (mesma seed) e, em cada decisão da rede em que o Normal do app escolheria outra jogada, joga `--rollouts` continuações
+ * Normal × Normal a partir de cada escolha. Diferença grande de vitórias = candidata a situação da régua (revisão à mão).
+ *   node scripts/train/wave.mjs mine --gate=wave-local/X/gate --pool=wave-local/X/pool.json --net=... --shard=i/n
+ *        [--rollouts=6] [--min-diff=0.5] [--max-div=40] [--limit=N] + as opções de busca/âncora do portão
+ */
+async function mine(args) {
+  const E = await engine();
+  const decks = E.resolvePool(args.pool);
+  const byId = new Map(decks.map((d) => [d.id, d]));
+  const shard = shardOf(args.shard);
+  const net = loadNet(args.net);
+  const K = Number(args.rollouts ?? 6);
+  const minDiff = Number(args["min-diff"] ?? 0.5);
+  const maxDiv = Number(args["max-div"] ?? 40);
+  const lvl = () => E.levels.policyForLevel(args.opp ?? "normal", { specs: E.opts.specs, predicateResolver: E.opts.predicateResolver, targetFilterResolver: E.opts.targetFilterResolver, timeBudgets: false });
+  const lost = fs.readdirSync(args.gate).filter((f) => f.endsWith(".json")).flatMap((f) => JSON.parse(fs.readFileSync(path.join(args.gate, f), "utf8")).results)
+    .filter((r) => r.valueWon === false && r.a !== r.b)
+    .sort((x, y) => x.seed - y.seed)
+    .filter((_, i) => i % shard.n === shard.i)
+    .slice(0, args.limit ? Number(args.limit) : undefined);
+  const key = (a) => JSON.stringify(a);
+  const out = { games: 0, reproduced: 0, normalWins: 0, divergences: 0, candidates: [] };
+  const t0 = Date.now();
+  for (const r of lost) {
+    out.games++;
+    const deckA = byId.get(r.a).build();
+    const deckB = byId.get(r.b).build();
+    const seat = r.valueSeat;
+    // 1) o Normal no lugar da rede (mesma seed) ganha? Se também perde, a partida não ensina nada sobre a rede
+    const nWinner = playGame(E, deckA, deckB, r.seed, lvl(), lvl());
+    if (nWinner !== seat) continue;
+    out.normalWins++;
+    // 2) repete a partida da rede anotando as decisões em que o Normal escolheria diferente
+    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), planOpts(args), args.anchor);
+    const cmp = lvl();
+    const cmpRng = E.rng.createRng((r.seed ^ 0x77) >>> 0);
+    const divs = [];
+    const policyV = (view, legal, rng) => {
+      const chosen = pv(view, legal, rng);
+      if (divs.length < maxDiv && legal.length > 1) {
+        const alt = cmp(view, legal, cmpRng);
+        if (key(alt) !== key(chosen)) divs.push({ state: structuredClone(lastState), chosen, alt });
+      }
+      return chosen;
+    };
+    let lastState = null;
+    const winner = playGame(E, deckA, deckB, r.seed, seat === "A" ? policyV : lvl(), seat === "B" ? policyV : lvl(), (s) => { lastState = s; });
+    if (winner === seat) continue; // não reproduziu a derrota
+    out.reproduced++;
+    out.divergences += divs.length;
+    // 3) continuações Normal × Normal a partir de cada escolha
+    for (const d of divs) {
+      const wins = { chosen: 0, alt: 0 };
+      for (const which of ["chosen", "alt"]) {
+        for (let k = 0; k < K; k++) {
+          const s1 = E.actions.applyPlayerAction(d.state, seat, d[which], E.opts.specs, E.opts.predicateResolver, E.opts.targetFilterResolver);
+          if (s1.gameOver ? s1.gameOver.winner === seat : continueGame(E, s1, lvl(), lvl(), E.rng.createRng((r.seed * 31 + k * 7919) >>> 0)) === seat) wins[which]++;
+        }
+      }
+      const diff = (wins.alt - wins.chosen) / K;
+      if (diff >= minDiff) {
+        out.candidates.push({ a: r.a, b: r.b, seed: r.seed, seat, turn: d.state.turnNumber, phase: d.state.phase, step: d.state.combat?.step ?? null, chosen: d.chosen, alt: d.alt, winsChosen: wins.chosen, winsAlt: wins.alt, k: K, diff, state: d.state });
+      }
+    }
+    console.log(`[wave] mine shard ${shard.i}: ${out.games}/${lost.length} partidas, ${out.candidates.length} candidatas (${Math.round((Date.now() - t0) / 1000)} s)`);
+  }
+  fs.writeFileSync(args.out ?? `mine-${shard.i}.json`, JSON.stringify(out));
+  console.log(`[wave] mine shard ${shard.i}: ${out.games} perdidas, Normal ganhou ${out.normalWins}, reproduzidas ${out.reproduced}, ${out.divergences} divergências, ${out.candidates.length} candidatas`);
+}
+
 const args = parseArgs(process.argv.slice(2));
-const cmds = { selfplay, fit, gate, report };
+const cmds = { selfplay, fit, gate, report, mine };
 if (!cmds[args.cmd]) {
   console.error(`uso: wave.mjs <${Object.keys(cmds).join("|")}> [--opções]`);
   process.exit(2);

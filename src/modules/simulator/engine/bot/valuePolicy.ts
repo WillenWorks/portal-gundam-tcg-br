@@ -44,10 +44,18 @@ export interface ValuePolicyOptions {
     /**
      * veto da avaliação de posição feita à mão sobre a troca da âncora: `"block"` só nas decisões de bloqueio (onde a
      * rede preferia perder a Base a bloquear); `true` em toda decisão — medido: derruba de 64% pra 55,7% contra o Normal
-     * (a avaliação à mão é mais fraca que a rede no resto). Default desligado.
+     * (a avaliação à mão é mais fraca que a rede no resto). `"block-pass"`: bloqueio e também quando a troca é encerrar
+     * o turno no lugar da jogada da âncora (minerador de erros, 07/12: a r9 passava o turno sem baixar/atacar onde o
+     * Normal jogava e ganhava) — medido: 61,8% × 62,4% sem ele (pior, dentro do ruído); fica desligado. Default
+     * desligado.
      */
-    veto?: boolean | "block";
+    veto?: boolean | "block" | "block-pass";
   };
+  /**
+   * mulligan pela âncora: a rede avaliaria uma única mão nova sorteada num deck determinizado (07/12; portão r9:
+   * 63,2% × 62,4% sem, 27/27 decks com ganho — dentro do ruído, mas sem custo e com motivo).
+   */
+  mulliganByAnchor?: boolean;
   /**
    * Policy da jogada-âncora (a que a rede só troca com margem). Default: heurística pura "normal". Com o nível Normal do
    * app (heurística + lookahead de efeitos + planejador), a rede herda as linhas dele — ex.: segurar Command de
@@ -82,6 +90,7 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
   if (legal.length === 1) return legal[0];
   const anchor = pickAnchor(view, legal, rng, opts);
   if (legal.length > (opts.maxBranching ?? 40)) return anchor;
+  if (opts.mulliganByAnchor && anchor.kind === "resolveMulligan") return anchor;
 
   const seat = view.viewer;
   const determinized = determinize(view);
@@ -117,7 +126,11 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
       if (!anchorPlan) return plan.best.action;
       if (plan.best.value <= anchorPlan.value + (opts.plan.margin ?? 0.05)) return anchor;
       const isBlock = (a: LegalAction) => a.kind === "activateBlocker" || a.kind === "skipBlock";
-      const vetoOn = opts.plan.veto === true || (opts.plan.veto === "block" && isBlock(anchor));
+      const vetoMode = opts.plan.veto;
+      const vetoOn =
+        vetoMode === true ||
+        ((vetoMode === "block" || vetoMode === "block-pass") && isBlock(anchor)) ||
+        (vetoMode === "block-pass" && plan.best.action.kind === "finishTurn" && anchor.kind !== "finishTurn");
       if (!vetoOn) return plan.best.action;
       // veto: a troca só vale se a avaliação de posição feita à mão (a do Normal) também não a achar pior — a rede
       // sozinha já preferiu perder a Base a bloquear (banco de situações); dois juízes discordando = fica a âncora

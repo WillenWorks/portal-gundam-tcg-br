@@ -194,6 +194,32 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
   situação dava 5/5 sozinha e 0/5 na régua inteira. Agora a chave leva os campos que o vetor lê. Partida real não
   muda (cada código tem uma definição). Régua com 44 situações: heurística 59%, Normal 95%, r9 100%.
 
+### Critério novo e r9 no motor atual (07/12)
+
+- **Meta da onda revista** (dono do projeto): nem todo deck é eficiente contra o leque — decks fracos só ganham por
+  RNG —, então em vez de "ganho significativo nos 27 decks" vale **nenhum deck com perda significativa** (IC95
+  superior do ganho < 0). Geral continua ≥ 65% com IC inferior > 62%. `wave.mjs report` calcula `decksComPerda`.
+- Portão da r9 no motor de hoje (mesmas seeds e config do reteste da r10, `wave-local/GD01-r9-motor0712`):
+  **62,4%** (60,6–64,1), ganho em 26/27, perda em 0. Igual ao motor antigo (62,5%): os 3 consertos de regra não
+  mexeram no patamar. Falta ~2,6 pontos.
+- Próximo: minerar erros reais (`wave.mjs mine`) — nas partidas que a r9 perdeu e o Normal, no mesmo assento e seed,
+  ganhou, comparar as decisões divergentes por continuações Normal × Normal; as de diferença grande viram candidatas
+  a situação.
+- **Minerador** em 150 partidas perdidas: o Normal no mesmo assento/seed ganhou 34 (todas reproduziram), 264
+  divergências, 43 candidatas (diferença ≥ 0,5 em 4 continuações por escolha). Padrões: **mulligan** (13 — a r9
+  devolve a mão onde o Normal fica; a rede avalia uma única mão nova sorteada) e **passar o turno** sem baixar/atacar
+  (~8). Portões (r9, mesmas seeds, × Normal):
+
+| Variante | × Normal | Decks com ganho | Pareado × base (venceu/perdeu, z) |
+|---|---|---|---|
+| base (hoje) | 62,4% (60,6–64,1) | 26/27 | — |
+| mulligan pela âncora (`--mulligan-anchor`) | **63,2%** (61,5–64,9) | **27/27** | 372/346, z 0,97 |
+| + veto ao passar o turno (`--plan-veto=block-pass`) | 61,8% (60,0–63,5) | 25/27 | 369/386, z −0,62 |
+
+  Fica o mulligan pela âncora (sem custo, motivo claro; ganho dentro do ruído). O veto ao passar sai: a avaliação à
+  mão erra mais que a rede nessa decisão. ~720 partidas trocam de resultado entre variantes com as mesmas seeds: o
+  portão de 3000 partidas só enxerga diferenças acima de ~1,5 ponto.
+
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
 

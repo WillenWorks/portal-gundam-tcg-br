@@ -22,7 +22,7 @@ const dir = path.resolve(args.dir ?? path.join("wave-local", `${formats.replace(
 const champion = args.champion ? path.resolve(args.champion) : null;
 // busca de 2 jogadas (self-play e portão) e adversário do portão: repassados como vieram
 const passthrough = (...keys) => keys.filter((k) => args[k] !== undefined).map((k) => (args[k] === "true" ? `--${k}` : `--${k}=${args[k]}`));
-const planArgs = passthrough("plan", "plan-all", "plan-margin", "plan-veto", "anchor");
+const planArgs = passthrough("plan", "plan-all", "plan-margin", "plan-veto", "anchor", "mulligan-anchor");
 
 function run(script, argv) {
   return new Promise((resolve, reject) => {
