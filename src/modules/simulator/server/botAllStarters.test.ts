@@ -83,8 +83,8 @@ describe("Bot no Modo Normal com Todos os Starters (ST01, ST02, ST03, ST04)", ()
         });
       }
 
-      // O bot deve jogar unidades/ações e encerrar o turno com finishTurn
-      expect(botTurnActions.some((a) => a.kind === "deployCard" || a.kind === "resolveAbility")).toBe(true);
+      // O bot encerra o turno com finishTurn. Baixar carta não é obrigatório: com 1 recurso + EX e só cartas de
+      // custo 2, guardar o EX (nível e pagamento depois) pode ser a jogada (EVAL_WEIGHTS.exResource, 08/12).
       expect(botTurnActions.some((a) => a.kind === "finishTurn")).toBe(true);
 
       // 5. Verificação da Priorização de Recursos
@@ -94,7 +94,8 @@ describe("Bot no Modo Normal com Todos os Starters (ST01, ST02, ST03, ST04)", ()
       const exResource = resourcesB.find((r) => r.def.code === "TOKEN-EX-RESOURCE");
 
       expect(normalResource).toBeDefined();
-      expect(normalResource?.rested).toBe(true);
+      // se pagou algo, o recurso comum foi primeiro
+      if (botTurnActions.some((a) => a.kind === "deployCard" || a.kind === "playCommand")) expect(normalResource?.rested).toBe(true);
 
       const totalCost = m.state.players.B.battleArea.reduce((acc, u) => acc + (u.def.cost ?? 0), 0);
       if (totalCost === 1) {
@@ -112,8 +113,19 @@ describe("Bot no Modo Normal com Todos os Starters (ST01, ST02, ST03, ST04)", ()
 
       // 7. Humano passa e turno volta para o bot no Turno 4
       applyAction(mId, HUMAN.userId, { kind: "finishTurn" });
-      if (decisionOwner(m.state) === "A" && m.state.phase === "end") {
-        applyAction(mId, HUMAN.userId, { kind: "passEndPhaseAction" });
+      // com o EX ainda active, o bot pode responder no turno do humano (Command de 【Action】): ele decide aqui
+      for (let i = 0; i < 15 && m.state.turnNumber === 3 && !m.state.gameOver; i++) {
+        if (decisionOwner(m.state) === "B") {
+          await driveBotTurn({
+            initialState: getMatch(mId)!.state,
+            seat: "B",
+            level: "normal",
+            seed: seed + 100 + i,
+            commit: (act) => applyAction(mId, SIM_BOT_USER_ID, act as never),
+          });
+        } else if (decisionOwner(m.state) === "A" && m.state.phase === "end") {
+          applyAction(mId, HUMAN.userId, { kind: "passEndPhaseAction" });
+        } else break;
       }
       expect(m.state.turnNumber).toBe(4);
       expect(m.state.activePlayer).toBe("B");

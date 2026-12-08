@@ -1,4 +1,4 @@
-import type { GameState, PlayerId } from "../types";
+import { TOKEN_EX_RESOURCE_CODE, effectiveCost, type GameState, type PlayerId } from "../types";
 import type { LegalAction } from "../legalActions";
 import { actionOwner, enumerateLegalActions } from "../legalActions";
 import type { SelfPlayPolicy } from "../selfPlay";
@@ -85,6 +85,16 @@ function sameAction(a: LegalAction, b: LegalAction): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** a jogada (Unit/Pilot/Base/Command da mão) custa mais que os recursos comuns active: o pagamento leva o EX */
+export function spendsExResource(state: GameState, seat: PlayerId, action: LegalAction): boolean {
+  if (action.kind !== "deployCard" && action.kind !== "playCommand") return false;
+  const resources = state.players[seat].resourceArea.filter((r) => !r.rested);
+  const ex = resources.filter((r) => r.def.code === TOKEN_EX_RESOURCE_CODE).length;
+  if (ex === 0) return false;
+  const card = state.players[seat].hand.find((c) => c.instanceId === action.cardInstanceId);
+  return card !== undefined && effectiveCost(card.def, state, seat) > resources.length - ex;
+}
+
 function rollout(
   start: GameState,
   seat: PlayerId,
@@ -101,11 +111,15 @@ function rollout(
     if (state.gameOver || state.turnNumber > stopAfterTurn) break;
     const owner = actionOwner(state);
     if (!owner) break;
-    const legal = enumerateLegalActions(state, owner, opts.specs, {
+    const all = enumerateLegalActions(state, owner, opts.specs, {
       predicateResolver: opts.predicateResolver,
       targetFilterResolver: opts.targetFilterResolver,
     });
-    if (legal.length === 0) break;
+    if (all.length === 0) break;
+    // a continuação (heurística) não pesa o EX: se pagasse com ele, "baixar a Unit de custo 1" parecia pior que passar
+    // só porque a carta seguinte levava o EX. Gastar o EX é decidido na jogada avaliada, não na continuação.
+    const keepsEx = all.filter((a) => !spendsExResource(state, owner, a));
+    const legal = keepsEx.length > 0 ? keepsEx : all;
     const next = applyForEval(continuation(viewStateFor(state, owner), legal, rng), state, owner, opts);
     if (!next) break;
     state = next;

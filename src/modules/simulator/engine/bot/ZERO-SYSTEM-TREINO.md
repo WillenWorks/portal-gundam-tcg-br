@@ -239,6 +239,31 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
   comprar com o deck já vazio (1 turno depois) e não contava efeito que esvazia o deck. Agora é verificação de regra no
   fim de cada ação; os dois sem deck = sem vencedor. Golden inalterado (nenhum par chega ao fim do deck).
 
+### EX Resource de quem vai em 2º (08/12)
+
+- Normal × Normal, 2.916 partidas (27 decks × 27 × 4): quem vai em 2º vence **38,0%**. O bot não enxergava o EX:
+  gastava no 1º turno próprio em 39% das partidas (o motor já paga com recurso comum primeiro, mas qualquer jogada
+  acima disso levava o EX — e com ele o nível extra).
+- Travas fixas no 2º jogador (pareado, mesmas seeds), turno próprio a partir do qual pode gastar: 2º → +3,6; 3º →
+  **+4,9 ±1,6**; 4º → +3,3; 5º → +1,6; nunca gastar → −6,0. Com a política real do app, trava até o 3º: +4,6 ±1,5;
+  no 1º jogador não muda nada.
+- Leitura do dono do projeto: não é regra fixa — guardar dá nível, gastar pode garantir uma Unit importante; decisão
+  de várias jogadas à frente; Academy (GD04/GD05) cria EX e gira em torno de ter/usar EX. Por isso a trava saiu e o
+  EX virou **valor na avaliação** (`EVAL_WEIGHTS.exResource`): o planejador compara o que a jogada rende com perder
+  o EX, e os efeitos que pagam com EX ou criam EX entram na mesma conta.
+- Peso (2º jogador com o peso, pareado): 1 → +1,0; 2 → +2,9; **3 → +3,5**; 4 → +3,3; 6 → −5,0 (guarda demais). Peso
+  maior no começo e menor depois (4→1 no turno 6 ou 8, 5→1 no 6): +3,3/+3,3/+2,7, sem ganho. Peso 3 × trava: −1,1
+  ±1,6 (empate). Ficou o 3.
+- Defeito achado pelos testes do servidor: com 1 recurso + EX e uma Unit de custo 1, o bot passava. A continuação
+  do planejador (heurística, que não pesa o EX) baixava a carta seguinte pagando com o EX, e a linha "baixar a de
+  custo 1" parecia pior que passar. Agora a continuação não paga com o EX (`spendsExResource`); gastar o EX é
+  avaliado só na jogada em questão. Dois testes antigos exigiam baixar carta no turno 2 e foram ajustados.
+- Final (peso 3 no padrão, nos dois lados): o 2º vence **41,8%** (+3,8 ±1,8 sobre o Normal antigo).
+- Decks que vivem de EX (Academy GD04/GD05, Nu Gundam GD05), peso 3 × 0 contra o pool do formato, pareado: GD05
+  +0,7 ±2,0 (Nu +2,9; Academy −1,8/−0,4/+2,2), GD04 −0,6 ±2,9 (Blue/White Academy −5,0 ±5,0, no limite do ruído).
+  Sem perda: os efeitos que pagam com EX ou criam EX entram na conta do planejador.
+- O 1º jogador ainda vence ~58%. Pode ser vantagem real do GD01 (atacar primeiro) — não há mais o que medir aqui.
+
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
 
