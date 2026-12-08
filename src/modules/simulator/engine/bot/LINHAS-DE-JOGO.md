@@ -49,7 +49,10 @@ Itens já cobertos por puzzle estão marcados com ✅.
 12. **Se vai morrer no próximo turno, leve escudos** em vez de trocar Units (aggro vs controle) (Allonsyyy).
 13. **Planejar a curva**: saber a condição de vitória e os turnos-chave (ex.: Amuro+Gundam no 4, Kira+Aile no 5).
 14. **Bases são utilidade**, não só defesa (Archangel: atacar com bloqueadores e reativar).
-15. **Mulligan:** checar jogada para turnos 1–3 considerando ir 1º ou 2º (Garrett).
+15. **Mulligan:** checar jogada para turnos 1–3 considerando ir 1º ou 2º (Garrett). ✅ `bot/mulligan.ts` (07/12): renovar mão sem
+    condição de jogo; buscar sequência de jogadas no early/mid (Units de nível 2–3, algum Command); uma Unit só no
+    early (mesmo <Blocker>) com o resto de mid/late é mão ruim; deck agressivo pede mais jogadas cedo; ir em 2º dá o
+    EX, que adianta a curva se não for gasto cedo à toa (dono do projeto).
 
 ## Linhas por deck
 

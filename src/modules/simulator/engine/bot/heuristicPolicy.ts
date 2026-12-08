@@ -2,6 +2,7 @@ import type { AttackTarget, CardDef, CardInstance, GameState, PlayerId } from ".
 import { effectiveAp, effectiveCost, effectiveHp, effectiveLevel, hasKeyword, otherPlayer, satisfiesLinkCondition } from "../types";
 import type { ViewCardInstance, ViewGameState, ViewPlayerState } from "../viewState";
 import type { LegalAction } from "../legalActions";
+import { keepHand } from "./mulligan";
 import type { Rng } from "../rng";
 import type { SelfPlayPolicy } from "../selfPlay";
 import { EffectLookahead, type EffectLookaheadConfig } from "./actionLookahead";
@@ -281,7 +282,8 @@ function scoreNormal(action: LegalAction, _index: number, ctx: Ctx): number {
     case "resolveTriggerOrder":
       return 1;
     case "resolveMulligan": {
-      const keepGood = ctx.myHand.some((c) => c.def.cardType === "UNIT" && (c.def.level ?? 99) <= 2);
+      // progressão de turnos da mão (mulligan.ts), indo em 1º ou 2º
+      const keepGood = keepHand(ctx.myHand.map((c) => c.def), ctx.state.activePlayer !== ctx.me);
       if (action.keep) return keepGood ? 10 : 1;
       return keepGood ? 0 : 10;
     }

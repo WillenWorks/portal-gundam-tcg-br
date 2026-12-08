@@ -171,7 +171,20 @@ export function applyPlayerAction(
   if (result.combat?.damageOnly && result.combat.step === "damage" && !result.pendingDecision.A && !result.pendingDecision.B && !result.gameOver) {
     result = runDamageStep(result, result.combat.attackingPlayer, specs, predicateResolver, targetFilterResolver);
   }
-  return enforceZoneLimits(enforceLethalDamage(result, specs, predicateResolver, targetFilterResolver));
+  return enforceDeckOut(enforceZoneLimits(enforceLethalDamage(result, specs, predicateResolver, targetFilterResolver)));
+}
+
+/**
+ * Comprehensive Rules 1-2-2-2 / 7-3-1-1 / 11-2-1-2: quem fica sem cartas no deck é derrotado na verificação de regras
+ * (não só ao precisar comprar com o deck já vazio); efeito que compra ou manda do deck pro trash também conta.
+ * 11-2-1: todos os que cumprem a condição são derrotados juntos — os dois sem deck = sem vencedor.
+ */
+function enforceDeckOut(state: GameState): GameState {
+  if (state.gameOver || state.pendingDecision.A?.kind === "mulligan" || state.pendingDecision.B?.kind === "mulligan") return state;
+  const out = (["A", "B"] as const).filter((p) => state.players[p].deck.length === 0);
+  if (out.length === 0) return state;
+  const winner = out.length === 2 ? null : out[0] === "A" ? "B" : "A";
+  return applyEvent(state, { type: "GAME_OVER", winner, reason: "deckOut" });
 }
 
 /**

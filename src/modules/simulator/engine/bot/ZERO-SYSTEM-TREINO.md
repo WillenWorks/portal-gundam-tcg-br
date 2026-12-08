@@ -220,6 +220,25 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
   mão erra mais que a rede nessa decisão. ~720 partidas trocam de resultado entre variantes com as mesmas seeds: o
   portão de 3000 partidas só enxerga diferenças acima de ~1,5 ponto.
 
+### Mulligan pela progressão de turnos (07/12)
+
+- Leitura do dono do projeto: mulligan é pra renovar mão sem condição de jogo; a mão boa dá sequência de jogadas
+  nos primeiros turnos (Units de nível 2–3, algum Command); uma Unit só no early (mesmo <Blocker>) com o resto de
+  mid/late é mão ruim; ir em 2º dá o EX, que adianta a curva — sem gastá-lo cedo à toa.
+- Regra antiga do Normal: "tem Unit de nível ≤ 2" → mantinha só **54%** das mãos (mulligan demais).
+- `bot/mulligan.ts`: planeja os turnos 1–4 só com a mão (busca completa: turno de cada carta e do EX; nível conta o
+  EX enquanto ele está na área; Piloto precisa de Unit sem par), nota com peso maior nos turnos 2–3. Limite 2,4
+  (mantém 78% em 10.800 mãos dos 27 decks). Vale para o Normal e o Zero System (e para a r9, que segue a âncora).
+- Normal com a regra nova × Normal com a antiga, 2.915 partidas pareadas (assento desacoplado de quem começa):
+  48,8% (2,4), 49,7% (2,6), controle 49,9% — **neutro em força**; fica pela leitura de jogo. Um 1º teste deu 38% por
+  erro do script (o lado novo sempre ia em 2º).
+- **Achado**: Normal × Normal, quem começa vence **61,4%**. As regras do 1º turno no motor conferem com o manual
+  (os dois compram no turno 1; EX Resource pro 2º). A vantagem pode ser real ou o bot aproveitar mal o EX/a carta a
+  mais de quem vai em 2º — medir à parte.
+- Bug do motor achado ao conferir as regras do 1º turno (manual 7-3-1-1/11-2-1-2): a derrota por deck vazio só vinha ao tentar
+  comprar com o deck já vazio (1 turno depois) e não contava efeito que esvazia o deck. Agora é verificação de regra no
+  fim de cada ação; os dois sem deck = sem vencedor. Golden inalterado (nenhum par chega ao fim do deck).
+
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
 

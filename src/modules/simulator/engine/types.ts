@@ -1879,7 +1879,7 @@ export interface PlayerState {
 }
 
 export interface GameOverInfo {
-  /** `null` só pro empate determinístico do guard anti-loop (`reason: "trigger_loop_guard"`) — todo outro motivo sempre tem um vencedor. */
+  /** `null` = empate: guard anti-loop (`"trigger_loop_guard"`) ou os dois sem deck na mesma verificação (`"deckOut"`, 11-2-1). */
   winner: PlayerId | null;
   /**
    * "abandonment" e "resignation" nunca são produzidas pelo motor puro — só
