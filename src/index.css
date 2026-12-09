@@ -666,3 +666,10 @@
     }
   }
 }
+
+/* Conteúdo do servidor mostrado quando a API falha (VedaLoadFailure): títulos e tabelas legíveis sem as classes do app */
+.ssr-snapshot h1 { font-family: var(--font-heading, inherit); font-size: 1.75rem; text-transform: uppercase; }
+.ssr-snapshot h2 { font-size: 1.1rem; font-weight: 600; margin-top: 1rem; }
+.ssr-snapshot table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.ssr-snapshot th, .ssr-snapshot td { border-bottom: 1px solid rgb(148 163 184 / 0.2); padding: 0.35rem 0.5rem; text-align: left; }
+.ssr-snapshot a { color: var(--color-primary, #38bdf8); }

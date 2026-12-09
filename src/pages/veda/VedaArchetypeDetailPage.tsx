@@ -13,7 +13,9 @@ import { VedaColorPills } from "@/components/veda/VedaColorPills";
 import { VedaPlacementBadge } from "@/components/veda/VedaPlacementBadge";
 import { VedaPlayerLink } from "@/components/veda/VedaPlayerLink";
 import { VedaSampleNote } from "@/components/veda/VedaSampleNote";
-import { VedaErrorView, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { VedaLoadFailure, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { getSsrSnapshot } from "@/lib/ssrSnapshot";
+import { isNotFoundError } from "@/lib/seoRules";
 import { vedaApi } from "@/lib/veda/api";
 import type { VedaArchetypeDetail, VedaCardInclusion } from "@/lib/veda/types";
 import { seasonsNewestFirst } from "@/lib/seasons";
@@ -36,6 +38,7 @@ export default function VedaArchetypeDetailPage() {
   const [detail, setDetail] = useState<VedaArchetypeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<string>("");
   const [activeCardTab, setActiveCardTab] = useState<"all" | "core" | "flex" | "tech">("all");
 
@@ -43,12 +46,14 @@ export default function VedaArchetypeDetailPage() {
     if (!archetypeSlug) return;
     setLoading(true);
     setError(null);
+    setNotFound(false);
     try {
       const result = await vedaApi.getArchetype(archetypeSlug, {
         season: selectedSeason || undefined,
       });
       setDetail(result);
     } catch (err: any) {
+      setNotFound(isNotFoundError(err));
       setError(err?.message || "Arquétipo não encontrado.");
     } finally {
       setLoading(false);
@@ -91,13 +96,15 @@ export default function VedaArchetypeDetailPage() {
       <VedaShell
         breadcrumbs={[
           { label: "Arquétipos", href: "/arquetipos" },
-          { label: "Não encontrado" },
+          { label: notFound ? "Não encontrado" : "Falha ao carregar" },
         ]}
       >
-        <VedaErrorView
-          title="Arquétipo não encontrado"
-          error={error || "Não há registros disponíveis para este arquétipo."}
+        <VedaLoadFailure
+          notFound={notFound}
+          notFoundTitle="Arquétipo não encontrado"
+          notFoundMessage="Não há registros disponíveis para este arquétipo."
           onRetry={loadArchetypeDetail}
+          snapshotHtml={getSsrSnapshot()}
         />
         <div className="pt-4 flex justify-center">
           <Button variant="outline" asChild className="rounded-none font-mono text-xs uppercase">

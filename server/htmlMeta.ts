@@ -190,8 +190,8 @@ export function renderHtml(template: string, page: HtmlPage): string {
   if (page.body) {
     // função no replace: `$` do conteúdo não pode virar padrão de substituição
     const body = page.body;
-    if (/<main\b[^>]*>[\s\S]*?<\/main>/i.test(html)) html = html.replace(/<main\b[^>]*>[\s\S]*?<\/main>/i, () => `<main>\n${body}\n</main>`);
-    else html = html.replace(/<div id="root">\s*<\/div>/i, () => `<div id="root"><main>\n${body}\n</main></div>`);
+    if (/<main\b[^>]*>[\s\S]*?<\/main>/i.test(html)) html = html.replace(/<main\b[^>]*>[\s\S]*?<\/main>/i, () => `<main data-ssr>\n${body}\n</main>`);
+    else html = html.replace(/<div id="root">\s*<\/div>/i, () => `<div id="root"><main data-ssr>\n${body}\n</main></div>`);
   }
   for (const re of STRIP) html = html.replace(re, "");
   const description = page.description.replace(/\s+/g, " ").trim().slice(0, 300);
