@@ -169,7 +169,7 @@ const COVER_WINNERS = 6;
 export function tournamentCoverHtml(report: WeeklyReport, pager?: string): string {
   const count = report.featured.length + report.others.length;
   return slideDocument({
-    badge: "TORNEIOS DO BRASIL",
+    badge: "ÚLTIMAS NOTÍCIAS",
     pager,
     cta: "Arraste para ver os campeões →",
     css: REPORT_CSS,
@@ -217,7 +217,7 @@ export function tournamentSlideHtml(t: WeeklyTournament, pager?: string): string
         .join("")}</div>`
     : "";
   return slideDocument({
-    badge: "TORNEIOS DO BRASIL",
+    badge: "ÚLTIMAS NOTÍCIAS",
     pager,
     cta: "Listas e resultados completos no site",
     css: REPORT_CSS,
@@ -262,7 +262,7 @@ export function tournamentClosingHtml(report: WeeklyReport, pager?: string): str
         .join(" · ")}${report.others.length > others.length ? ` e mais ${report.others.length - others.length}` : ""}</div>`
     : "";
   return slideDocument({
-    badge: "TORNEIOS DO BRASIL",
+    badge: "ÚLTIMAS NOTÍCIAS",
     pager,
     cta: "Resultados completos em anaheimhub.com/torneios",
     css: REPORT_CSS,

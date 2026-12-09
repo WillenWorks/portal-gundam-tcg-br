@@ -35,7 +35,7 @@ describe("agenda do Instagram (ciclo)", () => {
   it("não gera de novo se o rascunho do dia já existe, nem em dia sem post", async () => {
     const createDraft = vi.fn();
     await runSocialSchedulerTick(makePrisma({ existingSlot: true }), { now: () => new Date("2026-10-26T12:00:00Z"), createDraft, publish: vi.fn(), approve: vi.fn(), instagramConfigured: () => false });
-    await runSocialSchedulerTick(makePrisma(), { now: () => new Date("2026-10-27T12:00:00Z"), createDraft, publish: vi.fn(), approve: vi.fn(), instagramConfigured: () => false });
+    await runSocialSchedulerTick(makePrisma(), { now: () => new Date("2026-10-25T05:00:00Z"), createDraft, publish: vi.fn(), approve: vi.fn(), instagramConfigured: () => false });
     expect(createDraft).not.toHaveBeenCalled();
   });
 

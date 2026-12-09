@@ -88,6 +88,8 @@ export interface GeneratePostInput {
   slotKey?: string;
   /** resumo de spoilers do Discord (tipo SPOILER_DIGEST, ver spoilerService.ts) */
   spoilerDigestId?: string;
+  /** formato reserva da agenda quando o do dia não tem material (ex.: nenhum spoiler novo) */
+  fallbackType?: SocialPostType;
 }
 
 export interface GeneratedPostContent {
@@ -126,7 +128,7 @@ export type SocialCard = {
   tournamentUsage?: TournamentCardUsage | null;
 };
 
-const CARD_TYPE_PT: Record<string, string> = {
+export const CARD_TYPE_PT: Record<string, string> = {
   UNIT: "Unidade",
   PILOT: "Piloto",
   COMMAND: "Comando",
@@ -147,13 +149,13 @@ const colorPt = (color: string | null | undefined) =>
     .join(" e ");
 
 /** Abertura comum dos prompts de legenda (quem escreve e para quem). */
-const SOCIAL_INTRO = `Você escreve os posts do Instagram do Anaheim Hub (anaheimhub.com), um portal brasileiro feito por fãs do Gundam Card Game (Bandai). O portal não é oficial nem ligado à Bandai.`;
+export const SOCIAL_INTRO = `Você escreve os posts do Instagram do Anaheim Hub (anaheimhub.com), um portal brasileiro feito por fãs do Gundam Card Game (Bandai). O portal não é oficial nem ligado à Bandai.`;
 
 /** A legenda é cortada no feed depois de ~125 caracteres ("… mais"): o gancho precisa caber ali. */
-const HOOK_RULE = "A primeira linha da legenda é o gancho e cabe em até 125 caracteres (é o que aparece antes do \"mais\" no feed).";
+export const HOOK_RULE = "A primeira linha da legenda é o gancho e cabe em até 125 caracteres (é o que aparece antes do \"mais\" no feed).";
 
 /** Formato da resposta pedido a todas as IAs. */
-const JSON_ANSWER = `Responda APENAS com JSON válido:
+export const JSON_ANSWER = `Responda APENAS com JSON válido:
 {"title": "...", "hook": "...", "strategy": "...", "cta": "...", "hashtags": ["..."], "fullCaption": "..."}`;
 
 /** Código de carta aceito (ex.: GD01-001, ST03-012, GD02-001_p1). */
@@ -1232,7 +1234,7 @@ export async function draftCardRevealReel(prisma: PrismaClient, input: GenerateP
 const TOURNAMENT_HASHTAGS = ["TorneioGundam", "GundamCardGame", "GundamBrasil", "TCGBrasil", "AnaheimHub"];
 
 /** Regras comuns a todos os prompts de legenda. */
-const CAPTION_RULES = `Regras:
+export const CAPTION_RULES = `Regras:
 1. Português do Brasil, tom de jogador experiente falando com outros jogadores.
 2. Não traduza nomes de cartas, arquétipos, personagens nem palavras-chave do jogo.
 3. Use SOMENTE os dados acima. Não invente números, resultados, jogadores, lojas nem afirmações sobre o "meta".
@@ -1309,15 +1311,29 @@ export async function draftTournamentReport(prisma: PrismaClient, input: Generat
     const card = await draftCardSpotlight(prisma, { ...input, cardCode: undefined });
     return { ...card, notice: `ℹ️ Nenhum torneio no Brasil entre ${dayMonth(range.from)} e ${dayMonth(range.to)}: o post de hoje virou carta do dia.` };
   }
-  const total = report.featured.length + 2;
+  const hasPie = report.mostPlayed.length >= 2;
+  const total = report.featured.length + 2 + (hasPie ? 1 : 0);
   const pager = (i: number) => `${i}/${total}`;
   const count = reportTournamentCount(report);
+  // Últimas Notícias: pizza com os decks mais jogados da semana (só com 2+ arquétipos informados)
+  const pie = hasPie
+    ? (await import("./seriesSlides.ts")).pieSlideHtml({
+        badge: "ÚLTIMAS NOTÍCIAS",
+        section: "Decks da semana",
+        title: "O que foi jogado",
+        subtitle: `Listas com arquétipo informado · ${dayMonth(report.from)} a ${dayMonth(report.to)}`,
+        slices: (await import("./socialSeries.ts")).weeklyDeckSlices(report.mostPlayed),
+        cta: "Resultados completos em anaheimhub.com/torneios",
+        pager: pager(total - 1),
+      })
+    : null;
   const altTexts = [
     `Resultados dos torneios de Gundam Card Game no Brasil (${dayMonth(report.from)} a ${dayMonth(report.to)}): ${count} torneios e ${report.totalPlayers} jogadores — Anaheim Hub`,
     ...report.featured.map((t) => {
       const champ = championOf(t);
       return `Top 4 do torneio de Gundam Card Game em ${t.store ?? t.event} (${t.city ?? "Brasil"}) — campeão ${champ?.player ?? "não informado"}${champ?.archetype ? ` com ${champ.archetype.name}` : ""} — Anaheim Hub`;
     }),
+    ...(hasPie ? [`Gráfico de pizza com os decks mais jogados nos torneios do Brasil (${dayMonth(report.from)} a ${dayMonth(report.to)}) — Anaheim Hub`] : []),
     `Resumo semanal do metagame brasileiro de Gundam Card Game (${dayMonth(report.from)} a ${dayMonth(report.to)}): arquétipos campeões e mais jogados — Anaheim Hub`,
   ];
   const prompt = tournamentPrompt(report, input.customTopic);
@@ -1326,7 +1342,12 @@ export async function draftTournamentReport(prisma: PrismaClient, input: Generat
     type: SocialPostType.TOURNAMENT_REPORT,
     content: { ...content, hashtags: TOURNAMENT_HASHTAGS, fullCaption: withHashtags(content.fullCaption, TOURNAMENT_HASHTAGS) },
     fileStem: `torneios-${range.from}`,
-    slides: [tournamentCoverHtml(report, pager(1)), ...report.featured.map((t, i) => tournamentSlideHtml(t, pager(i + 2))), tournamentClosingHtml(report, pager(total))],
+    slides: [
+      tournamentCoverHtml(report, pager(1)),
+      ...report.featured.map((t, i) => tournamentSlideHtml(t, pager(i + 2))),
+      ...(pie ? [pie] : []),
+      tournamentClosingHtml(report, pager(total)),
+    ],
     altTexts,
     metadata: { weekStart: range.from, weekEnd: range.to, tournamentIds: [...report.featured, ...report.others].map((t) => t.id), altTexts, ...meta },
   };
@@ -1548,8 +1569,27 @@ export async function queueArticleSocialDraft(prisma: PrismaClient, articleId: s
   return true;
 }
 
+const SERIES_LABEL: Record<string, string> = {
+  CARD_SPOTLIGHT: "carta da semana",
+  META_INSIGHT: "Boletim do Meta",
+  DECK_FEATURE: "deck em destaque",
+  TEST_REPORT: "Relatório de Teste",
+};
+
 async function buildDraft(prisma: PrismaClient, input: GeneratePostInput): Promise<DraftContent> {
   if (input.reel) return draftCardRevealReel(prisma, input);
+  // séries novas (Manual do Piloto, Academia, spoiler analisado, Boletim do Meta, Zero System): server/services/socialSeries.ts
+  const series = await import("./socialSeries.ts");
+  const drafter = input.type ? series.SERIES_DRAFTERS[input.type] : undefined;
+  if (drafter) {
+    try {
+      return await drafter(prisma, input);
+    } catch (err) {
+      if (!(err instanceof series.NoMaterialError) || !input.fallbackType) throw err;
+      const draft = await buildDraft(prisma, { ...input, type: input.fallbackType, fallbackType: undefined });
+      return { ...draft, notice: `ℹ️ ${err.message} O post de hoje virou ${SERIES_LABEL[input.fallbackType] ?? input.fallbackType}.` };
+    }
+  }
   if (input.type === SocialPostType.ARTICLE) return draftArticlePost(prisma, input);
   if (input.type === SocialPostType.SPOILER_DIGEST) return (await import("./spoilerSocial.ts")).draftSpoilerDigest(prisma, input);
   if (input.type === SocialPostType.TOURNAMENT_REPORT) return draftTournamentReport(prisma, input);

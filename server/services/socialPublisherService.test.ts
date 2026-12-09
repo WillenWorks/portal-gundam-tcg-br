@@ -585,11 +585,14 @@ describe("socialPublisherService", () => {
       const ix = index([t("a", "2026-10-21", "Taverna Game House"), t("b", "2026-10-23", "Meruru")], [e("e1", "a", 1, "Johannjfs", "Blue / Green Nu Gundam"), e("e2", "b", 1, "Eddie", "Red / White MF")]);
       const draft = await draftTournamentReport({} as any, { scheduledFor: monday, apiKeyGemini: "" }, { index: ix });
       expect(draft.type).toBe("TOURNAMENT_REPORT");
-      expect(draft.slides).toHaveLength(4);
+      // capa, 2 torneios, pizza dos decks da semana (Últimas Notícias) e fechamento
+      expect(draft.slides).toHaveLength(5);
       expect(draft.slides[0]).toContain("19/10 a 25/10");
       expect(draft.slides[1]).toContain("Taverna Game House");
       expect(draft.slides[1]).toContain("Johannjfs");
-      expect(draft.slides[3]).toContain("Quem venceu");
+      expect(draft.slides[3]).toContain("O que foi jogado");
+      expect(draft.slides[3]).toContain("<svg");
+      expect(draft.slides[4]).toContain("Quem venceu");
       expect(draft.metadata).toMatchObject({ weekStart: "2026-10-19", weekEnd: "2026-10-25", tournamentIds: ["a", "b"] });
       expect(draft.content.fullCaption).toContain("Taverna Game House (@tavernagamehouse)");
       expect(draft.content.fullCaption).toContain("Meruru (@merurutcg)");
