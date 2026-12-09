@@ -8,7 +8,8 @@ import {
 } from "../../content/index";
 import { heuristicPolicy } from "./heuristicPolicy";
 
-const MAX_TURNS = 40;
+// limite de travamento, não de duração: média ~15 turnos e cauda legítima até ~42 (partida longa que termina com vitória)
+const MAX_TURNS = 50;
 
 const specs = {
   specs: ALL_EFFECT_SPECS,
@@ -88,7 +89,7 @@ describe("self-play do bot heurístico (decks validados)", () => {
   const normal = heuristicPolicy({ level: "normal" });
 
   it(
-    "heurístico vs heurístico: 0 crash, 0 estado ilegal, todas terminam < 40 turnos",
+    "heurístico vs heurístico: 0 crash, 0 estado ilegal, todas terminam < 50 turnos",
     () => {
       let turns = 0;
       let games = 0;

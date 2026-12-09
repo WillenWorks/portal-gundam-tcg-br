@@ -5,7 +5,7 @@ import { actionsBeforeChoice, commandCostUnpayable, costRestsSecondaryTarget, co
 import { applyEvent, applyEvents, findCard } from "./events";
 import { canPayLevel, deployCard, playCommand } from "./deploy";
 import { costRestsSelf, specResourceCost } from "./costs";
-import { declareAttack, proceedToBlockStep, activateBlocker, skipBlock, passAction, resolveDamageStep, resolveBattleEndStep } from "./combat";
+import { declareAttack, proceedToBlockStep, activateBlocker, skipBlock, passAction, resolveDamageStep, resolveBattleEndStep, endBattleIfParticipantGone } from "./combat";
 import { advanceToMainPhase, beginEndPhaseActionStep, finishEndPhaseAndAdvance, passEndPhaseAction } from "./phases";
 import { burstEligibleShieldIds, dispatchTrigger, findTriggerSpecs, specOncePerTurnMarker, specsListenTo } from "./dispatcher";
 import {
@@ -24,6 +24,8 @@ import {
   dispatchReactions,
   reactionListeners,
   runEndOfTurnReactions,
+  queueEntryOptionsSignature,
+  refreshQueueEntry,
 } from "./abilityDispatch";
 import { activateSupport } from "./keywords";
 import { finishGameSetup, mulliganNonce, redrawMulliganHand, TOKEN_EX_RESOURCE_CODE } from "./setup";
@@ -169,7 +171,20 @@ export function applyPlayerAction(
   if (result.combat?.damageOnly && result.combat.step === "damage" && !result.pendingDecision.A && !result.pendingDecision.B && !result.gameOver) {
     result = runDamageStep(result, result.combat.attackingPlayer, specs, predicateResolver, targetFilterResolver);
   }
-  return enforceZoneLimits(enforceLethalDamage(result, specs, predicateResolver, targetFilterResolver));
+  return enforceDeckOut(enforceZoneLimits(enforceLethalDamage(result, specs, predicateResolver, targetFilterResolver)));
+}
+
+/**
+ * Comprehensive Rules 1-2-2-2 / 7-3-1-1 / 11-2-1-2: quem fica sem cartas no deck é derrotado na verificação de regras
+ * (não só ao precisar comprar com o deck já vazio); efeito que compra ou manda do deck pro trash também conta.
+ * 11-2-1: todos os que cumprem a condição são derrotados juntos — os dois sem deck = sem vencedor.
+ */
+function enforceDeckOut(state: GameState): GameState {
+  if (state.gameOver || state.pendingDecision.A?.kind === "mulligan" || state.pendingDecision.B?.kind === "mulligan") return state;
+  const out = (["A", "B"] as const).filter((p) => state.players[p].deck.length === 0);
+  if (out.length === 0) return state;
+  const winner = out.length === 2 ? null : out[0] === "A" ? "B" : "A";
+  return applyEvent(state, { type: "GAME_OVER", winner, reason: "deckOut" });
 }
 
 /**
@@ -378,10 +393,11 @@ function applyPlayerActionInner(
       }
       // W13b — "When this Unit activates <Blocker>" (GD06-097)
       const blocked = activateBlocker(state, action.blockerId);
-      return dispatchReactions(blocked, [{ event: "blockerActivated", subjectId: action.blockerId, owner: actingPlayer }], specs, {
+      const reacted = dispatchReactions(blocked, [{ event: "blockerActivated", subjectId: action.blockerId, owner: actingPlayer }], specs, {
         predicateResolver,
         targetFilterResolver,
       });
+      return reacted.gameOver ? reacted : endBattleIfParticipantGone(reacted);
     }
 
     case "skipBlock": {
@@ -447,8 +463,12 @@ function applyPlayerActionInner(
         if (priority !== actingPlayer) throw new Error("Não é a prioridade desse jogador no Action Step");
       }
 
+      // 9-3/9-4: ativar no Action Step passa a vez ao oponente e quebra a sequência de passes
       const announced = (s: GameState) =>
-        applyEvent(s, { type: "ABILITY_ACTIVATED", player: actingPlayer, instanceId: action.sourceInstanceId, trigger });
+        applyEvents(s, [
+          { type: "ABILITY_ACTIVATED", player: actingPlayer, instanceId: action.sourceInstanceId, trigger },
+          ...(inActionStep ? [{ type: "ACTION_STEP_ACTED" as const, player: actingPlayer }] : []),
+        ]);
       const abilitySpecs = findTriggerSpecs(specs, source.def.code, trigger);
       if (abilitySpecs.length > 0) {
         // W2c — sem isto a ativação virava no-op silencioso (e o bot podia repetir sem fim)
@@ -678,8 +698,24 @@ function applyPlayerActionInner(
       const flowTrigger = decision.parentTrigger ?? decision.trigger;
       // a ORDEM do array `resolutions` é a ordem escolhida pelo jogador.
       const commandSources = new Set<string>();
-      for (const r of action.resolutions) {
+      // CR 10-1-6-5 — efeitos simultâneos resolvem um por vez e a escolha de cada um é feita na hora: depois do
+      // 1º, se as opções de um dos seguintes mudaram (alvo novo, alvo que saiu, topo do deck diferente), a escolha
+      // mandada junto não vale — reabre a decisão com os que faltam, recalculados. Command (【Main】/【Action】) e
+      // continuação ("Then"/modo) são um texto só, não efeitos simultâneos: seguem como antes.
+      const refreshable = decision.queue.length > 1 && flowTrigger !== "Main" && flowTrigger !== "Action" && !isFollowUpTrigger(decision.trigger);
+      const refreshOpts = { predicateResolver, targetFilterResolver };
+      for (let ri = 0; ri < action.resolutions.length; ri++) {
+        const r = action.resolutions[ri];
         const q = decision.queue.find((x) => x.specId === r.specId)!;
+        if (refreshable && ri > 0 && !next.gameOver && !next.pendingDecision.A && !next.pendingDecision.B) {
+          const fresh = refreshQueueEntry(next, q, specs, refreshOpts);
+          if (queueEntryOptionsSignature(fresh) !== queueEntryOptionsSignature(q)) {
+            const remaining = action.resolutions
+              .slice(ri)
+              .map((rr) => refreshQueueEntry(next, decision.queue.find((x) => x.specId === rr.specId)!, specs, refreshOpts));
+            return applyEvent(next, { type: "SET_PENDING_DECISION", player: actingPlayer, decision: { ...decision, queue: remaining } });
+          }
+        }
         const deckReveal = q.deckTopReveal;
         const handChoice = q.handChoice;
         const handDiscard = q.handDiscard;

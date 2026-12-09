@@ -156,6 +156,7 @@ export function describeEvent(event: GameEvent, seq: number, nameOf: (id: string
     case "ACTION_PASS":
     case "END_PHASE_ACTION_PASS":
     case "END_END_PHASE_ACTION_STEP":
+    case "ACTION_STEP_ACTED":
     case "MARK_KEYWORD_USED":
     case "CLEAR_TURN_MODIFIERS":
     case "CLEAR_PENDING_DECISION":

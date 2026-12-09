@@ -83,13 +83,13 @@ jobs:
           N=$(( ${{ inputs.shards }} * 4 ))
           for k in 0 1 2 3; do
             node scripts/train/staple.mjs run --plan=staple/plan.json --shard=$(( ${{ matrix.job }} * 4 + k ))/$N \
-              --games=${{ inputs.games }} --seed=${{ github.run_id }} --out=data &
+              --games=${{ inputs.games }} --seed=${{ github.run_id }} --out=staple-out &
           done
           wait
       - uses: actions/upload-artifact@v7
         with:
           name: staple-data-${{ matrix.job }}
-          path: data/
+          path: staple-out/
           retention-days: 14
 
   report:
@@ -111,10 +111,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: staple-data-*
-          path: data
+          path: staple-out
           merge-multiple: true
       - name: Veredito por carta
-        run: node scripts/train/staple.mjs report --plan=staple/plan.json --dir=data --out=staples.json --md=staples.md
+        run: node scripts/train/staple.mjs report --plan=staple/plan.json --dir=staple-out --out=staples.json --md=staples.md
       - name: Tabela completa no log
         run: node -e 'for (const c of require("./staples.json").cards) console.log(["STAPLE", c.code, c.rarity, c.color, c.cardType, c.delta, c.ic95.join("…"), c.helped + "/" + c.decks, c.alreadyUsedBy, c.verdict, c.name].join("\t"))'
       - uses: actions/upload-artifact@v7

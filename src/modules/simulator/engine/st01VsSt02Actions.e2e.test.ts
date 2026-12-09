@@ -112,16 +112,10 @@ describe("partida ST01 x ST01 pela borda `applyPlayerAction` (docs/19, Sessão 4
     state = act(state, "A", { kind: "activateAbility", sourceInstanceId: whiteBaseId });
     expect(state.players.A.battleArea.filter((c) => c.def.isToken).length).toBe(tokensBefore + 1);
 
+    // -- Turno 4 (B): deck 1 -> 0 na compra -> derrota na hora (7-3-1-1 / 11-2-1-2), sem esperar a próxima compra. --
     state = endTurn(state, "A");
     expect(state.turnNumber).toBe(4);
-
-    // -- Turno 4 (B): deck 1 -> 0 na compra. --
-    state = endTurn(state, "B");
-    expect(state.turnNumber).toBe(5);
     expect(state.players.B.deck).toHaveLength(0);
-
-    // -- Turno 5 (A): encerra -> Turno 6 (B) tenta comprar com deck vazio -> GAME_OVER. --
-    state = endTurn(state, "A");
     expect(state.gameOver).toEqual({ winner: "A", reason: "deckOut" });
 
     // depois do fim de jogo, nenhuma ação avança mais nada.
