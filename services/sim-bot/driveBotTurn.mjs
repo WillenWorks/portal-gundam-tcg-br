@@ -7,11 +7,35 @@ import { viewStateFor } from "../../src/modules/simulator/engine/viewState.ts";
 import { createRng } from "../../src/modules/simulator/engine/rng.ts";
 import { neuralPolicy } from "../../src/modules/simulator/engine/bot/index.ts";
 import { policyForLevel } from "../../src/modules/simulator/engine/bot/levelPolicies.ts";
+import { makeCardVocab } from "../../src/modules/simulator/engine/bot/cardVocab.ts";
+import { validateValueNet } from "../../src/modules/simulator/engine/bot/valueNet.ts";
+import { FEATURE_SIZE } from "../../src/modules/simulator/engine/bot/features.ts";
+import { ZERO_NET_SETS, matchFitsSets } from "../../src/modules/simulator/engine/bot/zeroNet.ts";
 import {
   ALL_EFFECT_SPECS,
   defaultPredicateResolver,
   defaultTargetFilterResolver,
 } from "../../src/modules/simulator/content/index.ts";
+
+/** pesos da rede do Zero System (onda GD01); `SIM_ZERO_NET=off` volta ao MCTS sem deploy de código */
+const ZERO_NET_FILE = path.join(import.meta.dirname, "models", "zero-gd01.json");
+let zeroNetCache;
+
+/** carrega 1× por processo (rede + vocabulário de cartas); `null` se desligada, ausente ou inválida */
+export function loadZeroNet(file = ZERO_NET_FILE) {
+  if (process.env.SIM_ZERO_NET === "off") return null;
+  if (zeroNetCache !== undefined && file === ZERO_NET_FILE) return zeroNetCache;
+  let loaded = null;
+  try {
+    const net = JSON.parse(fs.readFileSync(file, "utf8"));
+    validateValueNet(net, FEATURE_SIZE);
+    loaded = { net, vocab: makeCardVocab(ALL_EFFECT_SPECS) };
+  } catch (err) {
+    console.warn(`[sim-bot] rede do Zero System indisponível (${file}): ${err instanceof Error ? err.message : err}`);
+  }
+  if (file === ZERO_NET_FILE) zeroNetCache = loaded;
+  return loaded;
+}
 
 function loadPromotedArtifacts(modelDir) {
   if (!modelDir) return null;
@@ -146,6 +170,11 @@ export async function driveBotTurn({ initialState, seat, level, persona = "adapt
   }
   if (!policy) {
     const productLevel = level === "adaptive" ? "zero_system" : level === "normal" || level === "dificil" || level === "zero_system" ? level : "facil";
+    // a rede só joga partidas do formato em que foi treinada (todas as cartas dos dois lados nos sets da onda)
+    if (productLevel === "zero_system" && matchFitsSets(initialState, ZERO_NET_SETS)) {
+      const zeroNet = loadZeroNet();
+      if (zeroNet) levelOpts.zeroNet = zeroNet;
+    }
     policy = policyForLevel(productLevel, levelOpts);
   }
   const rng = createRng((seed ?? 1) >>> 0);
