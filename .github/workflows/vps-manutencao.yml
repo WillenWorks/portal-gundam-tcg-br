@@ -35,6 +35,8 @@ name: Manutenção da VPS
 #                     patentes/tags e se o cargo do bot está acima deles) + log [discord]
 #   social-semana-nova tira SOCIAL_POST_DAYS/SOCIAL_POST_PLAN do .env (vale a semana de posts do código), cria o
 #                     IP_HASH_SALT aleatório se faltar (nunca mostra o valor), guarda cópia do .env e reinicia a API
+#   guias-publicar    publica/atualiza os guias de content/guias/*.md como artigos (pelo slug) e reinicia a API para
+#                     limpar o HTML guardado das páginas; mostra só slug e criado/atualizado
 #   pg17-remover      depois do upgrade: confere 18 online + sites, faz backup e cópia do cluster 17, remove o 17 e
 #                     os pacotes do PostgreSQL 17 (só eles, sem autoremove)
 
@@ -44,7 +46,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -601,6 +603,17 @@ jobs:
               fi
             }
 
+            guias_publicar() {
+              [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
+              secao "guias (content/guias)"
+              (cd "$APP" && npx --no-install tsx scripts/publicar-guias.ts) || { echo "a publicação falhou (veja a mensagem acima)"; exit 1; }
+              secao "reiniciando a API (limpa o HTML guardado)"
+              pm2 reload gundam-portal >/dev/null
+              OK=""
+              for i in $(seq 1 30); do curl -sf -o /dev/null -m 5 http://127.0.0.1:8787/api/health && { OK=1; break; }; sleep 3; done
+              [ -n "$OK" ] && echo "API respondeu" || { echo "API não respondeu"; exit 1; }
+            }
+
             discord_conferir() {
               [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
               secao "Discord visto pelo bot (só nomes e sim/não)"
@@ -764,6 +777,7 @@ jobs:
               pg17-remover) pg17_remover ;;
               social-navegador) social_navegador ;;
               social-semana-nova) social_semana_nova ;;
+              guias-publicar) guias_publicar ;;
               spoilers-ligar) spoilers_definir true ;;
               spoilers-desligar) spoilers_definir false ;;
               spoilers-conferir) spoilers_conferir ;;
