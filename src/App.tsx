@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Router, Route, Switch, useLocation, Redirect } from "wouter";
-import { applyPageMeta, routeMetaFor, HOME_SECTIONS } from "@/lib/pageMeta";
+import { applyPageMeta, routeMetaFor, serverMarkedNoindex, HOME_SECTIONS } from "@/lib/pageMeta";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { FactionProvider } from "@/contexts/FactionContext";
@@ -130,7 +130,7 @@ function RouteMeta() {
     const meta = routeMetaFor(location);
     applyPageMeta(meta);
     // login, painel, ferramentas logadas: sem anúncio (a 404 pausa por conta própria em NotFound)
-    setAdRequestsPaused(Boolean(meta.noindex));
+    setAdRequestsPaused(Boolean(meta.noindex) || serverMarkedNoindex(location));
   }, [location]);
   return null;
 }

@@ -595,6 +595,10 @@ export type ApiPost = {
   tags?: string[];
   galleryJson?: string[] | null;
   youtubeUrl?: string | null;
+  /** texto do modelo sem revisão humana (spoiler diário): fora do Google até ganhar `instructorNote` */
+  aiDraft?: boolean;
+  /** "Dicas de jogadas" / nota do instrutor, escrita pela equipe */
+  instructorNote?: string | null;
   postType: PostType;
   status: PostStatus;
   publishedAt?: string | null;

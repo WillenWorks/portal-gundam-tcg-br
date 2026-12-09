@@ -22,6 +22,14 @@ export const esc = (value: unknown): string =>
 const href = (path: string) => esc(encodeURI(path));
 const link = (path: string, text: unknown) => `<a href="${href(path)}" style="color:#38bdf8">${esc(text)}</a>`;
 
+/** Data ISO do índice de torneios ("2026-10-04T00:00:00.000Z") como o leitor espera: "04/10/2026". */
+export function shortDatePt(value: string | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(d);
+}
+
 /** Texto de várias linhas → parágrafos escapados. */
 export function paragraphs(text: string | null | undefined): string {
   if (!text) return "";
@@ -219,13 +227,17 @@ export function seriesBody(s: { name: string; description?: string | null; offic
   });
 }
 
-export function articleBody(a: { title: string; excerpt?: string | null; contentMd: string; author?: string | null; publishedAt?: string; tags?: string[] }): string {
+export function articleBody(a: { title: string; excerpt?: string | null; contentMd: string; author?: string | null; publishedAt?: string; tags?: string[]; instructorNote?: string | null }): string {
   const meta = [a.author ? `Por ${esc(a.author)}` : "", a.publishedAt ? `publicado em ${esc(a.publishedAt)}` : ""].filter(Boolean).join(", ");
+  const note = a.instructorNote?.trim();
   return pageShell({
     title: a.title,
     lead: a.excerpt || undefined,
     crumbs: [{ name: "Artigos", path: "/articles" }],
-    sections: [meta ? `<p style="color:#94a3b8;font-size:13px">${meta}</p>` : "", `<div>${markdownToHtml(a.contentMd)}</div>`, a.tags?.length ? `<p style="font-size:13px;color:#94a3b8">${a.tags.map((t) => `#${esc(t)}`).join(" ")}</p>` : ""],
+    sections: [
+      meta ? `<p style="color:#94a3b8;font-size:13px">${meta}</p>` : "",
+      note ? `<aside><h2>Nota do instrutor</h2>${markdownToHtml(note)}</aside>` : "",
+      `<div>${markdownToHtml(a.contentMd)}</div>`, a.tags?.length ? `<p style="font-size:13px;color:#94a3b8">${a.tags.map((t) => `#${esc(t)}`).join(" ")}</p>` : ""],
   });
 }
 
@@ -248,9 +260,14 @@ export function tournamentBody(t: TournamentContent): string {
   for (const e of t.entries) if (e.archetype) archetypes.set(e.archetype, (archetypes.get(e.archetype) ?? 0) + 1);
   const meta = [...archetypes.entries()].sort((a, b) => b[1] - a[1]);
   const winner = t.entries.find((e) => e.placement === 1);
+  // arquétipos do top 8: o texto que diz o que o resultado significa, além da tabela
+  const top8 = new Map<string, number>();
+  for (const e of t.entries) if (e.archetype && e.placement != null && e.placement <= 8) top8.set(e.archetype, (top8.get(e.archetype) ?? 0) + 1);
+  const top8Text = [...top8.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, n]) => `${name} (${n})`).join(", ");
   const summary = [
     winner ? `${winner.playerName} venceu${winner.archetype ? ` com ${winner.archetype}` : ""}.` : "",
     meta.length ? `Arquétipo mais jogado: ${meta[0][0]} (${meta[0][1]} de ${t.entries.length} jogadores).` : "",
+    top8.size > 1 ? `No top 8: ${top8Text}.` : "",
   ].filter(Boolean).join(" ");
   return pageShell({
     title: t.name,
@@ -589,7 +606,7 @@ export function archetypeBody(a: ArchetypeContent): string {
         a.results.length
           ? table(
               ["Data", "Torneio", "Colocação", "Jogador"],
-              a.results.map((r) => [esc(r.date ?? "—"), link(`/torneios/${r.tournamentId}`, r.tournamentName), esc(r.placementLabel), link(`/jogadores/${r.player.slug}`, r.player.name)]),
+              a.results.map((r) => [esc(shortDatePt(r.date)), link(`/torneios/${r.tournamentId}`, r.tournamentName), esc(r.placementLabel), link(`/jogadores/${r.player.slug}`, r.player.name)]),
             )
           : "",
       ),
@@ -618,7 +635,7 @@ export function playerBody(p: PlayerContent): string {
         "Resultados",
         table(
           ["Data", "Torneio", "Colocação", "Campanha", "Arquétipo"],
-          p.results.map((r) => [esc(r.date ?? "—"), link(`/torneios/${r.tournamentId}`, r.tournamentName), esc(r.placementLabel), esc(r.record ?? "—"), r.archetype ? link(`/arquetipos/${r.archetype.slug}`, r.archetype.name) : "—"]),
+          p.results.map((r) => [esc(shortDatePt(r.date)), link(`/torneios/${r.tournamentId}`, r.tournamentName), esc(r.placementLabel), esc(r.record ?? "—"), r.archetype ? link(`/arquetipos/${r.archetype.slug}`, r.archetype.name) : "—"]),
         ),
       ),
       `<p style="font-size:12px;color:#94a3b8">Resultados agrupados pelo nome usado nos torneios; jogadores com o mesmo nome aparecem juntos.</p>`,

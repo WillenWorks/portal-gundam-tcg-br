@@ -869,6 +869,10 @@ model Post {
   tags        String[]   @default([])
   galleryJson Json?
   youtubeUrl  String?
+  /// Texto gerado por modelo (ex.: spoiler diário) sem comentário humano: fica fora do Google até ganhar `instructorNote`.
+  aiDraft        Boolean @default(false)
+  /// "Dicas de jogadas" / nota do instrutor: texto escrito por uma pessoa da equipe, mostrado em destaque no artigo.
+  instructorNote String? @db.Text
   postType    PostType
   status      PostStatus @default(DRAFT)
   likeCount   Int        @default(0)

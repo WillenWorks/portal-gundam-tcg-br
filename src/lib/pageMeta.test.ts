@@ -35,7 +35,22 @@ describe("applyPageMeta", () => {
     expect(document.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe("https://anaheimhub.com/uploads/x.png");
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index, follow");
     applyPageMeta({ noindex: true, path: "/login" });
-    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex, nofollow");
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex, follow");
     expect(document.querySelectorAll('link[rel="canonical"]').length).toBe(1);
+  });
+});
+
+describe("serverMarkedNoindex", () => {
+  it("mantém o noindex do HTML do servidor no endereço em que a página abriu", async () => {
+    const { vi } = await import("vitest");
+    vi.resetModules();
+    window.history.replaceState(null, "", "/torneios/t1/lista/e9");
+    document.head.innerHTML = '<meta name="robots" content="noindex, follow" />';
+    const fresh = await import("./pageMeta");
+    expect(fresh.serverMarkedNoindex("/torneios/t1/lista/e9/")).toBe(true);
+    expect(fresh.serverMarkedNoindex("/torneios/t1")).toBe(false);
+    fresh.applyPageMeta({ noindex: false, path: "/torneios/t1/lista/e9" });
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex, follow");
+    window.history.replaceState(null, "", "/");
   });
 });

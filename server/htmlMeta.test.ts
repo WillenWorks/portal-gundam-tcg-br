@@ -98,7 +98,7 @@ describe("renderHtml", () => {
 
   it("404 leva noindex", async () => {
     const html = renderHtml(TEMPLATE, await resolveHtmlPage("/nao-existe", loaders()));
-    expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
   });
 });
 

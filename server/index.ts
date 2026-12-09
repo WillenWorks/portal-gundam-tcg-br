@@ -1871,6 +1871,12 @@ function queueArticleInstagramPost(articleId: string) {
     .catch((err) => console.error("[social] não deu para gerar o post do artigo:", err instanceof Error ? err.message : err));
 }
 
+/** Nota do instrutor vinda do editor: texto livre, vazio vira null (sem nota). */
+function postInstructorNote(value: unknown): string | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text ? text.slice(0, 8000) : null;
+}
+
 app.post("/api/posts", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDITOR]), async (req: RequestWithUser, res) => {
   const payload = req.body as Record<string, unknown>;
   const title = String(payload.title ?? "").trim();
@@ -1894,6 +1900,8 @@ app.post("/api/posts", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDIT
       homeImage: safeImageSrc(payload.homeImage) || null,
       tags: normalizePostTags(payload.tags),
       youtubeUrl: payload.youtubeUrl ? String(payload.youtubeUrl) : null,
+      instructorNote: postInstructorNote(payload.instructorNote) ?? null,
+      aiDraft: payload.aiDraft === true,
       postType: (payload.postType as any) || "NEWS",
       status: (payload.status as any) || "DRAFT",
       publishedAt: payload.status === "PUBLISHED" ? new Date() : null,
@@ -1936,6 +1944,8 @@ app.put("/api/posts/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole.E
       homeImage: safeImageSrc(payload.homeImage) || null,
       tags: payload.tags === undefined ? current.tags : normalizePostTags(payload.tags),
       youtubeUrl: payload.youtubeUrl ? String(payload.youtubeUrl) : null,
+      instructorNote: payload.instructorNote === undefined ? current.instructorNote : postInstructorNote(payload.instructorNote),
+      aiDraft: typeof payload.aiDraft === "boolean" ? payload.aiDraft : current.aiDraft,
       postType: (payload.postType as any) || current.postType,
       status: (payload.status as any) || current.status,
       publishedAt: payload.status === "PUBLISHED" ? current.publishedAt ?? new Date() : payload.status === "DRAFT" ? null : current.publishedAt,

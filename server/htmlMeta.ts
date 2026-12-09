@@ -198,7 +198,7 @@ export function renderHtml(template: string, page: HtmlPage): string {
   const tags = [
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
-    page.noindex ? `<meta name="robots" content="noindex, nofollow" />` : "",
+    page.noindex ? `<meta name="robots" content="noindex, follow" />` : "",
     `<link rel="canonical" href="${escapeHtml(page.canonical)}" />`,
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
     `<meta property="og:locale" content="pt_BR" />`,

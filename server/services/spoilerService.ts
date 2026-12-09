@@ -550,6 +550,8 @@ export async function buildSpoilerDigests(prisma: PrismaClient, deps: DigestDeps
             tags: ["spoiler", ...(setCode ? [setCode.toLowerCase()] : [])],
             postType: PostType.PREVIEW,
             status: PostStatus.REVIEW,
+            // spoiler diário: texto do modelo, fica fora do Google até alguém da equipe escrever a nota do instrutor
+            aiDraft: true,
           },
         });
         articleId = article.id;

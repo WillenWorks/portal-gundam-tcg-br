@@ -258,3 +258,13 @@ describe("pré-carregamento da imagem principal", () => {
     expect(renderHtml(TEMPLATE, page)).not.toContain('rel="preload"');
   });
 });
+
+describe("articleBody — nota do instrutor", () => {
+  it("mostra a nota antes do texto e escapa o conteúdo", async () => {
+    const { articleBody } = await import("./htmlContent.ts");
+    const html = articleBody({ title: "Spoiler", contentMd: "Texto do modelo.", instructorNote: "Segure até o **turno 4** <script>", author: "Equipe Anaheim Hub" });
+    expect(html).toContain("Nota do instrutor");
+    expect(html.indexOf("Nota do instrutor")).toBeLessThan(html.indexOf("Texto do modelo."));
+    expect(html).not.toContain("<script>");
+  });
+});

@@ -10,6 +10,24 @@ import { DEFAULT_DESCRIPTION, DEFAULT_IMAGE, SITE_URL, formatTitle, routeMetaFor
 export { DEFAULT_DESCRIPTION, HOME_SECTIONS, SITE_NAME, SITE_URL, formatTitle, isPrivatePath, routeMetaFor, type PageMeta } from "./pageMetaRoutes";
 
 
+const normalizePath = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
+
+/* O servidor decide `noindex` com os dados do item (torneio sem resultado, lista fora do top 8, perfil com poucos
+ * torneios…). Sem guardar isso, o padrão da rota aplicado ao montar o React trocava a marcação para "index" e o
+ * Google, que renderiza o JavaScript, lia a versão errada. Lido uma vez, no carregamento do módulo, antes de
+ * qualquer `applyPageMeta`; vale só para o endereço em que a página abriu. */
+const serverRobots = typeof document === "undefined" || typeof window === "undefined"
+  ? null
+  : {
+      path: normalizePath(window.location.pathname),
+      noindex: /noindex/i.test(document.head.querySelector('meta[name="robots"]')?.getAttribute("content") ?? ""),
+    };
+
+/** true quando o HTML do servidor marcou este endereço como `noindex`. */
+export function serverMarkedNoindex(pathname: string): boolean {
+  return Boolean(serverRobots?.noindex && serverRobots.path === normalizePath(pathname));
+}
+
 function setMeta(attr: "name" | "property", key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
   if (!el) {
@@ -33,7 +51,8 @@ export function applyPageMeta(meta: PageMeta) {
   const url = `${SITE_URL}${path === "/" ? "/" : path}`;
   document.title = title;
   setMeta("name", "description", description);
-  setMeta("name", "robots", meta.noindex ? "noindex, nofollow" : "index, follow");
+  const noindex = Boolean(meta.noindex) || serverMarkedNoindex(window.location.pathname);
+  setMeta("name", "robots", noindex ? "noindex, follow" : "index, follow");
   setMeta("property", "og:title", title);
   setMeta("property", "og:description", description);
   setMeta("property", "og:url", url);
