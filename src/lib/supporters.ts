@@ -1,8 +1,8 @@
 /**
  * Patentes de apoiador e tags de usuário — catálogo único usado pelo site, pelo servidor e pelo painel admin.
  *
- * Patente: espelha as recompensas da campanha no Apoia.se (https://apoia.se/anaheimhubupgrades). Quem apoia
- * ganha o selo "Apoiador · <patente>" no perfil e entra no mural de /apoie.
+ * Patente: espelha os níveis da campanha no Apoia.se (https://apoia.se/anaheimhubupgrades). Quem apoia ganha só o
+ * título: o selo "Apoiador · <patente>" no perfil e o nome no mural de /apoie (sem sorteio nem recompensa).
  * Tags: marcas de reconhecimento que o admin dá a quem faz algo pela comunidade; um usuário pode ter várias.
  * Chave nova só entra aqui — o servidor recusa chave fora do catálogo.
  */

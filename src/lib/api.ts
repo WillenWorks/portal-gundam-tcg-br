@@ -1,3 +1,4 @@
+import type { PilotAggregate, PilotItemType, PilotQuestion, PilotReportMode } from "@/lib/pilotReportQuestions";
 import type { ZeroCounterSummary } from "@/modules/simulator/engine/bot/zeroCounter";
 import type { BotDeckEntryView } from "@/modules/simulator/ui/ZeroCounterDeckSummary";
 import type { CardRecord, RuleEntry } from "@/modules/core/types";
@@ -595,6 +596,10 @@ export type ApiPost = {
   tags?: string[];
   galleryJson?: string[] | null;
   youtubeUrl?: string | null;
+  /** texto do modelo sem revisão humana (spoiler diário): fora do Google até ganhar `instructorNote` */
+  aiDraft?: boolean;
+  /** "Dicas de jogadas" / nota do instrutor, escrita pela equipe */
+  instructorNote?: string | null;
   postType: PostType;
   status: PostStatus;
   publishedAt?: string | null;
@@ -867,6 +872,58 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
+
+export type AdminInbox = { total: number; items: Array<{ key: string; label: string; href: string; count: number }> };
+
+export type PilotReportState = {
+  mode: PilotReportMode;
+  season: string;
+  questions: PilotQuestion[];
+  count: number;
+  aggregate: PilotAggregate | null;
+  mine: { answers: Record<string, string | number>; tip: string | null; quoteConsent: boolean } | null;
+};
+
+export type PilotTip = {
+  id: string;
+  itemType: PilotItemType;
+  itemKey: string;
+  mode: PilotReportMode;
+  tip: string;
+  tipStatus: string;
+  quoteConsent: boolean;
+  quoteName: string | null;
+  weight: number;
+  createdAt: string;
+};
+
+export type InstructorDeskPost = {
+  id: string;
+  type: string;
+  status: string;
+  title: string | null;
+  caption: string;
+  imageUrl: string | null;
+  mediaUrls: string[];
+  scheduledFor: string | null;
+  instructorDraft: string | null;
+  instructorText: string | null;
+  createdAt: string;
+  needsInstructor: boolean;
+  sources: Array<{ label: string; url: string }>;
+  facts: string[];
+};
+
+export type PlayerPrivacyRequest = {
+  id: string;
+  playerSlug: string;
+  playerName: string;
+  contact: string | null;
+  message: string | null;
+  status: "pending" | "done" | "rejected";
+  createdAt: string;
+  resolvedAt: string | null;
+};
 
 async function request<T>(path: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const token = typeof window !== "undefined" ? window.localStorage.getItem(TOKEN_KEY) : null;
@@ -1427,7 +1484,7 @@ export const api = {
     return request<{ emailAvailable?: boolean; usernameAvailable?: boolean }>(`/auth/check-availability?${q.toString()}`);
   },
   login: (email: string, password: string, recaptchaToken?: string) => request<{ token: string; user: AuthUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password, recaptchaToken }) }),
-  loginWithGoogle: (credential: string) => request<{ token: string; user: AuthUser }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
+  loginWithGoogle: (credential: string) => request<{ token: string; user: AuthUser; created?: boolean }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
   me: () => request<AuthUser>("/auth/me", undefined, { ttlMs: 10_000 }),
   forgotPassword: (email: string) => request<{ ok: true; message: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) => request<{ ok: true; message: string }>("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
@@ -1457,6 +1514,29 @@ export const api = {
     mutate<SupporterWallEntry>(`/admin/supporters/wall/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) }, ["/admin/supporters", "/support/supporters"]),
   deleteSupporterWallEntry: (id: string) => mutate<void>(`/admin/supporters/wall/${encodeURIComponent(id)}`, { method: "DELETE" }, ["/admin/supporters", "/support/supporters"]),
   getSupporters: () => request<ApiSupporter[]>("/support/supporters", undefined, { ttlMs: 10_000 }),
+  getAdminInbox: () => request<AdminInbox>("/admin/inbox", undefined, { ttlMs: 0 }),
+  getPilotReport: (itemType: PilotItemType, itemKey: string) =>
+    request<PilotReportState>(`/pilot-reports/${itemType}/${encodeURIComponent(itemKey)}`, undefined, { ttlMs: 0 }),
+  sendPilotReport: (itemType: PilotItemType, itemKey: string, body: { answers: Record<string, string | number>; tip?: string; quoteConsent?: boolean; quoteName?: string; consent: boolean; recaptchaToken?: string | null }) =>
+    request<{ mode: PilotReportMode; season: string; count: number; aggregate: PilotAggregate | null }>(`/pilot-reports/${itemType}/${encodeURIComponent(itemKey)}`, { method: "POST", body: JSON.stringify(body) }),
+  listPilotTips: (status: "pending" | "approved" | "hidden" | "all" = "pending") =>
+    request<{ tips: PilotTip[] }>(`/admin/pilot-tips?status=${status}`, undefined, { ttlMs: 0 }),
+  setPilotTipStatus: (id: string, status: "approved" | "hidden") =>
+    mutate<{ ok: true }>(`/admin/pilot-tips/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ status }) }, ["/admin/inbox", "/admin/pilot-tips"]),
+  getInstructorDesk: () => request<{ posts: InstructorDeskPost[] }>("/admin/mesa", undefined, { ttlMs: 0 }),
+  complementInstructorText: (id: string, draft: string) =>
+    request<{ text: string; changes: string[]; model: string; problems: { numbers: string[]; links: string[] } }>(
+      `/admin/mesa/${encodeURIComponent(id)}/complement`, { method: "POST", body: JSON.stringify({ draft }) }),
+  approveInstructorPost: (id: string, body: { text: string; draft: string; title?: string; caption?: string }) =>
+    mutate<{ ok: boolean; publishing?: boolean }>(`/admin/mesa/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify(body) }, ["/admin/inbox", "/admin/mesa", "/admin/social", "/posts"]),
+  requestPlayerHide: (body: { slug: string; contact?: string; message?: string; recaptchaToken?: string | null }) =>
+    request<{ ok: true }>("/privacy/player-hide", { method: "POST", body: JSON.stringify(body) }),
+  listPlayerPrivacyRequests: (status: "pending" | "done" | "rejected" | "all" = "pending") =>
+    request<{ requests: PlayerPrivacyRequest[] }>(`/admin/privacy/player-requests?status=${status}`, undefined, { ttlMs: 0 }),
+  approvePlayerPrivacyRequest: (id: string) =>
+    mutate<{ ok: true; tournaments: number }>(`/admin/privacy/player-requests/${encodeURIComponent(id)}/approve`, { method: "POST" }, ["/admin/inbox", "/admin/privacy", "/veda", "/players"]),
+  rejectPlayerPrivacyRequest: (id: string) =>
+    mutate<{ ok: true }>(`/admin/privacy/player-requests/${encodeURIComponent(id)}/reject`, { method: "POST" }, ["/admin/inbox", "/admin/privacy"]),
   listAdminUsers: () => request<any[]>("/users/admin", undefined, { ttlMs: 5_000 }),
   updateAdminUser: (id: string, payload: any) => mutate<AuthUser>(`/users/admin/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/users/admin", "/auth/me", "/users/"]),
   listPosts: (status?: PostStatus) => request<ApiPost[]>(`/posts${status ? `?status=${encodeURIComponent(status)}` : ""}`, undefined, { ttlMs: 20_000 }),

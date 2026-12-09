@@ -21,10 +21,13 @@ import { VedaColorPills } from "@/components/veda/VedaColorPills";
 import { VedaPlacementBadge } from "@/components/veda/VedaPlacementBadge";
 import { VedaPlayerLink } from "@/components/veda/VedaPlayerLink";
 import { VedaSourceCredit } from "@/components/veda/VedaSourceCredit";
-import { VedaErrorView, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { VedaLoadFailure, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { getSsrSnapshot } from "@/lib/ssrSnapshot";
+import { isNotFoundError } from "@/lib/seoRules";
 import { vedaApi } from "@/lib/veda/api";
 import type { VedaDeckCard, VedaDecklist } from "@/lib/veda/types";
 import { CARD_TYPE_OPTIONS, normalizeDeckColors, resolveGameColorHex, resolveGameColorLabelPt } from "@/lib/gundam-catalog";
+import { cardPath } from "@/lib/cardPath";
 
 function formatDatePtBr(raw?: string | null): string {
   if (!raw) return "Data não informada";
@@ -51,16 +54,19 @@ export default function VedaDecklistPage() {
   const [decklist, setDecklist] = useState<VedaDecklist | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const loadDeck = async () => {
     if (!entryId) return;
     setLoading(true);
     setError(null);
+    setNotFound(false);
     try {
       const result = await vedaApi.getDecklist(entryId);
       setDecklist(result);
     } catch (err: any) {
+      setNotFound(isNotFoundError(err));
       setError(err?.message || "Decklist não encontrada ou não informada.");
     } finally {
       setLoading(false);
@@ -109,13 +115,15 @@ export default function VedaDecklistPage() {
       <VedaShell
         breadcrumbs={[
           { label: "Torneios", href: "/torneios" },
-          { label: "Decklist não disponível" },
+          { label: notFound ? "Decklist não disponível" : "Falha ao carregar" },
         ]}
       >
-        <VedaErrorView
-          title="Decklist não encontrada"
-          error={error || "Esta inscrição não possui uma decklist registrada ou informada pelo organizador."}
+        <VedaLoadFailure
+          notFound={notFound}
+          notFoundTitle="Decklist não encontrada"
+          notFoundMessage="Esta inscrição não possui uma decklist registrada ou informada pelo organizador."
           onRetry={loadDeck}
+          snapshotHtml={getSsrSnapshot()}
         />
         <div className="pt-4 flex justify-center">
           <Button variant="outline" asChild className="rounded-none font-mono text-xs uppercase">
@@ -344,7 +352,7 @@ export default function VedaDecklistPage() {
                     return (
                       <Link
                         key={`${card.code}-${cardIdx}`}
-                        href={`/cards/${encodeURIComponent(cardTargetId)}`}
+                        href={cardPath({ id: cardTargetId, code: card.code })}
                         className="group relative block panel-cut border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900/60 overflow-hidden hover:border-primary transition-all"
                         title={`${cardDisplayName} (${card.code}) - Clique para inspecionar`}
                       >

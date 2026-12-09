@@ -1,6 +1,7 @@
 import { User } from "lucide-react";
 import { Link } from "wouter";
 import type { VedaPlayerRef } from "@/lib/veda/types";
+import { isHiddenPlayerSlug } from "@/lib/hiddenPlayer";
 
 export interface VedaPlayerLinkProps {
   player?: VedaPlayerRef | null;
@@ -33,7 +34,8 @@ export function VedaPlayerLink({
     </span>
   );
 
-  if (slug) {
+  // "Jogador oculto" (pedido de privacidade) não tem perfil: só o texto
+  if (slug && !isHiddenPlayerSlug(slug)) {
     return (
       <Link
         href={`/jogadores/${slug}`}

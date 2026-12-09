@@ -12,13 +12,13 @@ function index(tournaments: ReturnType<typeof tournament>[], entries: ReturnType
 }
 
 describe("indexablePlayerEntries", () => {
-  it("só jogador com lista publicada entra, com a data do torneio mais recente", () => {
+  it("só jogador com 3 ou mais torneios entra, com a data do torneio mais recente", () => {
     const ix = index(
-      [tournament("t1", "2026-08-23T00:00:00.000Z"), tournament("t2", "2026-10-01T00:00:00.000Z")],
+      [tournament("t1", "2026-08-23T00:00:00.000Z"), tournament("t2", "2026-10-01T00:00:00.000Z"), tournament("t3", "2026-09-10T00:00:00.000Z")],
       [
-        entry("Nyann", "t1", "snap-1"), entry("Nyann", "t2", null),
-        entry("Hemogoblin Josh", "t1", null), entry("Hemogoblin Josh", "t2", null),
-        entry("Órfão", "sumiu", "snap-2"), // torneio fora do índice: a página não mostra esse resultado
+        entry("Nyann", "t1", "snap-1"), entry("Nyann", "t2", null), entry("Nyann", "t3", null),
+        entry("Hemogoblin Josh", "t1", "snap-3"), entry("Hemogoblin Josh", "t2", null),
+        entry("Órfão", "sumiu", "snap-2"), entry("Órfão", "t1", null), entry("Órfão", "t2", null), // torneio fora do índice não conta
       ],
     );
     const entries = indexablePlayerEntries(ix);

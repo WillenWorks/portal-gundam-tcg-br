@@ -20,6 +20,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  NotebookPen,
   PanelsTopLeft,
   ScrollText,
   Search,
@@ -35,6 +36,7 @@ import {
 import anaheimLogo from "@/assets/anaheim-logo-transparent.webp";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { inboxCountFor, useAdminInbox } from "@/hooks/useAdminInbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,6 +88,7 @@ const adminNavGroups: ReadonlyArray<NavGroup> = [
     title: "Editorial & CMS",
     items: [
       { href: "/admin/articles", label: "Artigos & Notícias", icon: Newspaper },
+      { href: "/admin/mesa", label: "Mesa do Instrutor", icon: NotebookPen },
     ],
   },
   {
@@ -94,6 +97,7 @@ const adminNavGroups: ReadonlyArray<NavGroup> = [
       { href: "/admin/users", label: "Gestão de Usuários", icon: Users },
       { href: "/admin/events", label: "Torneios & Eventos", icon: CalendarDays },
       { href: "/admin/seasons", label: "Temporadas VEDA", icon: CalendarRange },
+      { href: "/admin/privacidade", label: "Privacidade (LGPD)", icon: ShieldAlert },
     ],
   },
   {
@@ -117,6 +121,8 @@ const adminTitles: Record<string, string> = {
   "/admin/articles": "Módulo Editorial & Artigos",
   "/admin/rulings": "Regras Oficiais & Rulings",
   "/admin/events": "Gestão de Torneios & Eventos",
+  "/admin/privacidade": "Pedidos de Privacidade (LGPD)",
+  "/admin/mesa": "Mesa do Instrutor",
   "/admin/simulador/cobertura": "Cobertura de Efeitos do Simulador",
   "/admin/simulador/autoria": "RAG & Assistente de Autoria",
 };
@@ -134,6 +140,7 @@ function AdminSidebarNav({
 }) {
   const currentPath = location.split("?")[0];
   const query = searchFilter.trim().toLowerCase();
+  const inbox = useAdminInbox();
 
   const filteredGroups = useMemo(() => {
     if (!query) return adminNavGroups;
@@ -170,7 +177,7 @@ function AdminSidebarNav({
                 onClick={onNavigate}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  "panel-cut flex items-center gap-3 border px-3.5 py-2.5 text-xs font-medium uppercase tracking-[0.14em] transition-all",
+                  "panel-cut relative flex items-center gap-3 border px-3.5 py-2.5 text-xs font-medium uppercase tracking-[0.14em] transition-all",
                   collapsed ? "justify-center px-0" : "",
                   active
                     ? "border-amber-400/60 bg-amber-400/15 text-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.15)]"
@@ -189,6 +196,14 @@ function AdminSidebarNav({
                 {!collapsed && item.badge ? (
                   <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-mono text-amber-300">
                     {item.badge}
+                  </span>
+                ) : null}
+                {inboxCountFor(inbox, item.href) > 0 ? (
+                  <span
+                    aria-label={`${inboxCountFor(inbox, item.href)} pendente(s)`}
+                    className={cn("rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-5 text-white", collapsed ? "absolute right-0.5 top-0.5 text-[9px] leading-4" : "")}
+                  >
+                    {inboxCountFor(inbox, item.href)}
                   </span>
                 ) : null}
               </Link>

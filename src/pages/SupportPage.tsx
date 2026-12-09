@@ -7,6 +7,7 @@ import { SUPPORTER_TIERS } from "@/lib/supporters";
 import { api, type ApiSupporter } from "@/lib/api";
 import { SupportersWall } from "@/components/support/SupportersWall";
 import { SUPPORT_URL } from "@/lib/supportLinks";
+import { trackEvent } from "@/lib/consent";
 
 const channels = supportChannels({
   supportUrl: import.meta.env.VITE_SUPPORT_URL as string | undefined,
@@ -21,6 +22,7 @@ function CopyButton({ value }: { value: string }) {
     <button
       type="button"
       onClick={() => {
+        trackEvent("pix_copied", { place: "apoie" });
         void navigator.clipboard?.writeText(value).then(() => {
           setCopied(true);
           window.setTimeout(() => setCopied(false), 2000);
@@ -69,7 +71,7 @@ export default function SupportPage() {
         </ul>
 
         <h2 className="mt-10 font-heading text-xl uppercase text-white light:text-slate-900">Patentes de apoiador</h2>
-        <p className="mt-2">Cada patente do Apoia.se inclui tudo das anteriores.</p>
+        <p className="mt-2">A patente é um título de agradecimento: aparece no seu perfil e no mural. Não tem sorteio nem conteúdo exclusivo; o site é o mesmo para todo mundo.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {SUPPORTER_TIERS.map((tier) => (
             <section key={tier.key} className="panel-cut border border-white/10 bg-slate-950/60 p-4 light:border-slate-200 light:bg-white">
@@ -89,7 +91,7 @@ export default function SupportPage() {
           ))}
         </div>
         {SUPPORT_URL ? (
-          <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block bg-primary px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:bg-primary/90">
+          <a href={SUPPORT_URL} onClick={() => trackEvent("support_click", { place: "apoie_patentes" })} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block bg-primary px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:bg-primary/90">
             Escolher minha patente no Apoia.se →
           </a>
         ) : null}
@@ -111,7 +113,7 @@ export default function SupportPage() {
               <p className="mt-2">{c.text}</p>
               {c.copy ? <CopyButton value={c.copy} /> : null}
               {c.href ? (
-                <a href={c.href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block font-semibold text-primary hover:underline">
+                <a href={c.href} onClick={() => c.href === SUPPORT_URL && trackEvent("support_click", { place: "apoie_canais" })} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block font-semibold text-primary hover:underline">
                   {c.cta ?? "Abrir"} →
                 </a>
               ) : null}

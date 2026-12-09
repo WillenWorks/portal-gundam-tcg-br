@@ -22,7 +22,7 @@ export type PageMeta = {
 /** Rotas de conta, ferramentas logadas e telas operacionais: não devem aparecer no Google. */
 const PRIVATE_PREFIXES = [
   "/admin", "/portal", "/profile", "/my-decks", "/deckbuilder", "/simulador", "/organizador",
-  "/binders", "/binder/", "/u/", "/login", "/auth", "/recuperar-senha", "/redefinir-senha",
+  "/binders", "/binder/", "/u/", "/login", "/auth", "/recuperar-senha", "/redefinir-senha", "/privacidade/ocultar-perfil",
   "/confirmar-email", "/zero",
 ];
 
@@ -59,6 +59,7 @@ const ROUTE_META: Array<[RegExp, { title: string; description?: string }]> = [
   [/^\/rules\/[^/]+$/, { title: "Regra", description: "Esclarecimento oficial de regra de Gundam Card Game." }],
   [/^\/rules$/, { title: "Regras e rulings", description: "Regras, palavras-chave e esclarecimentos oficiais de Gundam Card Game." }],
   [/^\/privacidade$/, { title: "Política de Privacidade" }],
+  [/^\/privacidade\/ocultar-perfil$/, { title: "Ocultar meu nome nos resultados" }],
   [/^\/termos$/, { title: "Termos de Uso" }],
   [/^\/apoie$/, { title: "Apoie o Anaheim Hub", description: "Quanto custa manter o Anaheim Hub no ar e as formas de ajudar: apoio mensal, Pix, cupom de parceiro e compras pelos nossos links." }],
   [/^\/apoiadores$/, { title: "Mural de apoiadores do Anaheim Hub", description: "Os pilotos que mantêm o Anaheim Hub no ar: apoiadores por patente (Comandante, Ás, Piloto e Recruta) da campanha no Apoia.se." }],

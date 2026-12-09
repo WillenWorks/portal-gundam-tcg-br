@@ -3,6 +3,7 @@
  * (respostas aninhadas), Moderação pelo autor ou equipe administrativa (ADMIN/EDITOR).
  * Markdown renderizado via CardMarkdown (hovercard em [[GD01-001]] / [[Nome da Carta]]). */
 import { useEffect, useState, useCallback } from "react";
+import { ARTICLE_BYLINE, ARTICLE_BYLINE_PATH } from "@/lib/articleByline";
 import { Link, useRoute } from "wouter";
 import {
   PlayCircle,
@@ -37,6 +38,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { CardMarkdown } from "@/components/articles/CardMarkdown";
+import { InstructorNote } from "@/components/articles/InstructorNote";
 import { PostTagLinks } from "@/components/articles/PostTagLinks";
 import { ArticleSupportLine } from "@/components/support/SupportCallout";
 import { useAuth } from "@/contexts/AuthContext";
@@ -459,16 +461,12 @@ export default function ArticleDetailPage() {
                 ) : null}
                 <span className="text-xs uppercase tracking-[0.18em] text-slate-400">
                   Por{" "}
-                  {post.author ? (
-                    <Link
-                      href={`/u/${post.author.username}`}
-                      className="text-white hover:text-primary transition underline decoration-dotted"
-                    >
-                      {post.author.displayName}
-                    </Link>
-                  ) : (
-                    "Anaheim Hub Staff"
-                  )}
+                  <Link
+                    href={ARTICLE_BYLINE_PATH}
+                    className="text-white hover:text-primary transition underline decoration-dotted"
+                  >
+                    {ARTICLE_BYLINE}
+                  </Link>
                 </span>
               </div>
 
@@ -644,6 +642,8 @@ export default function ArticleDetailPage() {
                 Assistir no YouTube
               </a>
             ) : null}
+
+            {post.instructorNote ? <InstructorNote note={post.instructorNote} /> : null}
 
             {/* Conteúdo Markdown Principal */}
             <Card className="panel-cut rounded-none surface-panel">

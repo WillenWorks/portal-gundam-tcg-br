@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
 import { useCardLanguage } from "@/i18n/useCardLanguage";
+import { cardPath } from "@/lib/cardPath";
 
 /** Páginas da busca. A busca casa nos dois idiomas (nome em português, em inglês e palavras-chave). */
 export const SEARCH_PAGES: Array<{ label: string; labelEn: string; href: string; keywords: string }> = [
@@ -130,7 +131,7 @@ export function GlobalSearch({ className, shortcut = false }: { className?: stri
               {cards.length > 0 && (
                 <CommandGroup heading={tr("Cartas", "Cards")}>
                   {cards.map((card) => (
-                    <CommandItem key={card.id} value={`card-${card.id}`} onSelect={() => go(`/cards/${encodeURIComponent(card.id)}`)}>
+                    <CommandItem key={card.id} value={`card-${card.id}`} onSelect={() => go(cardPath(card))}>
                       <Layers className="text-muted-foreground" />
                       <span className="font-mono text-xs text-muted-foreground">{card.code}</span>
                       <span>{cardsInPt ? card.namePt || card.nameEn : card.nameEn || card.namePt}</span>

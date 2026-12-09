@@ -164,3 +164,11 @@ export function useConsentBannerVisible(): boolean {
   const { choice, panelOpen } = useConsentState();
   return consentBannerEnabled() && (!choice || panelOpen);
 }
+
+/** Evento do GA4 (conversões). Só envia com o consentimento de análise dado e o GA carregado; sem dados pessoais. */
+export function trackEvent(name: string, params: Record<string, string | number | boolean | undefined> = {}): void {
+  if (typeof window === "undefined" || !window.gtag) return;
+  if (!state.choice?.analytics) return;
+  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
+  window.gtag("event", name, clean);
+}

@@ -33,6 +33,8 @@ name: Manutenção da VPS
 #                     API e roda o discord-conferir
 #   discord-conferir  só leitura: o que o bot acha no servidor (canais #spoilers/#anúncios/#torneios, cargos das
 #                     patentes/tags e se o cargo do bot está acima deles) + log [discord]
+#   social-semana-nova tira SOCIAL_POST_DAYS/SOCIAL_POST_PLAN do .env (vale a semana de posts do código), cria o
+#                     IP_HASH_SALT aleatório se faltar (nunca mostra o valor), guarda cópia do .env e reinicia a API
 #   pg17-remover      depois do upgrade: confere 18 online + sites, faz backup e cópia do cluster 17, remove o 17 e
 #                     os pacotes do PostgreSQL 17 (só eles, sem autoremove)
 
@@ -42,7 +44,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -568,6 +570,37 @@ jobs:
               echo "→ agora rode o workflow Deploy (Run workflow na main) para o site ser compilado com esses canais"
             }
 
+            social_semana_nova() {
+              [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
+              cp -p "$APP/.env" "$APP/.env.antes-social-semana"
+              sed -i -E '/^(export +)?SOCIAL_POST_(DAYS|PLAN)=/d' "$APP/.env"
+              if ! grep -qE '^IP_HASH_SALT=.+' "$APP/.env"; then
+                SAL=$(openssl rand -hex 32)
+                env_definir IP_HASH_SALT "$SAL"
+                unset SAL
+                echo "IP_HASH_SALT: criado agora"
+              else
+                echo "IP_HASH_SALT: já existia, mantido"
+              fi
+              secao "variáveis (só sim/não)"
+              for v in SOCIAL_POST_DAYS SOCIAL_POST_PLAN IP_HASH_SALT; do
+                echo "$v no .env: $(sim_nao "$(grep -E "^(export +)?${v}=.+" "$APP/.env" | head -1)")"
+              done
+              # sem --update-env: o processo mantém NODE_OPTIONS/NODE_ENV do deploy; o dotenv lê o .env novo no boot
+              secao "reiniciando a API"
+              pm2 reload gundam-portal >/dev/null
+              OK=""
+              for i in $(seq 1 30); do curl -sf -o /dev/null -m 5 http://127.0.0.1:8787/api/health && { OK=1; break; }; sleep 3; done
+              [ -n "$OK" ] && echo "API respondeu" || { echo "API não respondeu — voltando o .env anterior"; cp -p "$APP/.env.antes-social-semana" "$APP/.env"; pm2 reload gundam-portal >/dev/null; exit 1; }
+              # o dotenv não sobrescreve variável que já veio do ambiente do processo: confere se o pm2 não guardou alguma
+              P=$(pgrep -f -- "--require .*tsx" | head -1)
+              if [ -n "$P" ]; then
+                for v in SOCIAL_POST_DAYS SOCIAL_POST_PLAN; do
+                  echo "$v no processo da API: $(sim_nao "$(tr '\0' '\n' < /proc/$P/environ | grep -E "^${v}=" | head -1)")"
+                done
+              fi
+            }
+
             discord_conferir() {
               [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
               secao "Discord visto pelo bot (só nomes e sim/não)"
@@ -730,6 +763,7 @@ jobs:
               social-conferir) social_conferir ;;
               pg17-remover) pg17_remover ;;
               social-navegador) social_navegador ;;
+              social-semana-nova) social_semana_nova ;;
               spoilers-ligar) spoilers_definir true ;;
               spoilers-desligar) spoilers_definir false ;;
               spoilers-conferir) spoilers_conferir ;;
