@@ -234,11 +234,14 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
 type TournamentForEvent = { id: string; name: string; organizer: string | null; city: string | null; country: string | null; dateStart: Date | null; dateEnd: Date | null };
 
 /** Dados estruturados de Evento da página do torneio (Google: developers.google.com/search/docs/appearance/structured-data/event).
- * Sem data ou sem cidade faltariam os campos obrigatórios (startDate, location): aí a página sai sem o Evento.
- * Só entra o que se sabe: o cadastro não tem preço de inscrição (`offers`) nem site do organizador (`organizer.url`),
- * e esses dois avisos do Search Console ficam até haver o dado. Torneio cadastrado aconteceu como marcado: EventScheduled. */
-export function tournamentEventJsonLd(t: TournamentForEvent, description: string): Record<string, unknown>[] {
+ * O Google só mostra Evento que ainda vai acontecer: torneio que já terminou (a maioria, páginas de resultado) sai
+ * sem o Evento, que ali não rende nada e só gera aviso no Search Console (offers, organizer.url).
+ * Sem data ou sem cidade faltariam os campos obrigatórios (startDate, location): também sai sem.
+ * Só entra o que se sabe: o cadastro não tem preço de inscrição (`offers`) nem site do organizador (`organizer.url`). */
+export function tournamentEventJsonLd(t: TournamentForEvent, description: string, now = new Date()): Record<string, unknown>[] {
   if (!t.dateStart || !t.city) return [];
+  // a data vem à meia-noite UTC e vale o dia inteiro; mais um dia de folga pelo fuso do Brasil
+  if (now.getTime() >= (t.dateEnd ?? t.dateStart).getTime() + 2 * 24 * 60 * 60 * 1000) return [];
   return [{
     "@context": "https://schema.org", "@type": "Event", name: t.name, description,
     url: `${SITE_URL}/torneios/${encodeURIComponent(t.id)}`,
