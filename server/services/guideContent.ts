@@ -5,11 +5,21 @@
  *   slug: endereco-do-guia
  *   excerpt: Resumo de uma linha.
  *   tags: guia, iniciantes
+ *   cover: /guias/endereco-do-guia-capa.jpg        (capa do site, 16:9; opcional)
+ *   instagram: /guias/endereco-do-guia-instagram.jpg  (post 4:5; opcional)
+ *   story: /guias/endereco-do-guia-story.jpg        (Story 9:16; opcional)
  *   ---
- * e depois vem o texto em Markdown. */
+ * e depois vem o texto em Markdown. As artes saem de scripts/gerar-capas-guias.mjs para public/guias. */
 import { normalizePostTags } from "../../src/lib/postTags.ts";
 
-export type GuideFile = { title: string; slug: string; excerpt: string; tags: string[]; contentMd: string };
+export type GuideArt = { cover: string | null; instagram: string | null; story: string | null };
+export type GuideFile = { title: string; slug: string; excerpt: string; tags: string[]; contentMd: string; art: GuideArt };
+
+const artPath = (field: string, value: string | undefined): string | null => {
+  if (!value) return null;
+  if (!/^\/guias\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/.test(value)) throw new Error(`${field} inválido: ${value}`);
+  return value;
+};
 
 const unquote = (value: string) => value.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
 
@@ -27,5 +37,6 @@ export function parseGuide(source: string): GuideFile {
   if (!excerpt) throw new Error("excerpt ausente");
   const contentMd = match[2].trim();
   if (!contentMd) throw new Error("texto vazio");
-  return { title, slug, excerpt, tags: normalizePostTags((fields.tags ?? "").split(",")), contentMd: `${contentMd}\n` };
+  const art = { cover: artPath("cover", fields.cover), instagram: artPath("instagram", fields.instagram), story: artPath("story", fields.story) };
+  return { title, slug, excerpt, tags: normalizePostTags((fields.tags ?? "").split(",")), contentMd: `${contentMd}\n`, art };
 }

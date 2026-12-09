@@ -31,6 +31,8 @@ import {
   accentFor,
   altArtSlideHtml,
   articleCoverHtml,
+  inlineImageAsDataUrl,
+  readyArtSlideHtml,
   buildCardRevealReelHtml,
   buildCardStoryHtml,
   deckCoverHtml,
@@ -91,6 +93,8 @@ export interface GeneratePostInput {
   spoilerDigestId?: string;
   /** formato reserva da agenda quando o do dia não tem material (ex.: nenhum spoiler novo) */
   fallbackType?: SocialPostType;
+  /** artes prontas de um artigo (guias fixos): post 4:5 e Story 9:16, no lugar das montadas a partir da capa */
+  articleArt?: { feedUrl: string; storyUrl?: string | null };
 }
 
 export interface GeneratedPostContent {
@@ -1560,12 +1564,14 @@ export async function draftArticlePost(prisma: PrismaClient, input: GeneratePost
     kind,
     coverUrl: absoluteUrl(article.coverImage, base),
     articleUrl: link,
+    ...(input.articleArt?.storyUrl ? { storyImageUrl: absoluteUrl(input.articleArt.storyUrl, base) } : {}),
   };
+  const feedArt = input.articleArt?.feedUrl ? await inlineImageAsDataUrl(absoluteUrl(input.articleArt.feedUrl, base)) : "";
   return {
     type: SocialPostType.ARTICLE,
     content: { ...content, hashtags: ARTICLE_HASHTAGS, fullCaption: ensureArticleLink(withHashtags(content.fullCaption, ARTICLE_HASHTAGS), link) },
     fileStem: `artigo-${article.slug}`.slice(0, 24),
-    slides: [articleCoverHtml({ title: article.title, kind, coverUrl: absoluteUrl(article.coverImage, base) })],
+    slides: [feedArt ? readyArtSlideHtml(feedArt) : articleCoverHtml({ title: article.title, kind, coverUrl: absoluteUrl(article.coverImage, base) })],
     altTexts,
     storyArticle,
     metadata: { articleId: article.id, articleSlug: article.slug, altTexts, storyArticle, ...meta },

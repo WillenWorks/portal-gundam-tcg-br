@@ -770,6 +770,33 @@ describe("socialPublisherService", () => {
       await expect(draftArticlePost(prismaWith(null), input)).rejects.toThrow(/publicado/);
     });
 
+    it("artes prontas (guias fixos): o post é a arte 4:5 e o Story usa a arte 9:16", async () => {
+      const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const draft = await draftArticlePost(prismaWith(article), { ...input, articleArt: { feedUrl: "/guias/guia-st01-instagram.jpg", storyUrl: "/guias/guia-st01-story.jpg" } });
+        expect(fetchMock.mock.calls[0][0]).toBe("https://anaheimhub.com/guias/guia-st01-instagram.jpg");
+        expect(draft.slides).toHaveLength(1);
+        expect(draft.slides[0]).toContain('src="data:image/jpeg;base64,AQID"');
+        expect(draft.slides[0]).not.toContain("NOVO ARTIGO");
+        expect(draft.storyArticle).toMatchObject({ storyImageUrl: "https://anaheimhub.com/guias/guia-st01-story.jpg", coverUrl: "https://anaheimhub.com/uploads/capa.webp" });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("arte pronta que não baixa: volta para o slide montado com a capa", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("nada", { status: 404 })));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const draft = await draftArticlePost(prismaWith(article), { ...input, articleArt: { feedUrl: "/guias/x.jpg" } });
+        expect(draft.slides[0]).toContain("https://anaheimhub.com/uploads/capa.webp");
+      } finally {
+        warn.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("publicar o mesmo artigo de novo não cria um segundo rascunho", async () => {
       const create = vi.fn(async (_prisma: unknown, _input: unknown) => ({ id: "s1" }));
       const prisma = { socialMediaPost: { findUnique: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "s1" }) } } as any;

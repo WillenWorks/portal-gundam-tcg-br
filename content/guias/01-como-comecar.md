@@ -3,6 +3,9 @@ title: Como começar no Gundam Card Game no Brasil
 slug: como-comecar-gundam-card-game-brasil
 excerpt: O que comprar primeiro, onde comprar, como treinar de graça antes de gastar e como achar torneio perto de você.
 tags: guia, iniciantes
+cover: /guias/como-comecar-gundam-card-game-brasil-capa.jpg
+instagram: /guias/como-comecar-gundam-card-game-brasil-instagram.jpg
+story: /guias/como-comecar-gundam-card-game-brasil-story.jpg
 ---
 O Gundam Card Game é o jogo de cartas oficial da franquia Gundam. Cada jogador monta um deck com Unidades (os mobile suits), Pilotos, Comandos e Bases, e vence quem destruir os escudos do oponente e acertar o ataque final. Este guia mostra o caminho mais curto entre "nunca joguei" e "joguei meu primeiro torneio".
 
