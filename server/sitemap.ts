@@ -8,8 +8,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { PrismaClient } from "@prisma/client";
+import { cardPath } from "../src/lib/cardPath.ts";
+import { isHiddenPlayerSlug } from "../src/lib/hiddenPlayer.ts";
 import { DECK_MAIN_SIZE } from "../src/lib/deck-legality.ts";
-import { playerIsIndexable } from "../src/lib/seoRules.ts";
+import { TOURNAMENT_SITEMAP_MIN_ENTRIES, articleIsIndexable, playerIsIndexable } from "../src/lib/seoRules.ts";
 import { SITE_URL } from "../src/lib/pageMetaRoutes.ts";
 import { playerRef, type VedaIndex } from "./vedaCore.ts";
 
@@ -50,32 +52,33 @@ export function renderSitemap(entries: SitemapEntry[]): string {
 
 /** Jogadores do Veda que a página deixa indexar, com a data do torneio mais recente como `lastmod`. */
 export function indexablePlayerEntries(ix: Pick<VedaIndex, "data" | "byId">): SitemapEntry[] {
-  const players = new Map<string, { results: Array<{ hasDecklist: boolean }>; last: string | null }>();
+  const players = new Map<string, { results: Array<{ tournamentId: string }>; last: string | null }>();
   for (const e of ix.data.entries) {
     const t = ix.byId.get(e.tournamentId);
     if (!t) continue; // mesma regra de vedaCore.player: resultado sem torneio não aparece na página
     const slug = playerRef(e.playerName).slug;
     const p = players.get(slug) ?? { results: [], last: null };
-    p.results.push({ hasDecklist: !!e.deckSnapshotId });
+    p.results.push({ tournamentId: e.tournamentId });
     const date = t.date ?? t.updatedAt;
     if (date && (!p.last || date > p.last)) p.last = date;
     players.set(slug, p);
   }
   return [...players.entries()]
-    .filter(([, p]) => playerIsIndexable(p))
+    .filter(([slug, p]) => !isHiddenPlayerSlug(slug) && playerIsIndexable(p))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([slug, p]) => ({ path: `/jogadores/${encodeURIComponent(slug)}`, lastmod: p.last, changefreq: "weekly", priority: "0.4" }));
 }
 
 export async function sitemapEntries(prisma: PrismaClient, vedaIndex?: () => Promise<Pick<VedaIndex, "data" | "byId">>): Promise<SitemapEntry[]> {
   const [cards, sets, series, posts, tournaments, decks, players] = await Promise.all([
-    prisma.cardModel.findMany({ where: { isActive: true }, select: { id: true, updatedAt: true }, orderBy: { code: "asc" } }),
+    prisma.cardModel.findMany({ where: { isActive: true }, select: { id: true, code: true, updatedAt: true }, orderBy: { code: "asc" } }),
     prisma.cardSet.findMany({ where: { isActive: true }, select: { code: true, updatedAt: true }, orderBy: { code: "asc" } }),
     prisma.taxonomyEntry.findMany({ where: { kind: "SOURCE_TITLE", isActive: true }, select: { slug: true, updatedAt: true }, orderBy: { slug: "asc" } }),
     // rascunho e em revisão ficam fora: para o público a página deles é 404
-    prisma.post.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true, publishedAt: true }, orderBy: { publishedAt: "desc" } }),
+    // texto do modelo sem nota do instrutor também fica fora (articleIsIndexable)
+    prisma.post.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true, publishedAt: true, status: true, aiDraft: true, instructorNote: true }, orderBy: { publishedAt: "desc" } }),
     // torneio sem nenhum resultado cadastrado fica de fora (a página dele é noindex: não há o que mostrar)
-    prisma.tournament.findMany({ where: { isActive: true, entries: { some: {} } }, select: { id: true, updatedAt: true }, orderBy: { dateStart: "desc" } }),
+    prisma.tournament.findMany({ where: { isActive: true, entries: { some: {} } }, select: { id: true, updatedAt: true, _count: { select: { entries: true } } }, orderBy: { dateStart: "desc" } }),
     prisma.deck.findMany({ where: { visibility: "PUBLIC" }, select: { id: true, shareId: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 10000 }),
     vedaIndex ? vedaIndex().then(indexablePlayerEntries) : Promise.resolve([]),
   ]);
@@ -89,12 +92,15 @@ export async function sitemapEntries(prisma: PrismaClient, vedaIndex?: () => Pro
 
   return [
     ...STATIC_SITEMAP,
-    ...posts.map((p) => ({ path: `/articles/${encodeURIComponent(p.slug)}`, lastmod: latest(p.updatedAt, p.publishedAt), changefreq: "monthly", priority: "0.6" })),
+    ...posts.filter(articleIsIndexable).map((p) => ({ path: `/articles/${encodeURIComponent(p.slug)}`, lastmod: latest(p.updatedAt, p.publishedAt), changefreq: "monthly", priority: "0.6" })),
     ...sets.map((s) => ({ path: `/sets/${encodeURIComponent(s.code)}`, lastmod: s.updatedAt, changefreq: "weekly", priority: "0.7" })),
     ...series.map((s) => ({ path: `/series/${encodeURIComponent(s.slug)}`, lastmod: s.updatedAt, changefreq: "monthly", priority: "0.5" })),
-    ...tournaments.map((t) => ({ path: `/torneios/${encodeURIComponent(t.id)}`, lastmod: t.updatedAt, changefreq: "monthly", priority: "0.5" })),
+    // torneio pequeno fica fora do sitemap (a página continua indexável pelo link); ver src/lib/seoRules.ts
+    ...tournaments
+      .filter((t) => t._count.entries >= TOURNAMENT_SITEMAP_MIN_ENTRIES)
+      .map((t) => ({ path: `/torneios/${encodeURIComponent(t.id)}`, lastmod: t.updatedAt, changefreq: "monthly", priority: "0.5" })),
     ...players,
-    ...cards.map((c) => ({ path: `/cards/${encodeURIComponent(c.id)}`, lastmod: c.updatedAt, changefreq: "monthly", priority: "0.6" })),
+    ...cards.map((c) => ({ path: cardPath(c), lastmod: c.updatedAt, changefreq: "monthly", priority: "0.6" })),
     ...decks.filter((d) => completeDecks.has(d.id)).map((d) => ({ path: `/deck/${encodeURIComponent(d.shareId)}`, lastmod: d.updatedAt, changefreq: "monthly", priority: "0.4" })),
   ];
 }

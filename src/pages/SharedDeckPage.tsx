@@ -83,6 +83,7 @@ import type { CardRecord } from "@/modules/core/types";
 
 import ozHangarBanner from "@/assets/oz_deck_hangar.webp";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
+import { cardPath } from "@/lib/cardPath";
 
 const DECK_MAIN_SIZE = 50;
 const DECK_RESOURCE_SIZE = 10;
@@ -290,7 +291,7 @@ function CardPreviewModal({
             </p>
           )}
           <a
-            href={`/cards/${card.id}`}
+            href={cardPath(card)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300 underline font-mono pt-1"

@@ -96,3 +96,51 @@ export function VedaErrorView({
     </div>
   );
 }
+
+/** Falha ao carregar um item público (torneio, jogador, arquétipo, lista).
+ *  - 404/410: o item não existe → tela de "não encontrado".
+ *  - Qualquer outra falha (429, 5xx, rede): o item existe, só a API não respondeu agora. Mostra um aviso discreto e
+ *    o conteúdo que o servidor já tinha escrito no HTML da página, para o Google não ler a falha como "soft 404". */
+export function VedaLoadFailure({
+  notFound,
+  notFoundTitle,
+  notFoundMessage,
+  onRetry,
+  snapshotHtml,
+}: {
+  notFound: boolean;
+  notFoundTitle: string;
+  notFoundMessage: string;
+  onRetry?: () => void;
+  /** HTML do servidor para este endereço (src/lib/ssrSnapshot.ts) */
+  snapshotHtml?: string | null;
+}) {
+  if (notFound) return <VedaErrorView title={notFoundTitle} error={notFoundMessage} />;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+        <p className="text-xs text-amber-800 dark:text-amber-200">
+          Os dados ao vivo não carregaram agora.{snapshotHtml ? " Abaixo está a versão salva desta página." : ""}
+        </p>
+        {onRetry && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onRetry}
+            className="rounded-none border-amber-500/40 text-xs font-mono uppercase"
+          >
+            <RefreshCw className="size-3 mr-1.5" />
+            Tentar novamente
+          </Button>
+        )}
+      </div>
+      {snapshotHtml && (
+        <div
+          className="ssr-snapshot space-y-3 text-sm text-slate-700 dark:text-slate-300"
+          // HTML gerado pelo nosso servidor (server/htmlContent.ts, tudo escapado lá) e lido do próprio documento
+          dangerouslySetInnerHTML={{ __html: snapshotHtml }}
+        />
+      )}
+    </div>
+  );
+}

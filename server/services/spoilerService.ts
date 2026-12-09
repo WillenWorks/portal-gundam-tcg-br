@@ -26,6 +26,7 @@
  *  e. reiniciar a API: o log mostra "[spoilers] vigiando o canal ...".
  * Conferir: GET /api/admin/spoilers. Forçar um ciclo: POST /api/admin/spoilers/run.
  * Quando a lista oficial sai, prisma/import-official-set.mjs troca a prévia pela carta oficial. */
+import { cardPath } from "../../src/lib/cardPath.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { PostStatus, PostType, SocialPostType, UserRole, type Prisma, type PrismaClient, type SocialMediaPost } from "@prisma/client";
@@ -550,6 +551,8 @@ export async function buildSpoilerDigests(prisma: PrismaClient, deps: DigestDeps
             tags: ["spoiler", ...(setCode ? [setCode.toLowerCase()] : [])],
             postType: PostType.PREVIEW,
             status: PostStatus.REVIEW,
+            // spoiler diário: texto do modelo, fica fora do Google até alguém da equipe escrever a nota do instrutor
+            aiDraft: true,
           },
         });
         articleId = article.id;
@@ -623,7 +626,11 @@ export async function publishSpoilerDigestSite(prisma: PrismaClient, post: Pick<
           return null;
         })
     : null;
-  publicContentChanged([...articlePaths(publishedSlug), ...ids.map((id) => `/cards/${id}`)]);
+  // a carta abre pelo código (/cards/gd07-001); o id antigo só redireciona, mas sai do cache junto
+  const cardCodes = await prisma.cardModel
+    .findMany({ where: { id: { in: ids } }, select: { code: true } })
+    .catch(() => [] as Array<{ code: string }>);
+  publicContentChanged([...articlePaths(publishedSlug), ...ids.map((id) => `/cards/${id}`), ...cardCodes.map((c) => cardPath(c))]);
   // coleção criada automaticamente pelos spoilers aparece junto com as cartas
   const sets = await prisma.card.findMany({ where: { cardModelId: { in: ids }, setId: { not: null } }, select: { setId: true }, distinct: ["setId"] });
   for (const { setId } of sets) {

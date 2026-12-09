@@ -1,5 +1,6 @@
 // Lógica pura das rotas /api/veda/* (sem banco): recebe os torneios, inscrições e listas já carregados e monta as
 // respostas do contrato (src/lib/veda/types.ts). O carregamento e o cache ficam em vedaService.ts.
+import { isHiddenPlayerSlug } from "../src/lib/hiddenPlayer.ts";
 import { seasonAlias } from "../src/lib/seasons.ts";
 import type {
   GameColor,
@@ -448,6 +449,8 @@ function playerResult(ix: VedaIndex, e: RawEntry): VedaPlayerResult | null {
 const byDateDesc = (a: { date: string | null }, b: { date: string | null }) => (b.date ?? "").localeCompare(a.date ?? "");
 
 export function player(ix: VedaIndex, slug: string, season?: string): VedaPlayer | null {
+  // "Jogador oculto" junta quem pediu para sair (LGPD): não é uma pessoa e não tem perfil
+  if (isHiddenPlayerSlug(slug)) return null;
   const targetSeason = normalizeSeason(season);
   const entries = ix.data.entries.filter(
     (e) => playerRef(e.playerName).slug === slug && (!targetSeason || normalizeSeason(ix.byId.get(e.tournamentId)?.season) === targetSeason),

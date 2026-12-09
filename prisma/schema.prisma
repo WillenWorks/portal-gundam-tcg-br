@@ -869,6 +869,10 @@ model Post {
   tags        String[]   @default([])
   galleryJson Json?
   youtubeUrl  String?
+  /// Texto gerado por modelo (ex.: spoiler diário) sem comentário humano: fica fora do Google até ganhar `instructorNote`.
+  aiDraft        Boolean @default(false)
+  /// "Dicas de jogadas" / nota do instrutor: texto escrito por uma pessoa da equipe, mostrado em destaque no artigo.
+  instructorNote String? @db.Text
   postType    PostType
   status      PostStatus @default(DRAFT)
   likeCount   Int        @default(0)
@@ -1188,6 +1192,14 @@ enum SocialPostType {
   TOURNAMENT_REPORT
   ARTICLE
   SPOILER_DIGEST
+  /// Manual do Piloto: como jogar uma carta/deck (precisa das dicas do instrutor)
+  PILOT_MANUAL
+  /// Academia: regra ou conceito do jogo explicado (precisa das dicas do instrutor)
+  ACADEMY
+  /// Spoiler analisado: carta nova com previsões da comunidade (precisa das dicas do instrutor)
+  SPOILER_ANALYSIS
+  /// Relatório de Teste (Zero System): números das partidas do simulador
+  TEST_REPORT
 }
 
 /// Fila e historico de postagens para redes sociais com Human-in-the-Loop (Instagram / Discord / Web Admin)
@@ -1215,6 +1227,12 @@ model SocialMediaPost {
   /// último erro ao publicar (mensagem da API do Instagram, sem token)
   publishError     String?
   rejectedReason   String?
+  /// Mesa do instrutor: "Dicas de jogadas" como a pessoa da equipe escreveu (texto cru)
+  instructorDraft  String?          @db.Text
+  /// texto final aprovado na Mesa (o do instrutor, ou a versão complementada pela IA que ele aceitou)
+  instructorText   String?          @db.Text
+  /// artigo do site que acompanha o post (versão mais completa, em /articles)
+  articleId        String?
   metadata         String?          @db.Text
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
@@ -1334,4 +1352,63 @@ model DiscordAnnouncement {
   channelId String?
   messageId String?
   createdAt DateTime @default(now())
+}
+
+/// Jogador que pediu para sair dos resultados de torneio (LGPD). O nome vira "Jogador oculto" nos resultados já
+/// gravados e nas próximas importações (prisma/import-tournaments.mjs); o perfil /jogadores/<slug> deixa de existir.
+model HiddenPlayer {
+  /// slug do nome, o mesmo do endereço do perfil (server/vedaCore.ts → slugify)
+  slug      String   @id
+  requestId String?
+  createdAt DateTime @default(now())
+}
+
+/// Pedido público para ocultar um perfil de jogador. Fica na fila do admin; aprovar grava um HiddenPlayer.
+model PlayerPrivacyRequest {
+  id           String    @id @default(cuid())
+  playerSlug   String
+  playerName   String
+  /// e-mail ou @ para a resposta (opcional)
+  contact      String?
+  message      String?   @db.Text
+  /// pending | done | rejected
+  status       String    @default("pending")
+  /// hash do IP com sal (anti-spam); não guarda o IP
+  ipHash       String?
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  @@index([status, createdAt])
+}
+
+/// Relatório de Piloto: resposta da comunidade sobre uma carta ou um deck (arquétipo), no próprio site.
+/// Uma por conta (ou por IP, em hash, sem conta) por item, modo e temporada. Peso 1 logado, 0,5 anônimo.
+/// mode "prediction" = palpite sobre spoiler (carta em prévia), guardado à parte para o "Previsão × realidade".
+model PilotReport {
+  id           String   @id @default(cuid())
+  /// "card" (código da carta) ou "archetype" (slug do arquétipo)
+  itemType     String
+  itemKey      String
+  mode         String   @default("review")
+  /// temporada atual (Season.code) ou o trimestre, quando não há temporada marcada
+  season       String
+  /// respostas validadas pelas perguntas de src/lib/pilotReportQuestions.ts
+  answers      Json
+  weight       Float
+  /// dica livre: só vai para a fila do admin (Mesa do instrutor); citada em post só com quoteConsent
+  tip          String?  @db.Text
+  /// pending | approved | hidden (só quando há dica)
+  tipStatus    String?
+  quoteConsent Boolean  @default(false)
+  /// apelido para a citação (quando a pessoa autoriza)
+  quoteName    String?
+  userId       String?
+  ipHash       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([itemType, itemKey, mode, season, userId])
+  @@index([itemType, itemKey, mode, season])
+  @@index([tipStatus, createdAt])
 }

@@ -134,9 +134,14 @@ import { runZeroForesightSimulationCached } from "./services/zeroForesightServic
 import { getRegionalMetagame } from "./services/regionalMetaService.ts";
 import { engineShaFromEnv } from "./engineSha.ts";
 import { purgeStaleSimulatorMatches, SIMULATOR_MATCH_PURGE_INTERVAL_MS } from "./simulatorMatchCleanup.ts";
-import { getVedaIndex, registerVedaRoutes } from "./vedaService.ts";
+import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaService.ts";
+import { archetypeRows, player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
+import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
+import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
+import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
+import { registerPilotReportRoutes } from "./routes/pilotReportRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
@@ -152,6 +157,7 @@ import { captureServerError, initServerErrorMonitoring } from "./errorMonitoring
 import { createAuth, type AuthPayload, type RequestWithUser } from "./auth.ts";
 import { prismaWhereGuardExtension, whereGuardMode } from "./prismaWhereGuard.ts";
 import { createHtmlBodyLoader, createHtmlDetailLoaders, registerHtmlPages } from "./routes/htmlPages.ts";
+import { registerInstagramLinkRoutes } from "./routes/instagramLinkRoutes.ts";
 import { createSitemapRefresher, renderSitemap, sitemapEntries } from "./sitemap.ts";
 import { articlePaths, onPublicContentChanged, publicContentChanged } from "./seoRefresh.ts";
 
@@ -1483,6 +1489,7 @@ app.post("/api/auth/google", async (req, res) => {
 
   const normalizedEmail = payload.email.trim().toLowerCase();
   let user = await prisma.user.findUnique({ where: { googleId: payload.sub } });
+  let created = false;
 
   if (!user) {
     const existingByEmail = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -1498,6 +1505,7 @@ app.post("/api/auth/google", async (req, res) => {
       let username = usernameBase;
       let suffix = 1;
       while (await prisma.user.findUnique({ where: { username } })) username = `${usernameBase}-${suffix++}`;
+      created = true;
       user = await prisma.user.create({
         data: {
           email: normalizedEmail,
@@ -1517,7 +1525,7 @@ app.post("/api/auth/google", async (req, res) => {
 
   if (!user.isActive) return res.status(401).json({ error: "Usuário inativo." });
   const token = signToken({ userId: user.id, role: user.role, email: user.email, username: user.username, isHoster: user.isHoster, tv: user.tokenVersion });
-  res.json({ token, user: serializeUser(user) });
+  res.json({ token, user: serializeUser(user), created });
 });
 
 app.get("/api/auth/me", authRequired, async (req: RequestWithUser, res) => {
@@ -1650,6 +1658,37 @@ registerSupporterRoutes(app, {
   authRequired,
   roleRequired,
   invalidateSession: (userId) => sessions.invalidate(userId),
+  currentUserId: (req) => (req as RequestWithUser).user?.userId,
+});
+
+// Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
+registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
+// Mesa do instrutor (dicas de jogadas nos posts de análise): server/routes/instructorDeskRoutes.ts
+registerInstructorDeskRoutes(app, { prisma, authRequired, roleRequired });
+// Relatório de Piloto (formulário da comunidade nas páginas de carta e deck): server/routes/pilotReportRoutes.ts
+registerPilotReportRoutes(app, {
+  prisma,
+  authOptional,
+  authRequired,
+  roleRequired,
+  verifyRecaptcha: (token, action) => recaptchaVerifier.verify(token, action),
+  archetypeExists: async (slug) => archetypeRows(await getVedaIndex(prisma), {}).some((r) => r.archetype.slug === slug),
+  currentUser: (req) => {
+    const user = (req as RequestWithUser).user;
+    return user ? { userId: user.userId, username: user.username } : null;
+  },
+});
+// LGPD: pedido para ocultar o nome nos resultados de torneio (fila no admin): server/routes/playerPrivacyRoutes.ts
+registerPlayerPrivacyRoutes(app, {
+  prisma,
+  authRequired,
+  roleRequired,
+  verifyRecaptcha: (token, action) => recaptchaVerifier.verify(token, action),
+  playerExists: async (slug) => {
+    const found = vedaPlayer(await getVedaIndex(prisma), slug);
+    return found ? { name: found.player.name } : null;
+  },
+  invalidatePlayerData: invalidateVedaIndex,
   currentUserId: (req) => (req as RequestWithUser).user?.userId,
 });
 
@@ -1871,6 +1910,12 @@ function queueArticleInstagramPost(articleId: string) {
     .catch((err) => console.error("[social] não deu para gerar o post do artigo:", err instanceof Error ? err.message : err));
 }
 
+/** Nota do instrutor vinda do editor: texto livre, vazio vira null (sem nota). */
+function postInstructorNote(value: unknown): string | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text ? text.slice(0, 8000) : null;
+}
+
 app.post("/api/posts", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDITOR]), async (req: RequestWithUser, res) => {
   const payload = req.body as Record<string, unknown>;
   const title = String(payload.title ?? "").trim();
@@ -1894,6 +1939,8 @@ app.post("/api/posts", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDIT
       homeImage: safeImageSrc(payload.homeImage) || null,
       tags: normalizePostTags(payload.tags),
       youtubeUrl: payload.youtubeUrl ? String(payload.youtubeUrl) : null,
+      instructorNote: postInstructorNote(payload.instructorNote) ?? null,
+      aiDraft: payload.aiDraft === true,
       postType: (payload.postType as any) || "NEWS",
       status: (payload.status as any) || "DRAFT",
       publishedAt: payload.status === "PUBLISHED" ? new Date() : null,
@@ -1936,6 +1983,8 @@ app.put("/api/posts/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole.E
       homeImage: safeImageSrc(payload.homeImage) || null,
       tags: payload.tags === undefined ? current.tags : normalizePostTags(payload.tags),
       youtubeUrl: payload.youtubeUrl ? String(payload.youtubeUrl) : null,
+      instructorNote: payload.instructorNote === undefined ? current.instructorNote : postInstructorNote(payload.instructorNote),
+      aiDraft: typeof payload.aiDraft === "boolean" ? payload.aiDraft : current.aiDraft,
       postType: (payload.postType as any) || current.postType,
       status: (payload.status as any) || current.status,
       publishedAt: payload.status === "PUBLISHED" ? current.publishedAt ?? new Date() : payload.status === "DRAFT" ? null : current.publishedAt,
@@ -5939,6 +5988,9 @@ app.post("/api/simulator/matches/:id/join", authRequired, hosterRequired, (req: 
 // ---------------------------------------------------------------------------------------------
 // HTML das páginas do site com metadados próprios e 404 de verdade (server/routes/htmlPages.ts). Só chega
 // aqui o que o nginx encaminha em `location @app_html` (caminhos que não são arquivo do build).
+// endereço curto dos posts do Instagram (anaheimhub.com/ig/<slug>) → artigo com UTM; antes das páginas HTML
+registerInstagramLinkRoutes(app, prisma);
+
 const webDistDir = process.env.WEB_DIST_DIR || path.resolve(process.cwd(), "dist");
 registerHtmlPages(app, {
   distDir: webDistDir,

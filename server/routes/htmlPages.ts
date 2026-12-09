@@ -5,8 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Express } from "express";
 import type { PrismaClient } from "@prisma/client";
+import { cardPath } from "../../src/lib/cardPath.ts";
 import { DECK_MAIN_SIZE } from "../../src/lib/deck-legality.ts";
-import { playerIsIndexable } from "../../src/lib/seoRules.ts";
+import { ARTICLE_BYLINE, ARTICLE_BYLINE_PATH } from "../../src/lib/articleByline.ts";
+import { articleIsIndexable, decklistIsIndexable, playerIsIndexable } from "../../src/lib/seoRules.ts";
 import { onPublicContentChanged } from "../seoRefresh.ts";
 import { createPageCache, renderHtml, resolveHtmlPage, type BodyLoader, type BodyResult, type DetailLoaders, type PageCacheState, type PreloadImage } from "../htmlMeta.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
@@ -83,10 +85,11 @@ async function cardRowsFor(prisma: PrismaClient, printWhere: Record<string, unkn
 export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
   return {
     card: async (key) => {
-      // A carta abre pelo id, pelo código (GD01-001) ou por uma impressão (id/código da impressão, como a API
-      // /api/cards/:id). Todas viram a mesma página, com o endereço oficial /cards/<id> no canonical.
+      // A carta abre pelo código (gd01-001, o endereço oficial), pelo id interno antigo ou por uma impressão
+      // (id/código da impressão, como a API /api/cards/:id). Id antigo e código em maiúsculas viram 301 para o
+      // endereço oficial; impressão abre a página com o canonical no endereço oficial.
       const code = key.trim().toUpperCase();
-      const direct = await prisma.cardModel.findFirst({ where: { OR: [{ id: key }, { code }], isActive: true }, select: { id: true } });
+      const direct = await prisma.cardModel.findFirst({ where: { OR: [{ id: key }, { code }], isActive: true }, select: { id: true, code: true } });
       const modelId = direct?.id
         ?? (await prisma.card.findFirst({ where: { OR: [{ id: key }, { code }] }, orderBy: { isPrimaryPrint: "desc" }, select: { cardModelId: true } }))?.cardModelId;
       if (!modelId) return null;
@@ -113,7 +116,9 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
         title: `${name} (${card.code})`,
         description: `Carta ${card.code} de Gundam Card Game: ${traits}. Veja as impressões, as regras e em quais decks ela aparece.`,
         image: card.prints[0]?.imageMediumUrl || card.prints[0]?.imageUrl,
-        canonicalPath: `/cards/${card.id}`,
+        canonicalPath: cardPath(card),
+        // aberta pelo id interno ou pelo código em maiúsculas: 301 para /cards/<código>
+        ...(direct ? { redirect: cardPath(card) } : {}),
         body: cardBody({
           name, nameEn: card.nameEn, code: card.code, typeLabel: typePt(card.cardType), colorLabel: colorPt(card.color),
           level: card.level, cost: card.cost, ap: card.ap, hp: card.hp, traits: traitList, series: card.sourceTitle || card.series,
@@ -181,19 +186,22 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
     article: async (key) => {
       const post = await prisma.post.findFirst({
         where: { slug: key, status: "PUBLISHED" },
-        select: { title: true, excerpt: true, contentMd: true, tags: true, coverImage: true, publishedAt: true, updatedAt: true, author: { select: { displayName: true, username: true } } },
+        select: { title: true, excerpt: true, contentMd: true, tags: true, coverImage: true, publishedAt: true, updatedAt: true, status: true, aiDraft: true, instructorNote: true },
       });
       if (!post) return null;
       return {
         title: post.title,
         description: post.excerpt || undefined,
         image: post.coverImage,
+        // texto do modelo sem nota do instrutor: abre pelo link, fora do Google (src/lib/seoRules.ts)
+        noindex: !articleIsIndexable(post),
         jsonLd: [{
           "@context": "https://schema.org", "@type": "Article", headline: post.title.slice(0, 110),
           ...(post.publishedAt ? { datePublished: post.publishedAt.toISOString() } : {}), dateModified: post.updatedAt.toISOString(),
+          author: { "@type": "Organization", name: ARTICLE_BYLINE, url: `https://anaheimhub.com${ARTICLE_BYLINE_PATH}` },
           publisher: { "@type": "Organization", name: "Anaheim Hub", url: "https://anaheimhub.com" },
         }],
-        body: articleBody({ title: post.title, excerpt: post.excerpt, contentMd: post.contentMd, tags: post.tags, author: post.author?.displayName || post.author?.username, publishedAt: dayPt(post.publishedAt) || undefined }),
+        body: articleBody({ title: post.title, excerpt: post.excerpt, contentMd: post.contentMd, tags: post.tags, instructorNote: post.instructorNote, author: ARTICLE_BYLINE, publishedAt: dayPt(post.publishedAt) || undefined }),
       };
     },
     tournament: async (key) => {
@@ -260,7 +268,7 @@ async function metaBodyFrom(prisma: PrismaClient, path: string): Promise<string 
   return {
     title: `${p.player.name} — resultados`,
     description: `${p.player.name} em torneios de Gundam Card Game: ${p.tournaments} torneios, ${p.wins} títulos, ${p.top8} top 8 e os arquétipos que jogou.`,
-    // perfil sem nenhuma lista publicada só repete a linha da classificação do torneio: fica pelo link, fora do Google
+    // perfil com menos de 3 torneios só repete a linha da classificação do torneio: fica pelo link, fora do Google
     // (mesma regra do navegador e do sitemap: src/lib/seoRules.ts)
     noindex: !playerIsIndexable(p),
     body: playerBody({
@@ -285,7 +293,11 @@ async function decklistPage(prisma: PrismaClient, tournamentId: string, entryId:
       deck: { select: { visibility: true, items: { select: { quantity: true, section: true, card: { select: listCardSelect } } } } },
     },
   });
-  if (!entry) return { notFound: true };
+  if (!entry) {
+    // inscrição que não existe mais (reimportação antiga recriava todas com id novo): a lista leva ao torneio
+    const tournament = await prisma.tournament.findFirst({ where: { id: tournamentId, isActive: true }, select: { id: true } });
+    return tournament ? { redirect: `/torneios/${encodeURIComponent(tournament.id)}` } : { notFound: true };
+  }
   const raw = entry.deckSnapshot?.items ?? (entry.deck && entry.deck.visibility !== "PRIVATE" ? entry.deck.items : []);
   const items = raw
     .map((i) => ({ quantity: i.quantity, section: i.section, card: { id: i.card.cardModelId || i.card.id, code: i.card.code, name: cardName(i.card), typeLabel: typePt(i.card.cardType) } }))
@@ -295,8 +307,8 @@ async function decklistPage(prisma: PrismaClient, tournamentId: string, entryId:
   return {
     title: `Lista de ${entry.playerName} — ${t.name}`,
     description: `Deck${entry.archetype ? ` ${entry.archetype}` : ""} usado por ${entry.playerName} em ${t.name}${entry.placement ? ` (${entry.placement}º lugar)` : ""}: lista completa de cartas.`,
-    // resultado sem lista cadastrada: a página só repetiria a linha da classificação
-    noindex: items.length === 0,
+    // só a lista do top 8 entra no Google; sem lista cadastrada, a página só repetiria a linha da classificação
+    noindex: !decklistIsIndexable({ placement: entry.placement, cardCount: items.length }),
     body: decklistBody({
       tournament: { id: t.id, name: t.name, date }, playerName: entry.playerName, placement: entry.placement,
       wins: entry.wins, losses: entry.losses, draws: entry.draws, archetype: entry.archetype,
@@ -489,6 +501,10 @@ export function registerHtmlPages(
       const page = await pageCache(req.path, build(req.path), (s) => (state = s));
       // DevTools → Network → Timing mostra quanto o servidor levou e se veio do cache
       res.setHeader("Server-Timing", `html;dur=${(performance.now() - started).toFixed(1)};desc="${state}"`);
+      if (page.status === 301 && page.location) {
+        const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+        return res.redirect(301, page.location + query);
+      }
       res.status(page.status).send(renderHtml(template, page));
     } catch (error) {
       // banco fora do ar: entrega o index.html do build como antes (o React monta a página do mesmo jeito)

@@ -585,11 +585,14 @@ describe("socialPublisherService", () => {
       const ix = index([t("a", "2026-10-21", "Taverna Game House"), t("b", "2026-10-23", "Meruru")], [e("e1", "a", 1, "Johannjfs", "Blue / Green Nu Gundam"), e("e2", "b", 1, "Eddie", "Red / White MF")]);
       const draft = await draftTournamentReport({} as any, { scheduledFor: monday, apiKeyGemini: "" }, { index: ix });
       expect(draft.type).toBe("TOURNAMENT_REPORT");
-      expect(draft.slides).toHaveLength(4);
+      // capa, 2 torneios, pizza dos decks da semana (Últimas Notícias) e fechamento
+      expect(draft.slides).toHaveLength(5);
       expect(draft.slides[0]).toContain("19/10 a 25/10");
       expect(draft.slides[1]).toContain("Taverna Game House");
       expect(draft.slides[1]).toContain("Johannjfs");
-      expect(draft.slides[3]).toContain("Quem venceu");
+      expect(draft.slides[3]).toContain("O que foi jogado");
+      expect(draft.slides[3]).toContain("<svg");
+      expect(draft.slides[4]).toContain("Quem venceu");
       expect(draft.metadata).toMatchObject({ weekStart: "2026-10-19", weekEnd: "2026-10-25", tournamentIds: ["a", "b"] });
       expect(draft.content.fullCaption).toContain("Taverna Game House (@tavernagamehouse)");
       expect(draft.content.fullCaption).toContain("Meruru (@merurutcg)");
@@ -739,7 +742,7 @@ describe("socialPublisherService", () => {
       expect(draft.slides[0]).toContain("https://anaheimhub.com/uploads/capa.webp");
       expect(draft.slides[0]).toContain("Guia do &lt;ST01&gt;");
       expect(draft.content.fullCaption).toContain("Resumo curto do guia.");
-      expect(draft.content.fullCaption).toContain("anaheimhub.com/articles/guia-st01");
+      expect(draft.content.fullCaption).toContain("anaheimhub.com/ig/guia-st01");
       expect(captionProblems(draft.content.fullCaption)).toEqual([]);
       expect(draft.metadata).toMatchObject({ articleId: "a1", articleSlug: "guia-st01" });
     });
@@ -748,7 +751,7 @@ describe("socialPublisherService", () => {
       genai.generateContent.mockReset().mockResolvedValue({ text: JSON.stringify({ title: "Guia", fullCaption: "Resumo da IA.\n\n#GundamCardGame #AnaheimHub" }) });
       const draft = await draftArticlePost(prismaWith(article), { ...input, apiKeyGemini: "chave", customTopic: "Foque nos combos rápidos" });
       expect(genai.generateContent.mock.calls[0][0].contents).toContain("O Gundam abre o jogo e segura o ritmo.");
-      expect(draft.content.fullCaption).toMatch(/Resumo da IA\.[\s\S]*anaheimhub\.com\/articles\/guia-st01[\s\S]*#GundamCardGame #GundamTCG #GundamBrasil #TCGBrasil #AnaheimHub$/);
+      expect(draft.content.fullCaption).toMatch(/Resumo da IA\.[\s\S]*anaheimhub\.com\/ig\/guia-st01[\s\S]*#GundamCardGame #GundamTCG #GundamBrasil #TCGBrasil #AnaheimHub$/);
       expect(draft.content.hashtags).toHaveLength(5);
       expect(draft.metadata).toMatchObject({
         articleId: "a1",
