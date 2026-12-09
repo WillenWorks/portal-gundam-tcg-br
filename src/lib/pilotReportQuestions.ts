@@ -32,10 +32,10 @@ export const PILOT_QUESTIONS: Record<`${PilotItemType}:${PilotReportMode}`, Pilo
       label: "Quantas cópias você usa?",
       options: [
         { value: "0", label: "Não uso" },
-        { value: "1", label: "1" },
-        { value: "2", label: "2" },
-        { value: "3", label: "3" },
-        { value: "4", label: "4" },
+        { value: "1", label: "1 cópia" },
+        { value: "2", label: "2 cópias" },
+        { value: "3", label: "3 cópias" },
+        { value: "4", label: "4 cópias" },
       ],
     },
     {

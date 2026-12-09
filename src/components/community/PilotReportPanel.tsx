@@ -29,12 +29,17 @@ function CommunitySays({ aggregate }: { aggregate: PilotAggregate }) {
               <span className="text-xs text-slate-500">({q.minLabel} → {q.maxLabel})</span>
             </p>
           ) : (
-            <ul className="mt-1 space-y-1">
+            <ul className="mt-1.5 max-w-md space-y-2">
               {q.options.filter((o) => o.share > 0).slice(0, 4).map((o) => (
-                <li key={o.value} className="flex items-center gap-2 text-sm">
-                  <span className="h-2 bg-primary/70" style={{ width: `${Math.max(4, Math.round(o.share * 120))}px` }} />
-                  <span className="flex-1">{o.label}</span>
-                  <b className="font-mono text-xs">{pct(o.share)}</b>
+                <li key={o.value} className="text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span>{o.label}</span>
+                    <b className="font-mono text-xs">{pct(o.share)}</b>
+                  </div>
+                  {/* trilho de largura fixa: as barras se comparam entre si */}
+                  <div className="mt-1 h-1.5 bg-white/10 light:bg-slate-200">
+                    <div className="h-full bg-primary/80" style={{ width: pct(o.share) }} />
+                  </div>
                 </li>
               ))}
             </ul>
