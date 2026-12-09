@@ -1,7 +1,7 @@
 import type { EffectSpec, PrimitiveCall } from "../../engine/effectSpec";
 import type { CardDef } from "../../engine/types";
 import { EX_RESOURCE_TOKEN } from "../../engine/setup";
-import { TOKEN_ZAKU_II } from "../../fixtures/st03Deck";
+import { TOKEN_CHARS_ZAKU_II, TOKEN_ZAKU_II } from "../../fixtures/st03Deck";
 import { mainAndAction, stdAddToHandBurst } from "../standardSpecs";
 
 // GD01-066 Justice Gundam — token [Fatum-00] gerado pelo 【Deploy】.
@@ -678,7 +678,7 @@ export const CHARS_ZAKU_II_DESTROYED: EffectSpec = {
   cardCode: "GD01-026",
   trigger: "Destroyed",
   duringPair: true,
-  actions: [{ op: "spawnToken", def: TOKEN_ZAKU_II, player: "controller", zone: "battleArea", rested: true }],
+  actions: [{ op: "spawnToken", def: TOKEN_CHARS_ZAKU_II, player: "controller", zone: "battleArea", rested: true }],
   sourceText: "【During Pair】【Destroyed】Deploy 1 rested [Char's Zaku Ⅱ]((Zeon)･AP3･HP1) Unit token.",
 };
 

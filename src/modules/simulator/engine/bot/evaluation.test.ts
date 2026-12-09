@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame } from "../setup";
+import { createGame, EX_RESOURCE_TOKEN } from "../setup";
 import { advanceToMainPhase } from "../phases";
 import { viewStateFor } from "../viewState";
 import type { CardDef, CardInstance, GameState, PlayerId, Zone } from "../types";
@@ -164,5 +164,22 @@ describe("pesos de avaliação parametrizáveis (spec bot-zero-system-forte, fas
     // A tem uma Unit a mais que B: pesar mais o tabuleiro melhora a posição de A
     expect(evaluatePosition(s, "A", heavierBoard)).toBeGreaterThan(evaluatePosition(s, "A"));
     expect(positionValue(s, "A", heavierBoard)).toBeGreaterThan(positionValue(s, "A"));
+  });
+});
+
+describe("EX Resource na avaliação (08/12)", () => {
+  it("ter o EX vale exResource: gastá-lo só compensa se a jogada render mais", () => {
+    const s = freshMain();
+    const before = evaluatePosition(s, "B");
+    put(s, "B", "resourceArea", EX_RESOURCE_TOKEN);
+    expect(evaluatePosition(s, "B") - before).toBeCloseTo(EVAL_WEIGHTS.exResource ?? 0);
+    expect(EVAL_WEIGHTS.exResource).toBeGreaterThan(0);
+  });
+
+  it("recurso comum não entra (desvira todo turno)", () => {
+    const s = freshMain();
+    const before = evaluatePosition(s, "B");
+    put(s, "B", "resourceArea", s.players.B.resourceDeck[0].def);
+    expect(evaluatePosition(s, "B")).toBeCloseTo(before);
   });
 });

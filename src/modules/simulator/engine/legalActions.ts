@@ -486,6 +486,21 @@ function pendingDecisionCandidates(state: GameState, seat: PlayerId, specs: Effe
           }
         });
       }
+      // CR 10-1-6-5 — efeitos simultâneos: o jogador escolhe a ORDEM (a ordem do array é a ordem de resolução).
+      // Fila de 2–3 efeitos: as outras ordens entram também, até o teto.
+      const ORDER_CAP = 96;
+      const n = decision.queue.length;
+      if (n >= 2 && n <= 3 && !truncated) {
+        const perms: number[][] = n === 2 ? [[1, 0]] : [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+        const base = combos;
+        combos = [...base];
+        for (const perm of perms) {
+          for (const combo of base) {
+            if (combos.length >= ORDER_CAP) break;
+            combos.push(perm.map((i) => combo[i]));
+          }
+        }
+      }
       return combos.map((resolutions): LegalAction => ({ kind: "resolveAbility", resolutions }));
     }
   }

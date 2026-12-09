@@ -365,8 +365,9 @@ describe("partida real ST01 vs ST02 (docs/18, motor de jogo real + gaps document
           targets: { target: [maFormId] },
           targetFilterResolver: defaultTargetFilterResolver,
         });
-        n = passAction(n, defending);
+        // 9-4: depois da 【Action】 a vez passa ao atacante; os dois passam em sequência pra fechar
         n = passAction(n, attacking);
+        n = passAction(n, defending);
         return n;
       },
       chooseBurst: chooseBurstWithFallbackTarget(maFormId),
@@ -383,6 +384,8 @@ describe("partida real ST01 vs ST02 (docs/18, motor de jogo real + gaps document
       runActionStep: (s, defending, attacking) => {
         let n = passAction(s, defending); // B passa primeiro (jogador em espera) -> prioridade vai pra A
         n = playCommand(n, "A", unforeseenActionId, "Action", ALL_SPECS, { targets: { target: [sandrockId] } }); // mais 1 aplicação de AP-3
+        // 9-4: o passe do B não foi consecutivo ao do A — o B responde (passa) e só então o A passa
+        n = passAction(n, defending);
         n = passAction(n, attacking);
         return n;
       },

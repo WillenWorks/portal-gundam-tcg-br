@@ -410,7 +410,9 @@ export function playCommand(
   if (withEx || card.paidWithExOnTurn !== undefined) {
     costEvents.push({ type: "MARK_COMMAND_PAYMENT", instanceId: cardInstanceId, withEx, turn: state.turnNumber });
   }
-  let next = applyEvents(state, [{ type: "CARD_PLAYED", player, instanceId: cardInstanceId, as: "command", trigger }, ...costEvents]);
+  // 9-3/9-4: jogar uma 【Action】 no Action Step passa a vez ao oponente e quebra a sequência de passes
+  const acted: GameEvent[] = trigger === "Action" ? [{ type: "ACTION_STEP_ACTED", player }] : [];
+  let next = applyEvents(state, [{ type: "CARD_PLAYED", player, instanceId: cardInstanceId, as: "command", trigger }, ...costEvents, ...acted]);
 
   // docs/47 Classe A — Command com escolha nomeada (ST04-012 Striker Pack 【Main】:
   // Sword ou Launcher): PAUSA pra a camada de decisão, igual `deployCard`. A
