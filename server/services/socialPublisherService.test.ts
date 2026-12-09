@@ -771,7 +771,7 @@ describe("socialPublisherService", () => {
     });
 
     it("artes prontas (guias fixos): o post é a arte 4:5 e o Story usa a arte 9:16", async () => {
-      const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } }));
+      const fetchMock = vi.fn(async (_url: string) => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } }));
       vi.stubGlobal("fetch", fetchMock);
       try {
         const draft = await draftArticlePost(prismaWith(article), { ...input, articleArt: { feedUrl: "/guias/guia-st01-instagram.jpg", storyUrl: "/guias/guia-st01-story.jpg" } });
