@@ -6,11 +6,12 @@ import path from "node:path";
 import type { Express } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { cardPath } from "../../src/lib/cardPath.ts";
+import { SITE_URL } from "../../src/lib/pageMetaRoutes.ts";
 import { DECK_MAIN_SIZE } from "../../src/lib/deck-legality.ts";
 import { ARTICLE_BYLINE, ARTICLE_BYLINE_PATH } from "../../src/lib/articleByline.ts";
 import { articleIsIndexable, decklistIsIndexable, playerIsIndexable } from "../../src/lib/seoRules.ts";
 import { onPublicContentChanged } from "../seoRefresh.ts";
-import { createPageCache, renderHtml, resolveHtmlPage, type BodyLoader, type BodyResult, type DetailLoaders, type PageCacheState, type PreloadImage } from "../htmlMeta.ts";
+import { createPageCache, DEFAULT_OG_IMAGE, renderHtml, resolveHtmlPage, type BodyLoader, type BodyResult, type DetailLoaders, type PageCacheState, type PreloadImage } from "../htmlMeta.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
 import {
   aboutBody, supportBody, supportersBody, archetypeBody, archetypesIndexBody, articleBody, articlesIndexBody, playerBody, cardBody, deckBody, decksIndexBody, rulesBody, rulingBody, seriesBody, seriesIndexBody,
@@ -208,22 +209,18 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
       const t = await prisma.tournament.findFirst({
         where: { id: key, isActive: true },
         select: {
-          id: true, name: true, organizer: true, city: true, country: true, format: true, dateStart: true, participantCount: true, roundCount: true,
+          id: true, name: true, organizer: true, city: true, country: true, format: true, dateStart: true, dateEnd: true, participantCount: true, roundCount: true,
           entries: { orderBy: [{ placement: { sort: "asc", nulls: "last" } }, { playerName: "asc" }], select: { id: true, placement: true, playerName: true, wins: true, losses: true, draws: true, archetype: true, deckId: true, deckSnapshotId: true } },
         },
       });
       if (!t) return null;
+      const description = `Resultados de ${t.name}${t.city ? `, em ${t.city}` : ""}${t.dateStart ? ` (${dayPt(t.dateStart)})` : ""}: classificação, pódio e decks${t.participantCount ? ` de ${t.participantCount} jogadores` : ""}.`;
       return {
         title: t.name,
-        description: `Resultados de ${t.name}${t.city ? `, em ${t.city}` : ""}${t.dateStart ? ` (${dayPt(t.dateStart)})` : ""}: classificação, pódio e decks${t.participantCount ? ` de ${t.participantCount} jogadores` : ""}.`,
+        description,
         // torneio cadastrado sem nenhum resultado ainda: a página existe, mas não tem o que mostrar ao Google
         noindex: t.entries.length === 0,
-        jsonLd: [{
-          "@context": "https://schema.org", "@type": "Event", name: t.name,
-          ...(t.dateStart ? { startDate: t.dateStart.toISOString() } : {}),
-          ...(t.city ? { location: { "@type": "Place", name: t.organizer || t.city, address: { "@type": "PostalAddress", addressLocality: t.city, ...(t.country ? { addressCountry: t.country } : {}) } } } : {}),
-          ...(t.organizer ? { organizer: { "@type": "Organization", name: t.organizer } } : {}),
-        }],
+        jsonLd: tournamentEventJsonLd(t, description),
         body: tournamentBody({
           id: t.id, name: t.name, date: dayPt(t.dateStart) || undefined, place: placeOf(t), organizer: t.organizer, format: t.format,
           participantCount: t.participantCount, roundCount: t.roundCount,
@@ -232,6 +229,27 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
       };
     },
   };
+}
+
+type TournamentForEvent = { id: string; name: string; organizer: string | null; city: string | null; country: string | null; dateStart: Date | null; dateEnd: Date | null };
+
+/** Dados estruturados de Evento da página do torneio (Google: developers.google.com/search/docs/appearance/structured-data/event).
+ * Sem data ou sem cidade faltariam os campos obrigatórios (startDate, location): aí a página sai sem o Evento.
+ * Só entra o que se sabe: o cadastro não tem preço de inscrição (`offers`) nem site do organizador (`organizer.url`),
+ * e esses dois avisos do Search Console ficam até haver o dado. Torneio cadastrado aconteceu como marcado: EventScheduled. */
+export function tournamentEventJsonLd(t: TournamentForEvent, description: string): Record<string, unknown>[] {
+  if (!t.dateStart || !t.city) return [];
+  return [{
+    "@context": "https://schema.org", "@type": "Event", name: t.name, description,
+    url: `${SITE_URL}/torneios/${encodeURIComponent(t.id)}`,
+    image: [DEFAULT_OG_IMAGE],
+    startDate: t.dateStart.toISOString(),
+    endDate: (t.dateEnd && t.dateEnd >= t.dateStart ? t.dateEnd : t.dateStart).toISOString(),
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: t.organizer || t.city, address: { "@type": "PostalAddress", addressLocality: t.city, ...(t.country ? { addressCountry: t.country } : {}) } },
+    ...(t.organizer ? { organizer: { "@type": "Organization", name: t.organizer } } : {}),
+  }];
 }
 
 /** Arquétipos e jogadores, dos dados de torneio do Zero System (o mesmo índice que a página usa). */

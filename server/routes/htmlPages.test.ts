@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createIndexHtmlReader, homeHeroPreload, registerHtmlPages } from "./htmlPages.ts";
+import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createIndexHtmlReader, homeHeroPreload, registerHtmlPages, tournamentEventJsonLd } from "./htmlPages.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
 import type { DetailLoaders } from "../htmlMeta.ts";
 
@@ -163,5 +163,36 @@ describe("registerHtmlPages: endereço que mudou de lugar", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+// --- Evento (dados estruturados) da página do torneio
+describe("tournamentEventJsonLd", () => {
+  const base = { id: "t1", name: "Regional SP", organizer: "Loja X", city: "São Paulo", country: "BR", dateStart: new Date("2026-11-20T00:00:00Z"), dateEnd: null };
+
+  it("traz os campos que o Search Console pedia: image, endDate, eventStatus, url", () => {
+    const [ev] = tournamentEventJsonLd(base, "Resultados");
+    expect(ev["@type"]).toBe("Event");
+    expect(ev.url).toBe("https://anaheimhub.com/torneios/t1");
+    expect(ev.image).toEqual(["https://anaheimhub.com/og-default.jpg"]);
+    expect(ev.startDate).toBe("2026-11-20T00:00:00.000Z");
+    expect(ev.endDate).toBe("2026-11-20T00:00:00.000Z");
+    expect(ev.eventStatus).toBe("https://schema.org/EventScheduled");
+    expect(ev.eventAttendanceMode).toBe("https://schema.org/OfflineEventAttendanceMode");
+    expect(ev.organizer).toEqual({ "@type": "Organization", name: "Loja X" });
+    // sem dado de inscrição no cadastro: nada de preço inventado
+    expect(ev).not.toHaveProperty("offers");
+  });
+
+  it("usa a data final do cadastro, e ignora uma anterior ao início", () => {
+    const [ev] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-21T00:00:00Z") }, "x");
+    expect(ev.endDate).toBe("2026-11-21T00:00:00.000Z");
+    const [torto] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-19T00:00:00Z") }, "x");
+    expect(torto.endDate).toBe("2026-11-20T00:00:00.000Z");
+  });
+
+  it("sem data ou sem cidade (campos obrigatórios), a página sai sem o Evento", () => {
+    expect(tournamentEventJsonLd({ ...base, dateStart: null }, "x")).toEqual([]);
+    expect(tournamentEventJsonLd({ ...base, city: null }, "x")).toEqual([]);
   });
 });
