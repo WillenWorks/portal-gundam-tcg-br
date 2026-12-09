@@ -3,6 +3,9 @@ title: "Calendário do Gundam Card Game no Brasil: lançamentos e torneios"
 slug: calendario-gundam-card-game-brasil
 excerpt: Quando sai cada coleção, como funciona o ciclo de lançamento e onde acompanhar torneios e eventos no Brasil.
 tags: guia, calendario, torneios
+cover: /guias/calendario-gundam-card-game-brasil-capa.jpg
+instagram: /guias/calendario-gundam-card-game-brasil-instagram.jpg
+story: /guias/calendario-gundam-card-game-brasil-story.jpg
 ---
 Esta página responde a duas perguntas: "quando sai a próxima coleção?" e "tem torneio perto de mim?". Entram só datas confirmadas; rumor fica de fora. A lista completa está em [Coleções](/sets), e os spoilers da próxima aparecem em [Novidades](/novidades) conforme são revelados.
 

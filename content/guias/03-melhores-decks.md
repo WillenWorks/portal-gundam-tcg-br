@@ -3,6 +3,9 @@ title: Melhores decks do Gundam Card Game no formato atual
 slug: melhores-decks-gundam-card-game
 excerpt: Os arquétipos que mais aparecem e mais vencem nos torneios do Brasil na temporada GD06, com as cartas centrais de cada um, custo e dicas de como pilotar.
 tags: guia, metagame, decks
+cover: /guias/melhores-decks-gundam-card-game-capa.jpg
+instagram: /guias/melhores-decks-gundam-card-game-instagram.jpg
+story: /guias/melhores-decks-gundam-card-game-story.jpg
 ---
 "Melhor deck" aqui quer dizer o que os resultados mostram: os arquétipos que mais aparecem nas listas dos torneios do Brasil e os que mais vencem. Os números vêm do [Metagame](/metagame/regional) e das páginas de [Arquétipos](/arquetipos), que se atualizam a cada torneio. Este guia é revisado a cada coleção nova.
 
