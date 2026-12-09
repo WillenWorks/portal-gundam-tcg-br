@@ -64,6 +64,7 @@ const SimulatorAuthoringPage = lazy(() => import("@/pages/admin/SimulatorAuthori
 // /admin/:section no Switch (senão o AdminPage monolítico "ganha" a rota, ver comentário acima).
 const AdminArticlesPage = lazy(() => import("@/pages/admin/AdminArticlesPage"));
 const AdminPrivacyPage = lazy(() => import("@/pages/admin/AdminPrivacyPage"));
+const AdminInstructorDeskPage = lazy(() => import("@/pages/admin/AdminInstructorDeskPage"));
 const PlayerPrivacyRequestPage = lazy(() => import("@/pages/privacy/PlayerPrivacyRequestPage"));
 const LgsTvDisplayPage = lazy(() => import("@/pages/tournaments/LgsTvDisplayPage"));
 const EventCheckinPage = lazy(() => import("@/pages/tournaments/EventCheckinPage"));
@@ -280,6 +281,7 @@ function AppRouter() {
         <Route path="/u/:username" component={PublicProfilePage} />
         <Route path="/admin/simulador/cobertura">{() => <RequireAuth adminOnly><LazyRoute label="Cobertura de efeitos"><SimulatorCoveragePage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/simulador/autoria">{() => <RequireAuth adminOnly><LazyRoute label="RAG de autoria"><SimulatorAuthoringPage /></LazyRoute></RequireAuth>}</Route>
+        <Route path="/admin/mesa">{() => <RequireAuth adminOnly><LazyRoute label="Mesa do instrutor"><AdminInstructorDeskPage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/privacidade">{() => <RequireAuth adminOnly><LazyRoute label="Privacidade (LGPD)"><AdminPrivacyPage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/articles">{() => <RequireAuth adminOnly><LazyRoute label="Artigos"><AdminArticlesPage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/dashboard">{() => <RequireAuth adminOnly><LazyRoute label="Dashboard Geral"><AdminDashboardPage /></LazyRoute></RequireAuth>}</Route>

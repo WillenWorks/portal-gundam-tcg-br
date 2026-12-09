@@ -4,12 +4,16 @@
  *  1. em dia de post (padrão seg/qua/sex), a partir de SOCIAL_DRAFT_LEAD_HOURS antes do horário, gera o rascunho
  *     do dia no formato do dia (torneios / carta / deck; uma vez só: o dia fica gravado em slotKey, único no banco)
  *     e avisa no Discord;
- *  2. publica os posts APROVADOS cujo horário já chegou;
- *  3. uma vez por dia, renova o token do Instagram (vale 60 dias) e apaga imagens de posts excluídos.
- * Nada é publicado sem aprovação: rascunho não aprovado fica esperando no painel.
+ *  2. aprovação silenciosa: post só de dados da agenda (torneios, deck, carta, meta, Zero System) que ninguém descartou
+ *     é aprovado sozinho no horário (SOCIAL_SILENT_APPROVAL=false desliga). Post de análise nunca: espera a Mesa do
+ *     instrutor;
+ *  3. publica os posts APROVADOS cujo horário já chegou;
+ *  4. uma vez por dia, renova o token do Instagram (vale 60 dias) e apaga imagens de posts excluídos.
+ * Post de análise não é publicado sem aprovação: fica esperando na Mesa do instrutor.
  *
  * Por que aqui e não num cron do GitHub: o agendamento do GitHub Actions atrasa de 3 a 7 horas. */
-import { Prisma, SocialPostStatus, type PrismaClient } from "@prisma/client";
+import { Prisma, SocialPostStatus, type PrismaClient, type SocialPostType } from "@prisma/client";
+import { SILENT_APPROVAL_TYPES, silentApprovalEnabled } from "./instructorDesk.ts";
 import { draftSlotDue, postTypeFor, readSocialScheduleConfig, slotKeyFor, type SocialPlanType } from "./socialSchedule.ts";
 
 const TICK_MS = 5 * 60_000;
@@ -19,6 +23,7 @@ type Deps = {
   now?: () => Date;
   createDraft?: (prisma: PrismaClient, input: { scheduledFor: Date; slotKey: string; type: SocialPlanType }) => Promise<unknown>;
   publish?: (prisma: PrismaClient, postId: string) => Promise<unknown>;
+  approve?: (prisma: PrismaClient, postId: string) => Promise<unknown>;
   refreshToken?: (prisma: PrismaClient) => Promise<unknown>;
   instagramConfigured?: () => boolean;
 };
@@ -27,14 +32,15 @@ let running = false;
 let lastTokenCheck = 0;
 
 /** Um ciclo da agenda (exportado para teste). */
-export async function runSocialSchedulerTick(prisma: PrismaClient, deps: Deps = {}): Promise<{ drafted: string | null; published: number }> {
+export async function runSocialSchedulerTick(prisma: PrismaClient, deps: Deps = {}): Promise<{ drafted: string | null; published: number; silentlyApproved?: number }> {
   if (running) return { drafted: null, published: 0 };
   running = true;
   const now = (deps.now ?? (() => new Date()))();
   let drafted: string | null = null;
   let published = 0;
+  let silentlyApproved = 0;
   try {
-    const service = deps.createDraft && deps.publish ? null : await import("./socialPublisherService.ts");
+    const service = deps.createDraft && deps.publish && deps.approve ? null : await import("./socialPublisherService.ts");
     const ig = deps.instagramConfigured ? null : await import("./instagramPublisher.ts");
     const instagramConfigured = deps.instagramConfigured ?? (() => Boolean(ig?.readInstagramConfig()));
 
@@ -59,7 +65,25 @@ export async function runSocialSchedulerTick(prisma: PrismaClient, deps: Deps = 
     const daily = now.getTime() - lastTokenCheck >= TOKEN_CHECK_MS;
     if (daily && service) await service.cleanupOrphanSocialImages(prisma, now).catch(() => 0);
 
-    // 2. aprovados cujo horário chegou
+    // 2. aprovação silenciosa (só dados, horário chegado, ninguém descartou)
+    if (silentApprovalEnabled()) {
+      const silent = await prisma.socialMediaPost.findMany({
+        where: { status: SocialPostStatus.PENDING_APPROVAL, type: { in: [...SILENT_APPROVAL_TYPES] as SocialPostType[] }, scheduledFor: { lte: now } },
+        select: { id: true },
+        orderBy: { scheduledFor: "asc" },
+        take: 3,
+      });
+      for (const post of silent) {
+        try {
+          await (deps.approve ?? ((p: PrismaClient, id: string) => service!.approveSocialPost(p, id)))(prisma, post.id);
+          silentlyApproved += 1;
+        } catch (err) {
+          console.warn("[socialScheduler] aprovação silenciosa falhou:", err instanceof Error ? err.message : err);
+        }
+      }
+    }
+
+    // 3. aprovados cujo horário chegou
     if (instagramConfigured()) {
       const due = await prisma.socialMediaPost.findMany({
         where: { status: SocialPostStatus.APPROVED, OR: [{ scheduledFor: null }, { scheduledFor: { lte: now } }] },
@@ -72,14 +96,14 @@ export async function runSocialSchedulerTick(prisma: PrismaClient, deps: Deps = 
         published += 1;
       }
 
-      // 3. token
+      // 4. token
       if (daily) await (deps.refreshToken ?? ig!.refreshInstagramTokenIfNeeded)(prisma);
     }
     if (daily) lastTokenCheck = now.getTime();
   } finally {
     running = false;
   }
-  return { drafted, published };
+  return { drafted, published, silentlyApproved };
 }
 
 export function startSocialScheduler(prisma: PrismaClient): void {

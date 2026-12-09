@@ -20,6 +20,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  NotebookPen,
   PanelsTopLeft,
   ScrollText,
   Search,
@@ -87,6 +88,7 @@ const adminNavGroups: ReadonlyArray<NavGroup> = [
     title: "Editorial & CMS",
     items: [
       { href: "/admin/articles", label: "Artigos & Notícias", icon: Newspaper },
+      { href: "/admin/mesa", label: "Mesa do Instrutor", icon: NotebookPen },
     ],
   },
   {
@@ -120,6 +122,7 @@ const adminTitles: Record<string, string> = {
   "/admin/rulings": "Regras Oficiais & Rulings",
   "/admin/events": "Gestão de Torneios & Eventos",
   "/admin/privacidade": "Pedidos de Privacidade (LGPD)",
+  "/admin/mesa": "Mesa do Instrutor",
   "/admin/simulador/cobertura": "Cobertura de Efeitos do Simulador",
   "/admin/simulador/autoria": "RAG & Assistente de Autoria",
 };

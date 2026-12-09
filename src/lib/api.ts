@@ -874,6 +874,23 @@ export class ApiError extends Error {
 
 export type AdminInbox = { total: number; items: Array<{ key: string; label: string; href: string; count: number }> };
 
+export type InstructorDeskPost = {
+  id: string;
+  type: string;
+  status: string;
+  title: string | null;
+  caption: string;
+  imageUrl: string | null;
+  mediaUrls: string[];
+  scheduledFor: string | null;
+  instructorDraft: string | null;
+  instructorText: string | null;
+  createdAt: string;
+  needsInstructor: boolean;
+  sources: Array<{ label: string; url: string }>;
+  facts: string[];
+};
+
 export type PlayerPrivacyRequest = {
   id: string;
   playerSlug: string;
@@ -1475,6 +1492,12 @@ export const api = {
   deleteSupporterWallEntry: (id: string) => mutate<void>(`/admin/supporters/wall/${encodeURIComponent(id)}`, { method: "DELETE" }, ["/admin/supporters", "/support/supporters"]),
   getSupporters: () => request<ApiSupporter[]>("/support/supporters", undefined, { ttlMs: 10_000 }),
   getAdminInbox: () => request<AdminInbox>("/admin/inbox", undefined, { ttlMs: 0 }),
+  getInstructorDesk: () => request<{ posts: InstructorDeskPost[] }>("/admin/mesa", undefined, { ttlMs: 0 }),
+  complementInstructorText: (id: string, draft: string) =>
+    request<{ text: string; changes: string[]; model: string; problems: { numbers: string[]; links: string[] } }>(
+      `/admin/mesa/${encodeURIComponent(id)}/complement`, { method: "POST", body: JSON.stringify({ draft }) }),
+  approveInstructorPost: (id: string, body: { text: string; draft: string; title?: string; caption?: string }) =>
+    mutate<{ ok: boolean; publishing?: boolean }>(`/admin/mesa/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify(body) }, ["/admin/inbox", "/admin/mesa", "/admin/social", "/posts"]),
   requestPlayerHide: (body: { slug: string; contact?: string; message?: string; recaptchaToken?: string | null }) =>
     request<{ ok: true }>("/privacy/player-hide", { method: "POST", body: JSON.stringify(body) }),
   listPlayerPrivacyRequests: (status: "pending" | "done" | "rejected" | "all" = "pending") =>

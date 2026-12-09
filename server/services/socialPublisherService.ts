@@ -804,6 +804,9 @@ export function reelVideoUrlOf(post: { mediaUrls?: string[] | null; metadata?: s
 }
 
 export type DiscordNoticeKind = "draft" | "approved" | "rejected" | "published" | "failed";
+// mesmos conjuntos de instructorDesk.ts (repetidos aqui para o aviso do Discord não depender de import dinâmico)
+const INSTRUCTOR_TYPE_NAMES = new Set<string>(["PILOT_MANUAL", "ACADEMY", "SPOILER_ANALYSIS"]);
+const SILENT_TYPE_NAMES = new Set<string>(["TOURNAMENT_REPORT", "DECK_FEATURE", "CARD_SPOTLIGHT", "META_INSIGHT", "TEST_REPORT"]);
 type DiscordNoticePost = { id: string; title: string | null; caption: string; imageUrl: string | null; type: string; scheduledFor?: Date | null; mediaUrls?: string[]; metadata?: string | null };
 
 const DISCORD_HEADERS: Record<DiscordNoticeKind, string> = {
@@ -819,8 +822,14 @@ export function buildDiscordSocialPayload(post: DiscordNoticePost, publicUrl: st
   const adminLink = `${publicUrl}/admin#social`;
   const absoluteImageUrl = post.imageUrl ? `${publicUrl}${post.imageUrl}` : undefined;
   const slot = post.scheduledFor ? ` · sai ${formatSlot(post.scheduledFor)} (Brasília)` : "";
+  const deskPost = INSTRUCTOR_TYPE_NAMES.has(post.type);
+  const silent = SILENT_TYPE_NAMES.has(post.type) && Boolean(post.scheduledFor) && process.env.SOCIAL_SILENT_APPROVAL !== "false";
   const status: Record<DiscordNoticeKind, string> = {
-    draft: `🟡 Aguardando aprovação${slot}`,
+    draft: deskPost
+      ? `✍️ Esperando as suas dicas na Mesa do instrutor${slot} · [Abrir a Mesa](${publicUrl}/admin/mesa)`
+      : silent
+        ? `🟡 Só dados: sai sozinho${slot} se ninguém descartar`
+        : `🟡 Aguardando aprovação${slot}`,
     approved: `🟢 Aprovado${slot}`,
     rejected: "⚫ Descartado",
     published: "🟢 Publicado",
@@ -872,7 +881,8 @@ export async function sendDiscordSocialNotification(
   const fetchFn = deps.fetchFn ?? fetch;
   const payload = buildDiscordSocialPayload(post, publicUrl, kind, extra);
 
-  if (bot && kind === "draft" && (await postBotMessage(bot, { ...payload, components: socialButtons(post.id) }, fetchFn))) return "sent";
+  const deskUrl = INSTRUCTOR_TYPE_NAMES.has(post.type) ? `${publicUrl}/admin/mesa` : undefined;
+  if (bot && kind === "draft" && (await postBotMessage(bot, { ...payload, components: socialButtons(post.id, { deskUrl }) }, fetchFn))) return "sent";
 
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
   if (webhookUrl && /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\//.test(webhookUrl)) {
@@ -923,7 +933,7 @@ export type DraftContent = {
  * Desenha os slides em JPEG. Sem navegador no servidor (ou falha ao desenhar a capa) o post fica sem imagem, em vez de
  * apontar para um arquivo que não existe; slide do meio que falhar só sai do carrossel.
  */
-async function renderDraftSlides(fileStem: string, slides: string[]): Promise<string[]> {
+export async function renderDraftSlides(fileStem: string, slides: string[]): Promise<string[]> {
   const stamp = Date.now();
   const names = slides.map((_, i) => `social-${safeFileStem(fileStem)}-${stamp}${i ? `-${i + 1}` : ""}.jpg`);
   let done: boolean[];
@@ -1989,6 +1999,11 @@ export async function approveSocialPost(
   const problems = captionProblems(caption);
   if (problems.length) throw new SocialActionError(problems.join(" "), 400);
   if (missingAdDisclosure(existing.type, caption)) throw new SocialActionError("Post de afiliado precisa estar identificado como publicidade (ex.: #publi) — regra do CONAR.", 400);
+  // Mesa do instrutor: post de análise só sai com as dicas da equipe, aprovadas no site (o botão do Discord não serve)
+  const desk = await import("./instructorDesk.ts");
+  if (desk.needsInstructor(existing.type) && !existing.instructorText?.trim()) {
+    throw new SocialActionError(`Post de análise: escreva as dicas de jogadas na Mesa do instrutor (${socialPublicAppUrl()}/admin/mesa) e aprove por lá.`, 409);
+  }
 
   // Aplica ajustes de Story companheiro no mesmo passo atômico
   if (typeof edits.storyEnabled === "boolean" || typeof edits.storyTitle === "string") {
@@ -2001,9 +2016,22 @@ export async function approveSocialPost(
   // resumo de spoilers: o mesmo clique publica o artigo e ativa as cartas prévia no site, com ou sem Instagram
   if (existing.type === SocialPostType.SPOILER_DIGEST) await (await import("./spoilerService.ts")).publishSpoilerDigestSite(prisma, existing);
 
+  // todo post vai também para o site, como artigo mais completo; o endereço entra na legenda se couber
+  let finalCaption = caption;
+  const article = await (await import("./socialArticle.ts"))
+    .syncSocialArticle(prisma, { ...existing, title: edits.title ?? existing.title, caption })
+    .catch((err) => {
+      console.warn("[socialPublisher] artigo do site não foi criado:", err instanceof Error ? err.message : err);
+      return null;
+    });
+  if (article) {
+    const withLink = ensureArticleLink(caption, `${socialPublicAppUrl().replace(/^https?:\/\//, "")}/articles/${article.slug}`);
+    if (!captionProblems(withLink).length) finalCaption = withLink;
+  }
+
   const approved = await prisma.socialMediaPost.update({
     where: { id },
-    data: { title: edits.title, caption, status: SocialPostStatus.APPROVED, approvedAt: new Date(), publishError: null, rejectedReason: null },
+    data: { title: edits.title, caption: finalCaption, status: SocialPostStatus.APPROVED, approvedAt: new Date(), publishError: null, rejectedReason: null },
   });
   const due = !approved.scheduledFor || approved.scheduledFor.getTime() <= Date.now();
   const instagramReady = deps.instagramReady ?? Boolean(readInstagramConfig());

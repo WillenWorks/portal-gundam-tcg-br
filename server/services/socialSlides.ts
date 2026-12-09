@@ -1581,3 +1581,38 @@ export async function renderSlides(htmls: string[], outputPaths: string[]): Prom
     await browser.close();
   }
 }
+
+/** Slide "Dicas do instrutor": folha de caderno (pauta azul, margem vermelha) com o texto escrito pela equipe.
+ *  Só entra no carrossel depois da aprovação na Mesa do instrutor; o texto é cortado no tamanho que cabe. */
+export function instructorNoteSlideHtml(note: string, title: string, pager?: string): string {
+  const paragraphs = note
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_`#>]/g, "")
+    .split(/\n+/)
+    .map((p) => p.replace(/^\s*[-•]\s*/, "• ").trim())
+    .filter(Boolean);
+  let budget = 900;
+  const kept: string[] = [];
+  for (const p of paragraphs) {
+    if (budget <= 0) break;
+    const piece = p.length > budget ? `${p.slice(0, Math.max(0, budget - 1)).replace(/\s+\S*$/, "")}…` : p;
+    kept.push(piece);
+    budget -= piece.length + 40;
+  }
+  const size = kept.join("").length > 650 ? 30 : 34;
+  const body = `
+    <div class="note-title">Dicas do instrutor</div>
+    <div class="note-sub">${escapeHtml(title)}</div>
+    <div class="paper">${kept.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>
+    <div class="sign">— Equipe Anaheim Hub · texto completo no site</div>`;
+  const css = `
+    .note-title { font-size: 54px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; color: #fde68a; }
+    .note-sub { font-size: 24px; color: #94a3b8; margin: 8px 0 26px; }
+    .paper { flex: 1; background-color: #fdfbf3; color: #1e293b; padding: 26px 40px 26px 104px; position: relative; overflow: hidden;
+      background-image: linear-gradient(90deg, transparent 78px, rgba(220,38,38,0.55) 78px, rgba(220,38,38,0.55) 81px, transparent 81px),
+        repeating-linear-gradient(transparent 0, transparent ${size * 1.5 - 2}px, rgba(59,130,246,0.35) ${size * 1.5 - 2}px, rgba(59,130,246,0.35) ${size * 1.5}px);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45); border-radius: 4px; }
+    .paper p { font-size: ${size}px; line-height: ${size * 1.5}px; font-family: "Segoe Print", "Comic Neue", "Bradley Hand", "Patrick Hand", cursive, sans-serif; }
+    .sign { font-size: 20px; color: #cbd5e1; margin-top: 18px; text-align: right; }`;
+  return slideDocument({ badge: "Mesa do instrutor", accent: "#fbbf24", body, css, cta: "Leia a análise completa no site", pager });
+}

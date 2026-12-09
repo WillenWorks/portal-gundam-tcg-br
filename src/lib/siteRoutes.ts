@@ -7,7 +7,7 @@ export type DetailKind = "card" | "deck" | "set" | "series" | "article" | "tourn
 
 export const SITE_ROUTES: Array<{ path: string; detail?: DetailKind }> = [
   { path: "/" },
-  { path: "/admin" }, { path: "/admin/:section" }, { path: "/admin/articles" }, { path: "/admin/dashboard" }, { path: "/admin/privacidade" },
+  { path: "/admin" }, { path: "/admin/:section" }, { path: "/admin/articles" }, { path: "/admin/dashboard" }, { path: "/admin/privacidade" }, { path: "/admin/mesa" },
   { path: "/admin/simulador/autoria" }, { path: "/admin/simulador/cobertura" },
   { path: "/arquetipos" }, { path: "/arquetipos/:slug" },
   { path: "/articles" }, { path: "/articles/:slug", detail: "article" },

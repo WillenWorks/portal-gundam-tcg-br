@@ -140,6 +140,7 @@ import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
 import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
 import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
+import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
@@ -1658,6 +1659,8 @@ registerSupporterRoutes(app, {
 
 // Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
 registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
+// Mesa do instrutor (dicas de jogadas nos posts de análise): server/routes/instructorDeskRoutes.ts
+registerInstructorDeskRoutes(app, { prisma, authRequired, roleRequired });
 // LGPD: pedido para ocultar o nome nos resultados de torneio (fila no admin): server/routes/playerPrivacyRoutes.ts
 registerPlayerPrivacyRoutes(app, {
   prisma,

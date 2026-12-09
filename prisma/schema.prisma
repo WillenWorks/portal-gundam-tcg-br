@@ -1192,6 +1192,14 @@ enum SocialPostType {
   TOURNAMENT_REPORT
   ARTICLE
   SPOILER_DIGEST
+  /// Manual do Piloto: como jogar uma carta/deck (precisa das dicas do instrutor)
+  PILOT_MANUAL
+  /// Academia: regra ou conceito do jogo explicado (precisa das dicas do instrutor)
+  ACADEMY
+  /// Spoiler analisado: carta nova com previsões da comunidade (precisa das dicas do instrutor)
+  SPOILER_ANALYSIS
+  /// Relatório de Teste (Zero System): números das partidas do simulador
+  TEST_REPORT
 }
 
 /// Fila e historico de postagens para redes sociais com Human-in-the-Loop (Instagram / Discord / Web Admin)
@@ -1219,6 +1227,12 @@ model SocialMediaPost {
   /// último erro ao publicar (mensagem da API do Instagram, sem token)
   publishError     String?
   rejectedReason   String?
+  /// Mesa do instrutor: "Dicas de jogadas" como a pessoa da equipe escreveu (texto cru)
+  instructorDraft  String?          @db.Text
+  /// texto final aprovado na Mesa (o do instrutor, ou a versão complementada pela IA que ele aceitou)
+  instructorText   String?          @db.Text
+  /// artigo do site que acompanha o post (versão mais completa, em /articles)
+  articleId        String?
   metadata         String?          @db.Text
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
