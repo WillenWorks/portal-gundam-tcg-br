@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createIndexHtmlReader, homeHeroPreload, registerHtmlPages } from "./htmlPages.ts";
+import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createIndexHtmlReader, homeHeroPreload, registerHtmlPages, tournamentEventJsonLd } from "./htmlPages.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
 import type { DetailLoaders } from "../htmlMeta.ts";
 
@@ -147,5 +147,59 @@ describe("homeHeroPreload", () => {
     ]);
     expect(homeHeroPreload(null)).toEqual([]);
     expect(homeHeroPreload({ homeImage: "javascript:alert(1)", coverImage: null })).toEqual([]);
+  });
+});
+
+describe("registerHtmlPages: endereço que mudou de lugar", () => {
+  it("responde 301 para o destino, mantendo a query", async () => {
+    const bodyFor = vi.fn(async (p: string) => (p.startsWith("/torneios/t1/lista/") ? { redirect: "/torneios/t1" } : null));
+    const { app } = setup(bodyFor as never);
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}/torneios/t1/lista/sumiu?utm_source=x`, { redirect: "manual" });
+      expect(res.status).toBe(301);
+      expect(res.headers.get("location")).toBe("/torneios/t1?utm_source=x");
+    } finally {
+      server.close();
+    }
+  });
+});
+
+// --- Evento (dados estruturados) da página do torneio
+describe("tournamentEventJsonLd", () => {
+  const antes = new Date("2026-11-01T12:00:00Z");
+  const base = { id: "t1", name: "Regional SP", organizer: "Loja X", city: "São Paulo", country: "BR", dateStart: new Date("2026-11-20T00:00:00Z"), dateEnd: null };
+
+  it("traz os campos que o Search Console pedia: image, endDate, eventStatus, url", () => {
+    const [ev] = tournamentEventJsonLd(base, "Resultados", antes);
+    expect(ev["@type"]).toBe("Event");
+    expect(ev.url).toBe("https://anaheimhub.com/torneios/t1");
+    expect(ev.image).toEqual(["https://anaheimhub.com/og-default.jpg"]);
+    expect(ev.startDate).toBe("2026-11-20T00:00:00.000Z");
+    expect(ev.endDate).toBe("2026-11-20T00:00:00.000Z");
+    expect(ev.eventStatus).toBe("https://schema.org/EventScheduled");
+    expect(ev.eventAttendanceMode).toBe("https://schema.org/OfflineEventAttendanceMode");
+    expect(ev.organizer).toEqual({ "@type": "Organization", name: "Loja X" });
+    // sem dado de inscrição no cadastro: nada de preço inventado
+    expect(ev).not.toHaveProperty("offers");
+  });
+
+  it("usa a data final do cadastro, e ignora uma anterior ao início", () => {
+    const [ev] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-21T00:00:00Z") }, "x", antes);
+    expect(ev.endDate).toBe("2026-11-21T00:00:00.000Z");
+    const [torto] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-19T00:00:00Z") }, "x", antes);
+    expect(torto.endDate).toBe("2026-11-20T00:00:00.000Z");
+  });
+
+  it("sem data ou sem cidade (campos obrigatórios), a página sai sem o Evento", () => {
+    expect(tournamentEventJsonLd({ ...base, dateStart: null }, "x", antes)).toEqual([]);
+    expect(tournamentEventJsonLd({ ...base, city: null }, "x", antes)).toEqual([]);
+  });
+
+  it("torneio que já terminou sai sem o Evento (o Google só mostra evento futuro)", () => {
+    expect(tournamentEventJsonLd(base, "x", new Date("2026-11-21T12:00:00Z"))).toHaveLength(1); // dia seguinte, ainda na folga
+    expect(tournamentEventJsonLd(base, "x", new Date("2026-11-22T12:00:00Z"))).toEqual([]);
+    expect(tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-23T00:00:00Z") }, "x", new Date("2026-11-22T12:00:00Z"))).toHaveLength(1);
   });
 });

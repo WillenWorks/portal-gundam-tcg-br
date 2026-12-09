@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { vedaApi, VedaApiError } from "@/lib/veda/api";
+import { fetchWithRetry, vedaApi, VedaApiError } from "@/lib/veda/api";
 
 describe("vedaApi client", () => {
   const originalFetch = globalThis.fetch;
@@ -76,5 +76,42 @@ describe("vedaApi client", () => {
 
     await expect(vedaApi.getTournament("inexistente")).rejects.toThrowError(VedaApiError);
     await expect(vedaApi.getTournament("inexistente")).rejects.toThrow("Torneio não encontrado.");
+  });
+});
+
+describe("fetchWithRetry", () => {
+  const response = (status: number, headers: Record<string, string> = {}) =>
+    new Response(status === 204 ? null : "{}", { status, headers });
+
+  it("tenta de novo no 429 e devolve a resposta boa", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn().mockResolvedValueOnce(response(429, { "Retry-After": "1" })).mockResolvedValueOnce(response(200));
+      const promise = fetchWithRetry("/x", {}, fetchImpl as unknown as typeof fetch);
+      await vi.runAllTimersAsync();
+      expect((await promise).status).toBe(200);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("não repete 404 nem 500", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(response(404));
+    expect((await fetchWithRetry("/x", {}, fetchImpl as unknown as typeof fetch)).status).toBe(404);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("desiste depois de 3 tentativas e devolve o último 503", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn().mockResolvedValue(response(503));
+      const promise = fetchWithRetry("/x", {}, fetchImpl as unknown as typeof fetch);
+      await vi.runAllTimersAsync();
+      expect((await promise).status).toBe(503);
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

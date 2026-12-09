@@ -8,6 +8,7 @@ import { Link } from "wouter";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
+import { cardPath } from "@/lib/cardPath";
 
 type ResolvedCard = { id: string; code: string; namePt?: string | null; nameEn: string; color?: string | null; cardType?: string; cost?: number | null; ap?: number | null; hp?: number | null; imageSmallUrl?: string | null; thumbUrl?: string | null; imageUrl?: string | null } | null;
 
@@ -66,7 +67,7 @@ export function CardHoverLink({ query, label }: { query: string; label: string }
   return (
     <HoverCard openDelay={150}>
       <HoverCardTrigger asChild>
-        <Link href={`/cards/${card.id}`} className={`${badgeClass} border-primary/40 bg-primary/10 text-primary hover:bg-primary/20`}>
+        <Link href={cardPath(card)} className={`${badgeClass} border-primary/40 bg-primary/10 text-primary hover:bg-primary/20`}>
           {label}
         </Link>
       </HoverCardTrigger>

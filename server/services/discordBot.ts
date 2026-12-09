@@ -48,14 +48,15 @@ export function parseSocialCustomId(customId: string): { action: "approve" | "re
 }
 
 /** Linha de botões do rascunho (estilo 3 = verde, 4 = vermelho). */
-export function socialButtons(postId: string) {
+/** Botões do rascunho. Post de análise (Mesa do instrutor) não tem "Aprovar": leva à Mesa no site. */
+export function socialButtons(postId: string, opts: { deskUrl?: string } = {}) {
+  const approve = opts.deskUrl
+    ? { type: 2, style: 5, label: "Escrever dicas na Mesa", emoji: { name: "✍️" }, url: opts.deskUrl }
+    : { type: 2, style: 3, label: "Aprovar", emoji: { name: "✅" }, custom_id: `social:approve:${postId}` };
   return [
     {
       type: 1,
-      components: [
-        { type: 2, style: 3, label: "Aprovar", emoji: { name: "✅" }, custom_id: `social:approve:${postId}` },
-        { type: 2, style: 4, label: "Descartar", emoji: { name: "❌" }, custom_id: `social:reject:${postId}` },
-      ],
+      components: [approve, { type: 2, style: 4, label: "Descartar", emoji: { name: "❌" }, custom_id: `social:reject:${postId}` }],
     },
   ];
 }

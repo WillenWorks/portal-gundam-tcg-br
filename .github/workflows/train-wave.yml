@@ -1,0 +1,222 @@
+# Onda de treino do Zero System (uma coleção por vez, acumulando: GD01 → GD02 → …). Só sob demanda.
+#
+#   plan      → pool de decks reais de torneio da(s) temporada(s) (metaCores), validados no motor
+#   selfplay  → partidas em paralelo (jobs × 4 processos), posições amostradas + resultado
+#   fit       → rede de valor (lê as cartas pelo vocabulário de efeitos) → artefato `zero-net`
+#   gate      → rede × heurística normal, assentos alternados, em paralelo
+#   report    → taxa com IC95 e veredito no resumo do run
+#
+# Iteração de especialista: passe em `champion_run` o id de um run anterior aprovado — o campeão dele joga metade
+# dos assentos do self-play (gera dados melhores) e é o ponto de partida do fit.
+name: Train wave
+
+on:
+  workflow_dispatch:
+    inputs:
+      formats:
+        description: "Temporadas da onda (acumulativo, ex.: GD01 ou GD01,GD02)"
+        default: "GD01"
+      games:
+        description: "Partidas de self-play por par de decks"
+        default: "40"
+      shards:
+        description: "Jobs de self-play (cada um roda 4 processos; 20 jobs rodam ao mesmo tempo)"
+        default: "20"
+      gate_games:
+        description: "Partidas do portão por par de decks"
+        default: "4"
+      gate_shards:
+        description: "Jobs do portão"
+        default: "10"
+      epochs:
+        description: "Épocas do fit"
+        default: "10"
+      margin:
+        description: "Vantagem mínima da rede sobre a jogada da heurística pra trocar (0–2)"
+        default: "0.15"
+      champion_run:
+        description: "Id do run com o campeão anterior (vazio = 1ª rodada, só heurística)"
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: train-wave-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      gate: ${{ steps.plan.outputs.gate }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - name: Pool da onda (decks de torneio validados)
+        run: |
+          mkdir -p wave
+          node scripts/train/wave-pool.mjs --formats="${{ inputs.formats }}" --out=wave/pool.json
+      - id: plan
+        run: |
+          echo "shards=$(node -e 'console.log(JSON.stringify([...Array(+process.argv[1]).keys()]))' ${{ inputs.shards }})" >> "$GITHUB_OUTPUT"
+          echo "gate=$(node -e 'console.log(JSON.stringify([...Array(+process.argv[1]).keys()]))' ${{ inputs.gate_shards }})" >> "$GITHUB_OUTPUT"
+      - name: Campeão anterior
+        if: inputs.champion_run != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: zero-net
+          path: wave/champion
+          run-id: ${{ inputs.champion_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wave-setup
+          path: wave/
+          retention-days: 30
+
+  selfplay:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: wave-setup
+          path: wave
+      - name: Self-play (4 processos)
+        run: |
+          N=$(( ${{ inputs.shards }} * 4 ))
+          NET=""; [ -f wave/champion/value-net.json ] && NET="--net=wave/champion/value-net.json"
+          for k in 0 1 2 3; do
+            node scripts/train/wave.mjs selfplay --pool=wave/pool.json --shard=$(( ${{ matrix.job }} * 4 + k ))/$N \
+              --games=${{ inputs.games }} --seed=${{ github.run_id }} $NET --out=data &
+          done
+          wait
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wave-data-${{ matrix.job }}
+          path: data/
+          retention-days: 14
+
+  fit:
+    needs: [plan, selfplay]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: wave-setup
+          path: wave
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wave-data-*
+          path: data
+          merge-multiple: true
+      - name: TensorFlow nativo (só no fit; ~15x o tfjs puro-JS, fora do lockfile do app)
+        run: |
+          mkdir -p /tmp/tfn && cd /tmp/tfn && echo '{"private":true}' > package.json
+          npm i --no-audit --no-fund @tensorflow/tfjs-node@4.22.0
+          ln -sfn /tmp/tfn/node_modules/@tensorflow/tfjs-node "$GITHUB_WORKSPACE/node_modules/@tensorflow/tfjs-node"
+      - name: Fit da rede de valor
+        env:
+          SIM_TRAINER_TF_BACKEND: node
+        run: |
+          INIT=""; [ -f wave/champion/value-net.json ] && INIT="--init=wave/champion/value-net.json"
+          mkdir -p net
+          node scripts/train/wave.mjs fit --data=data --out=net/value-net.json --epochs=${{ inputs.epochs }} $INIT --wave="${{ inputs.formats }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zero-net
+          path: net/
+          retention-days: 90
+
+  gate:
+    needs: [plan, fit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.gate) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: wave-setup
+          path: wave
+      - uses: actions/download-artifact@v8
+        with:
+          name: zero-net
+          path: net
+      - name: Rede × heurística normal (4 processos)
+        run: |
+          N=$(( ${{ inputs.gate_shards }} * 4 ))
+          mkdir -p gate
+          for k in 0 1 2 3; do
+            S=$(( ${{ matrix.job }} * 4 + k ))
+            node scripts/train/wave.mjs gate --pool=wave/pool.json --net=net/value-net.json --shard=$S/$N \
+              --games=${{ inputs.gate_games }} --seed=$(( ${{ github.run_id }} % 100000 + 7 )) --margin=${{ inputs.margin }} --out=gate/gate-$S.json &
+          done
+          wait
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wave-gate-${{ matrix.job }}
+          path: gate/
+          retention-days: 30
+
+  report:
+    needs: [plan, gate]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wave-gate-*
+          path: gate
+          merge-multiple: true
+      - name: Veredito
+        run: node scripts/train/wave.mjs report --gate=gate --out=wave-report.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wave-report
+          path: wave-report.json
+          retention-days: 90

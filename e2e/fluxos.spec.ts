@@ -70,7 +70,7 @@ test("busca global encontra carta pelo código e abre a página dela", async ({ 
   const item = page.getByRole("option").filter({ hasText: "GD01-002" });
   await expect(item).toBeVisible();
   await item.click();
-  await expect(page).toHaveURL(/\/cards\/card-gd01-002$/);
+  await expect(page).toHaveURL(/\/cards\/gd01-002$/);
 });
 
 test("busca global acha páginas pelo nome, sem acento", async ({ page }) => {

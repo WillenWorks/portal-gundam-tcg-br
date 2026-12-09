@@ -8,6 +8,7 @@ import { api, type ApiSupporter } from "@/lib/api";
 import { groupSupportersByTier, SUPPORTERS_LEAD, SUPPORTERS_TITLE } from "@/lib/supportContent";
 import { SupporterBadge } from "@/components/support/SupporterBadge";
 import { SUPPORT_URL } from "@/lib/supportLinks";
+import { trackEvent } from "@/lib/consent";
 
 
 function SupporterCard({ supporter }: { supporter: ApiSupporter }) {
@@ -91,7 +92,7 @@ export default function SupportersPage() {
         <div className="panel-cut mt-12 flex flex-wrap items-center gap-4 border border-white/10 bg-slate-950/60 p-5 light:border-slate-200 light:bg-white">
           <p className="flex-1 text-sm">Quer seu nome aqui? Escolha uma patente e ajude a manter o Anaheim Hub no ar.</p>
           {SUPPORT_URL ? (
-            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="bg-primary px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:bg-primary/90">
+            <a href={SUPPORT_URL} onClick={() => trackEvent("support_click", { place: "apoiadores" })} target="_blank" rel="noopener noreferrer" className="bg-primary px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:bg-primary/90">
               Apoiar no Apoia.se →
             </a>
           ) : null}

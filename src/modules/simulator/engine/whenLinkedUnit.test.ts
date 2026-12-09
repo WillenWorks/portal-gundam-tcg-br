@@ -48,10 +48,13 @@ describe("【When Linked】 de Unit", () => {
       targetFilterResolver: defaultTargetFilterResolver,
     });
 
-    // o da Unit (automático) resolve na hora; o do Piloto (olhar o topo, escolha) fica na fila — os DOIS disparam
-    expect(hasKeyword(findCard(next, gqId), "First Strike", next)).toBe(true);
+    // os DOIS disparam juntos (CR 10-1-6-5): o da Unit (automático) e o do Piloto (olhar o topo, escolha) vão
+    // pra mesma fila, e o jogador escolhe a ordem — o automático não resolve mais sozinho antes
+    expect(hasKeyword(findCard(next, gqId), "First Strike", next)).toBe(false);
     const pending = next.pendingDecision.A;
-    expect(pending?.kind === "abilityResolution" && pending.queue.map((q) => q.specId)).toEqual(["ST06-009-WhenLinked"]);
+    const queue = pending?.kind === "abilityResolution" ? pending.queue.map((q) => q.specId) : [];
+    expect(queue).toHaveLength(2);
+    expect(queue).toContain("ST06-009-WhenLinked");
   });
 });
 

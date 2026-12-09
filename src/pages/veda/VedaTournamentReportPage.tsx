@@ -17,7 +17,9 @@ import { VedaArchetypeBadge } from "@/components/veda/VedaArchetypeBadge";
 import { VedaPlayerLink } from "@/components/veda/VedaPlayerLink";
 import { VedaPlacementBadge } from "@/components/veda/VedaPlacementBadge";
 import { VedaSourceCredit } from "@/components/veda/VedaSourceCredit";
-import { VedaErrorView, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { VedaLoadFailure, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { getSsrSnapshot } from "@/lib/ssrSnapshot";
+import { isNotFoundError } from "@/lib/seoRules";
 import { vedaApi } from "@/lib/veda/api";
 import type { VedaTournamentDetail } from "@/lib/veda/types";
 import { resolveGameColorHex, TOURNAMENT_TIER_OPTIONS } from "@/lib/gundam-catalog";
@@ -44,15 +46,18 @@ export default function VedaTournamentReportPage() {
   const [tournament, setTournament] = useState<VedaTournamentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   const loadDetail = async () => {
     if (!tournamentId) return;
     setLoading(true);
     setError(null);
+    setNotFound(false);
     try {
       const result = await vedaApi.getTournament(tournamentId);
       setTournament(result);
     } catch (err: any) {
+      setNotFound(isNotFoundError(err));
       setError(err?.message || "Não foi possível carregar o relatório deste evento.");
     } finally {
       setLoading(false);
@@ -76,11 +81,13 @@ export default function VedaTournamentReportPage() {
 
   if (error || !tournament) {
     return (
-      <VedaShell breadcrumbs={[{ label: "Torneios", href: "/torneios" }, { label: "Erro" }]}>
-        <VedaErrorView
-          title="Relatório não encontrado"
-          error={error || "Torneio não registrado ou inexistente."}
+      <VedaShell breadcrumbs={[{ label: "Torneios", href: "/torneios" }, { label: notFound ? "Não encontrado" : "Falha ao carregar" }]}>
+        <VedaLoadFailure
+          notFound={notFound}
+          notFoundTitle="Relatório não encontrado"
+          notFoundMessage="Torneio não registrado ou inexistente."
           onRetry={loadDetail}
+          snapshotHtml={getSsrSnapshot()}
         />
         <div className="pt-4 flex justify-center">
           <Button variant="outline" asChild className="rounded-none font-mono text-xs uppercase">

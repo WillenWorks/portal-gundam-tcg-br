@@ -591,6 +591,17 @@ export function applyEvent(prev: GameState, event: GameEvent): GameState {
       }
       return state;
     }
+    case "ACTION_STEP_ACTED": {
+      const other = event.player === "A" ? "B" : "A";
+      if (state.combat?.step === "action") {
+        state.combat.actionPasses = { A: false, B: false };
+        state.combat.actionPriority = other;
+      } else if (state.endPhaseAction) {
+        state.endPhaseAction.passes = { A: false, B: false };
+        state.endPhaseAction.priority = other;
+      }
+      return state;
+    }
     case "END_END_PHASE_ACTION_STEP": {
       state.endPhaseAction = null;
       return state;

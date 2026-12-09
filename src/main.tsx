@@ -8,6 +8,11 @@ import { legacyHashToPath } from './lib/legacyHashRoute'
 import { initAnalytics } from './lib/analytics'
 import { initConsent } from './lib/consent'
 import { initErrorMonitoring } from './lib/errorMonitoring'
+import { captureSsrSnapshot } from './lib/ssrSnapshot'
+
+// Guarda o conteúdo do servidor antes do React apagar o #root (reserva para falha passageira da API). Antes do
+// redirecionamento de hash abaixo: o conteúdo é do endereço que o servidor recebeu.
+captureSsrSnapshot()
 
 // Links antigos com hash (`/#/cards/abc`) viram o caminho limpo equivalente antes do roteador montar.
 const legacyTarget = legacyHashToPath(window.location.pathname, window.location.search, window.location.hash)

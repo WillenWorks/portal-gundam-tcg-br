@@ -59,6 +59,7 @@ import { CardInspectorPlayabilityBadge } from "@/modules/simulator/ui/CardInspec
 import { formatCardText } from "@/lib/utils";
 import type { CardLanguage } from "@/i18n/types";
 import { tr as trNow, useSiteLanguage } from "@/i18n/siteLanguage";
+import { trackEvent } from "@/lib/consent";
 
 function getCardDisplayName(card: { name?: string; namePt?: string; nameEn?: string } | null | undefined, isPt: boolean): string {
   if (!card) return "";
@@ -1362,6 +1363,7 @@ export default function DeckbuilderPage() {
         setSelectedShareId(created.shareId);
         navigate(`/deckbuilder/${created.id}`, { replace: true });
       }
+      trackEvent("deck_saved", { visibility: visibility.toLowerCase(), new_deck: !selectedDeckId });
       setSaveModalOpen(false);
       localStorage.removeItem(DECKBUILDER_DRAFT_KEY);
       toast.success(

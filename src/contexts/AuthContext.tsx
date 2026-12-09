@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/consent";
 
 import { api, clearAuth, getStoredAuth, storeAuth, type AuthUser } from "@/lib/api";
 import { tr } from "@/i18n/siteLanguageCore";
@@ -56,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async loginWithGoogle(credential) {
       try {
         const result = await api.loginWithGoogle(credential);
+        if (result.created) trackEvent("sign_up", { method: "google" });
         storeAuth(result.token, result.user);
         setUser(result.user);
         toast.success(tr(`Login realizado como ${result.user.displayName}.`, `Signed in as ${result.user.displayName}.`));
@@ -68,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async register(payload) {
       try {
         const result = await api.register(payload);
+        trackEvent("sign_up", { method: "email" });
         storeAuth(result.token, result.user);
         setUser(result.user);
         toast.success(tr(`Conta criada para ${result.user.displayName}.`, `Account created for ${result.user.displayName}.`));

@@ -19,6 +19,7 @@ import { api, type ApiSupporter } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
 import { INSTAGRAM_URL, SUPPORT_URL } from "@/lib/supportLinks";
+import { trackEvent } from "@/lib/consent";
 
 
 const PIX_KEY = import.meta.env.VITE_PIX_KEY || "9ca1a9a1-885f-47c6-9911-fda7e2dfe309";
@@ -59,6 +60,7 @@ function PixPanel() {
   const copyKey = async () => {
     try {
       await navigator.clipboard.writeText(PIX_KEY);
+      trackEvent("pix_copied", { place: "modal_chave" });
       setCopiedKey(true);
       toast.success(tr("Chave Pix copiada!", "Pix key copied!"));
       setTimeout(() => setCopiedKey(false), 2000);
@@ -71,6 +73,7 @@ function PixPanel() {
     if (!payload) return;
     try {
       await navigator.clipboard.writeText(payload);
+      trackEvent("pix_copied", { place: "modal_copia_e_cola" });
       setCopiedPayload(true);
       toast.success(tr("Código Pix Copia-e-Cola copiado!", "Pix copy-and-paste code copied!"));
       setTimeout(() => setCopiedPayload(false), 2000);
@@ -235,6 +238,7 @@ export function CommunitySupportModal({
           {SUPPORT_URL ? (
             <a
               href={SUPPORT_URL}
+              onClick={() => trackEvent("support_click", { place: "modal" })}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex w-fit items-center gap-2 bg-primary px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:bg-primary/90"

@@ -9,6 +9,7 @@ import { api, type PopularLrCard } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
 import { useCardLanguage } from "@/i18n/useCardLanguage";
+import { cardPath } from "@/lib/cardPath";
 
 export function PopularMainCardsSection() {
   const { tr } = useSiteLanguage();
@@ -118,7 +119,7 @@ export function PopularMainCardsSection() {
                 return (
                   <Link
                     key={card.id}
-                    href={`/cards/${card.id}`}
+                    href={cardPath(card)}
                     className="group relative flex w-[145px] sm:w-[165px] md:w-[180px] shrink-0 flex-col overflow-hidden rounded-xl border dark:border-white/15 dark:bg-slate-950 light:border-slate-200 light:bg-white shadow-lg transition-all duration-300 hover:scale-[1.03] hover:border-cyan-400/80 hover:shadow-[0_0_24px_rgba(6,182,212,0.35)]"
                     title={tr(`${displayName} — Presente em ${card.deckCount} decks`, `${displayName} — In ${card.deckCount} decks`)}
                   >

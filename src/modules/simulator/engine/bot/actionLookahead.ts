@@ -1,3 +1,4 @@
+import type { EffectSpec } from "../effectSpec";
 import type { GameState, PlayerId } from "../types";
 import type { LegalAction } from "../legalActions";
 import { actionOwner, enumerateLegalActions } from "../legalActions";
@@ -163,6 +164,11 @@ export class EffectLookahead {
     this.settlePolicy = settlePolicy;
     this.budget = new EffectActionBudget(config.maxActivationsPerSourcePerTurn);
     this.now = config.now ?? Date.now;
+  }
+
+  /** specs das cartas (pra heurística ler o que um Command da mão faz) */
+  get specs(): EffectSpec[] {
+    return this.config.specs;
   }
 
   beginDecision(): void {

@@ -1,5 +1,5 @@
 import type { CardDef, CardInstance, GameState, PlayerId, PlayerState, StatKey, Zone } from "../types";
-import { effectiveAp, effectiveHp, hasKeyword, otherPlayer } from "../types";
+import { TOKEN_EX_RESOURCE_CODE, effectiveAp, effectiveHp, hasKeyword, otherPlayer } from "../types";
 import type { EffectSpec, PredicateResolver, TargetFilterResolver } from "../effectSpec";
 import type { LegalAction } from "../legalActions";
 import type { Rng } from "../rng";
@@ -181,6 +181,12 @@ export interface EvalWeights {
   handCard: number;
   attackReadyAp: number;
   readyBlockerHp: number;
+  /**
+   * EX Resource na área de recursos (08/12). Diferente do recurso comum: conta pro nível e sai do jogo ao
+   * pagar, então gastá-lo tem custo real. Não é regra fixa ("vai da necessidade"): o planejador compara o
+   * que a jogada rende contra este valor. Opcional pra não mudar pesos calibrados que não o conhecem.
+   */
+  exResource?: number;
 }
 
 export const EVAL_WEIGHTS: Readonly<EvalWeights> = {
@@ -192,6 +198,10 @@ export const EVAL_WEIGHTS: Readonly<EvalWeights> = {
   // <Blocker> ativo do lado que DEFENDE (não é o jogador ativo): é a defesa que o
   // ataque deste turno encontra — sem isto, dar rest num bloqueador valeria 0.
   readyBlockerHp: 0.3,
+  // 08/12, Normal × Normal pareado (2.916 partidas, o 2º jogador com o peso): 1 → +1,0; 2 → +2,9; 3 → +3,5;
+  // 4 → +3,3; 6 → −5,0 (guarda demais). Peso maior no começo e menor depois não melhorou (+3,3).
+  // Trava fixa "não gastar até o 3º turno" deu +4,6, empate estatístico com 3 (−1,1 ±1,6), mas não decide caso a caso.
+  exResource: 3,
 };
 
 /** fim de jogo domina qualquer diferença de tabuleiro; finito pra `delta` entre dois fins de jogo nunca virar NaN */
@@ -213,6 +223,10 @@ function attackReadyApOf(state: GameState, pid: PlayerId): number {
   return state.players[pid].battleArea
     .filter((c) => c.def.cardType === "UNIT" && attackIneligibilityReason(state, c) === null)
     .reduce((s, c) => s + effectiveAp(c, state), 0);
+}
+
+function exResourceCount(p: PlayerState): number {
+  return p.resourceArea.filter((r) => r.def.code === TOKEN_EX_RESOURCE_CODE).length;
 }
 
 function extendedStrength(state: GameState, pid: PlayerId, w: EvalWeights): number {
@@ -243,7 +257,8 @@ function extendedStrength(state: GameState, pid: PlayerId, w: EvalWeights): numb
     durableBoard * w.durableBoard +
     p.hand.length * w.handCard +
     attackReadyAp * w.attackReadyAp +
-    readyBlockerHp * w.readyBlockerHp
+    readyBlockerHp * w.readyBlockerHp +
+    exResourceCount(p) * (w.exResource ?? 0)
   );
 }
 
