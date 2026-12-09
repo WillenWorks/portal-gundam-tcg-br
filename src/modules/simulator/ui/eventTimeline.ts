@@ -86,6 +86,7 @@ const STEP_OF: Mapper = {
   BEGIN_END_PHASE_ACTION_STEP: () => null,
   END_PHASE_ACTION_PASS: () => null,
   END_END_PHASE_ACTION_STEP: () => null,
+  ACTION_STEP_ACTED: () => null,
   CLEAR_PENDING_DECISION: () => null,
   CLEAR_TURN_MODIFIERS: () => null,
   MARK_KEYWORD_USED: () => null,

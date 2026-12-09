@@ -1632,7 +1632,14 @@ export type PendingDecision =
          * recém-comprada). A escolha viaja em `resolution.targetIds` e vira
          * `ctx.targets.discard`. `discardNamed` no `effectSpec`.
          */
-        handDiscard?: { n: number; legalHandIds: string[]; cards?: CardInstance[]; label: string };
+        handDiscard?: {
+          n: number;
+          legalHandIds: string[];
+          cards?: CardInstance[];
+          label: string;
+          /** descartar carta com este traço ativa um efeito extra (GD05-097 "If you discard a (Special Move)…") */
+          rewardTrait?: string;
+        };
         /**
          * ST02-015 Saint Gabriel 【Deploy】 "look at the top 2 cards of your deck
          * and return 1 to the top and 1 to the bottom" — o jogador atribui cada
@@ -1872,7 +1879,7 @@ export interface PlayerState {
 }
 
 export interface GameOverInfo {
-  /** `null` só pro empate determinístico do guard anti-loop (`reason: "trigger_loop_guard"`) — todo outro motivo sempre tem um vencedor. */
+  /** `null` = empate: guard anti-loop (`"trigger_loop_guard"`) ou os dois sem deck na mesma verificação (`"deckOut"`, 11-2-1). */
   winner: PlayerId | null;
   /**
    * "abandonment" e "resignation" nunca são produzidas pelo motor puro — só
@@ -2033,6 +2040,8 @@ export type GameEvent =
   | { type: "BEGIN_END_PHASE_ACTION_STEP"; priority: PlayerId }
   | { type: "END_PHASE_ACTION_PASS"; player: PlayerId }
   | { type: "END_END_PHASE_ACTION_STEP" }
+  /** 9-3/9-4: o jogador com a vez ativou uma 【Action】/【Activate·Action】 — a vez passa ao oponente e os passes zeram. */
+  | { type: "ACTION_STEP_ACTED"; player: PlayerId }
   /** docs/19 Sessão 2 — grava/limpa a decisão interativa pendente de um jogador (ver `PendingDecision`). */
   | { type: "SET_PENDING_DECISION"; player: PlayerId; decision: PendingDecision }
   | { type: "CLEAR_PENDING_DECISION"; player: PlayerId }

@@ -1,11 +1,13 @@
 import type { AttackTarget, CardDef, CardInstance, GameState, PlayerId } from "../types";
-import { effectiveAp, effectiveHp, hasKeyword, otherPlayer, satisfiesLinkCondition } from "../types";
+import { effectiveAp, effectiveCost, effectiveHp, effectiveLevel, hasKeyword, otherPlayer, satisfiesLinkCondition } from "../types";
 import type { ViewCardInstance, ViewGameState, ViewPlayerState } from "../viewState";
 import type { LegalAction } from "../legalActions";
+import { keepHand } from "./mulligan";
 import type { Rng } from "../rng";
 import type { SelfPlayPolicy } from "../selfPlay";
 import { EffectLookahead, type EffectLookaheadConfig } from "./actionLookahead";
 import { hasLethalLine, LETHAL_ATTACK_SCORE } from "./lethal";
+import { discardChoiceScore } from "./discardChoice";
 
 /**
  * Bot heurístico (docs/44, Fase 2 — §4.1). `chooseAction` é PURA e
@@ -154,6 +156,29 @@ function playerAttackWouldDoomBase(ctx: Ctx, attacker: CardInstance): boolean {
   return survivesIfHeld && diesIfAttacks;
 }
 
+/**
+ * maior dano de um Command 【Action】 da mão, pagável agora, numa Unit inimiga danificada (o atacante, depois de
+ * bloqueado). Só alvos sem filtro ou com filtro "damaged" — os demais filtros ficam de fora (conservador).
+ */
+function actionDamageInHand(ctx: Ctx): number {
+  const specs = ctx.lookahead?.specs;
+  if (!specs) return 0;
+  const me = ctx.state.players[ctx.me];
+  const openResources = me.resourceArea.filter((r) => !r.rested).length;
+  let best = 0;
+  for (const card of ctx.myHand) {
+    if (card.def.cardType !== "COMMAND") continue;
+    if (me.resourceArea.length < effectiveLevel(card.def, ctx.state, ctx.me)) continue;
+    if (effectiveCost(card.def, ctx.state, ctx.me) > openResources) continue;
+    for (const spec of specs) {
+      if (spec.cardCode !== card.def.code || spec.trigger !== "Action" || spec.targetScope !== "enemyUnit") continue;
+      if (spec.targetFilter !== undefined && spec.targetFilter !== "damaged") continue;
+      for (const a of spec.actions) if (a.op === "damageUnit" && typeof a.amount === "number") best = Math.max(best, a.amount);
+    }
+  }
+  return best;
+}
+
 function scoreBlock(ctx: Ctx, blockerId: string): number {
   const combat = ctx.view.combat;
   if (!combat) return -5;
@@ -164,7 +189,11 @@ function scoreBlock(ctx: Ctx, blockerId: string): number {
   const atkAp = effectiveAp(attacker, ctx.state);
   const blockerVal = unitValue(blocker, ctx.state);
   const blockerSurvives = remHp(blocker, ctx.state) > atkAp;
-  const blockerKillsAtk = effectiveAp(blocker, ctx.state) >= remHp(attacker, ctx.state);
+  const blockerAp = effectiveAp(blocker, ctx.state);
+  const atkHpAfter = remHp(attacker, ctx.state) - blockerAp;
+  // o bloqueador mata o atacante sozinho, ou deixa dano que um 【Action】 de dano da mão termina depois
+  // (ex.: 1/1 + Battle of Aces no 3/3) — leitura do dono do projeto: aí o bloqueio vale mais que a troca
+  const blockerKillsAtk = atkHpAfter <= 0 || (blockerAp > 0 && actionDamageInHand(ctx) >= atkHpAfter);
 
   // bloquear redireciona o ataque inteiro pro bloqueador — a Unit/Base originalmente
   // mirada não recebe nada. Vale mesmo com chump-block (bloqueador morre) se o que
@@ -176,10 +205,15 @@ function scoreBlock(ctx: Ctx, blockerId: string): number {
     const saved = byId(ctx.myUnits, target.unitId);
     if (!saved) return -5;
     const savedDies = remHp(saved, ctx.state) <= atkAp;
+    if (!savedDies) return -5;
+    // compara os dois desfechos: sem bloqueio, a Unit atacada morre mas pode levar o atacante junto (troca 1 por 1,
+    // e o bloqueador fica); com bloqueio, perde-se o bloqueador (se morrer) e o atacante só cai se ele o matar
     const savedVal = unitValue(saved, ctx.state);
-    if (savedDies && savedVal > blockerVal) {
-      return 12 + (savedVal - blockerVal) + survivalBonus;
-    }
+    const attackerVal = unitValue(attacker, ctx.state);
+    const savedKillsAtk = effectiveAp(saved, ctx.state) >= remHp(attacker, ctx.state);
+    const noBlock = -savedVal + (savedKillsAtk ? attackerVal : 0);
+    const block = (blockerSurvives ? 0 : -blockerVal) + (blockerKillsAtk ? attackerVal : 0);
+    if (block > noBlock) return 12 + (block - noBlock) + survivalBonus;
     return -5;
   }
 
@@ -248,7 +282,8 @@ function scoreNormal(action: LegalAction, _index: number, ctx: Ctx): number {
     case "resolveTriggerOrder":
       return 1;
     case "resolveMulligan": {
-      const keepGood = ctx.myHand.some((c) => c.def.cardType === "UNIT" && (c.def.level ?? 99) <= 2);
+      // progressão de turnos da mão (mulligan.ts), indo em 1º ou 2º
+      const keepGood = keepHand(ctx.myHand.map((c) => c.def), ctx.state.activePlayer !== ctx.me);
       if (action.keep) return keepGood ? 10 : 1;
       return keepGood ? 0 : 10;
     }
@@ -264,7 +299,7 @@ function scoreNormal(action: LegalAction, _index: number, ctx: Ctx): number {
     case "resolveAbility": {
       const activated = action.resolutions.filter((r) => r.activate);
       if (activated.length === 0) return 2;
-      let score = 4 * activated.length;
+      let score = 4 * activated.length + discardChoiceScore(ctx.state, ctx.me, action);
       for (const r of activated) {
         if (r.targetIds.length > 0) {
           score += 10 * r.targetIds.length;

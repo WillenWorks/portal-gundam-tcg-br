@@ -1,8 +1,9 @@
-import type { CardInstance, GameState, PlayerId } from "../types";
+import type { CardDef, CardInstance, GameState, PlayerId } from "../types";
 import { effectiveAp, effectiveHp, hasKeyword, otherPlayer } from "../types";
 import type { ViewCardInstance, ViewGameState, ViewPlayerState } from "../viewState";
 import type { LegalAction } from "../legalActions";
 import type { Rng } from "../rng";
+import { CARD_VOCAB_SIZE, makeCardVocab } from "./cardVocab";
 
 /**
  * Featurização determinística do estado para a policy-value net (docs/50,
@@ -20,8 +21,45 @@ import type { Rng } from "../rng";
 
 // --- Featurização de estado -------------------------------------------------
 
+/** Features agregadas (contagens, vida, fase…) — o layout v1. */
+export const BASE_FEATURE_SIZE = 72;
+/**
+ * Zonas públicas lidas carta a carta pelo vocabulário (`cardVocab`): soma dos vetores das cartas da zona, dividida
+ * pela escala. É o que deixa a rede "ver" o que as cartas fazem — sem isto ela só sabia QUANTAS cartas havia.
+ */
+const VOCAB_ZONES = [
+  { who: "me", zone: "board", scale: 6 },
+  { who: "me", zone: "hand", scale: 6 },
+  { who: "me", zone: "trash", scale: 15 },
+  { who: "opp", zone: "board", scale: 6 },
+  { who: "opp", zone: "trash", scale: 15 },
+] as const;
 /** Tamanho fixo do vetor de `extractFeatures`. Mudou o layout? Atualize aqui e o teste pega. */
-export const FEATURE_SIZE = 72;
+export const FEATURE_SIZE = BASE_FEATURE_SIZE + VOCAB_ZONES.length * CARD_VOCAB_SIZE;
+
+/** Leitor de cartas → vetor do vocabulário. O padrão só vê tipo/atributos/keywords; passe `makeCardVocab(ALL_EFFECT_SPECS)`. */
+export type CardVocabFn = (def: CardDef) => Float32Array;
+const STATS_ONLY_VOCAB: CardVocabFn = makeCardVocab([]);
+
+function zoneCards(view: ViewGameState, seat: PlayerId, zone: "board" | "hand" | "trash"): CardInstance[] {
+  const p = view.players[seat];
+  if (zone === "board") return [...realCards(p.battleArea), ...realCards(p.baseSection)];
+  if (zone === "hand") return realCards(p.hand);
+  return realCards(p.trash);
+}
+
+function vocabFeatures(view: ViewGameState, seat: PlayerId, vocab: CardVocabFn): number[] {
+  const out: number[] = [];
+  for (const z of VOCAB_ZONES) {
+    const sum = new Float32Array(CARD_VOCAB_SIZE);
+    for (const card of zoneCards(view, z.who === "me" ? seat : otherPlayer(seat), z.zone)) {
+      const v = vocab(card.def);
+      for (let i = 0; i < CARD_VOCAB_SIZE; i++) sum[i] += v[i];
+    }
+    for (let i = 0; i < CARD_VOCAB_SIZE; i++) out.push(Math.min(2, sum[i] / z.scale));
+  }
+  return out;
+}
 
 const PHASES = ["start", "draw", "resource", "main", "end"] as const;
 const COMBAT_STEPS = ["attack", "block", "action", "damage", "battleEnd"] as const;
@@ -119,7 +157,7 @@ function globalFeatures(view: ViewGameState, seat: PlayerId): number[] {
   ];
 }
 
-export function extractFeatures(view: ViewGameState, seat: PlayerId): Float32Array {
+export function extractFeatures(view: ViewGameState, seat: PlayerId, vocab: CardVocabFn = STATS_ONLY_VOCAB): Float32Array {
   const state = asEngineState(view);
   const opp = otherPlayer(seat);
   const values = [
@@ -127,6 +165,7 @@ export function extractFeatures(view: ViewGameState, seat: PlayerId): Float32Arr
     ...perPlayerFeatures(view.players[opp], state),
     ...viewerHandFeatures(view.players[seat].hand),
     ...globalFeatures(view, seat),
+    ...vocabFeatures(view, seat, vocab),
   ];
   if (values.length !== FEATURE_SIZE) {
     throw new Error(`extractFeatures: vetor tem ${values.length} valores, esperado ${FEATURE_SIZE}`);
