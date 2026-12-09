@@ -53,7 +53,20 @@ const inlineMd = (text: string) =>
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 
-/** Markdown dos artigos (contentMd) → HTML simples: títulos, listas, citações e parágrafos. Tudo escapado
+const mdTableCells = (line: string) =>
+  line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+
+/** Tabela GFM (| a | b |, linha de separação | --- | --- |) → <table>. Sem a linha de separação, fica como parágrafo. */
+function mdTable(lines: string[]): string {
+  if (lines.length < 2 || !/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/.test(lines[1])) return `<p>${inlineMd(lines.join(" "))}</p>`;
+  const cell = (tag: "th" | "td", text: string) =>
+    `<${tag} style="text-align:left;border-bottom:1px solid rgba(255,255,255,.12);padding:4px 6px">${inlineMd(text)}</${tag}>`;
+  const head = mdTableCells(lines[0]).map((c) => cell("th", c)).join("");
+  const body = lines.slice(2).map((l) => `<tr>${mdTableCells(l).map((c) => cell("td", c)).join("")}</tr>`).join("");
+  return `<table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+/** Markdown dos artigos (contentMd) → HTML simples: títulos, listas, tabelas, citações e parágrafos. Tudo escapado
  *  antes; HTML cru do texto nunca passa. */
 export function markdownToHtml(md: string | null | undefined): string {
   if (!md) return "";
@@ -68,8 +81,20 @@ export function markdownToHtml(md: string | null | undefined): string {
     if (list) out.push(`<ul>${list.map((item) => `<li>${inlineMd(item)}</li>`).join("")}</ul>`);
     list = null;
   };
+  let rows: string[] = [];
+  const flushTable = () => {
+    if (rows.length) out.push(mdTable(rows));
+    rows = [];
+  };
   for (const raw of md.replace(/\r/g, "").split("\n")) {
     const line = raw.trim();
+    if (line.startsWith("|")) {
+      flushPara();
+      flushList();
+      rows.push(line);
+      continue;
+    }
+    flushTable();
     if (!line || /^```/.test(line) || /^<[^>]+>$/.test(line)) {
       flushPara();
       flushList();
@@ -94,6 +119,7 @@ export function markdownToHtml(md: string | null | undefined): string {
   }
   flushPara();
   flushList();
+  flushTable();
   return out.join("\n");
 }
 
