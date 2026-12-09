@@ -3,6 +3,9 @@ title: Regras básicas do Gundam Card Game em 10 minutos
 slug: regras-basicas-gundam-card-game
 excerpt: Montar o deck, preparar a mesa, jogar um turno, atacar e vencer, com as citações das regras oficiais.
 tags: guia, regras, iniciantes
+cover: /guias/regras-basicas-gundam-card-game-capa.jpg
+instagram: /guias/regras-basicas-gundam-card-game-instagram.jpg
+story: /guias/regras-basicas-gundam-card-game-story.jpg
 ---
 Este guia cobre o que você precisa para a primeira partida. Cada regra traz a seção das Comprehensive Rules (CR), o livro oficial de regras. A versão completa e as decisões oficiais ficam em [Regras](/rules).
 

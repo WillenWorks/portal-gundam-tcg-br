@@ -383,6 +383,12 @@ export type ArticleSlide = { title: string; kind: string; coverUrl: string };
  * Capa do artigo inteira (sem corte, qualquer proporção) sobre um fundo desfocado dela mesma, com o título embaixo.
  * Sem capa em https, fica o fundo padrão com o título maior.
  */
+/** Slide 4:5 que é só uma arte pronta (já com marca, título e aviso de fãs), como as dos guias fixos. */
+export function readyArtSlideHtml(imageUrl: string): string {
+  const src = isInlineImage(imageUrl) ? imageUrl : safeImageUrl(imageUrl);
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><style>* { margin: 0; padding: 0; } body { width: ${SLIDE_WIDTH}px; height: ${SLIDE_HEIGHT}px; overflow: hidden; background: #020617; } img { width: 100%; height: 100%; object-fit: cover; display: block; }</style></head><body>${src ? `<img src="${escapeHtml(src)}" alt="" />` : ""}</body></html>`;
+}
+
 export function articleCoverHtml(article: ArticleSlide): string {
   const cover = safeImageUrl(article.coverUrl);
   return slideDocument({
@@ -1137,6 +1143,8 @@ export type ArticleStoryInput = {
   kind: string;
   coverUrl?: string | null;
   articleUrl: string;
+  /** arte 9:16 pronta (ex.: guias fixos): o Story mostra só ela, com um zoom lento, no lugar da animação montada */
+  storyImageUrl?: string | null;
 };
 
 const MAX_INLINE_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -1188,6 +1196,7 @@ export function buildArticleStoryHtml(article: ArticleStoryInput): string {
     articleUrl: String(article.articleUrl || "anaheimhub.com"),
     accent,
     imageUrl: safeImg,
+    storyImageUrl: isInlineImage(article.storyImageUrl) ? String(article.storyImageUrl) : safeImageUrl(article.storyImageUrl),
   }).replace(/</g, "\\u003c");
 
   return `<!DOCTYPE html>
@@ -1211,15 +1220,20 @@ export function buildArticleStoryHtml(article: ArticleStoryInput): string {
   const ctx = canvas.getContext("2d");
 
   let loadedImg = null;
-  const imgReady = new Promise((resolve) => {
-    if (!ARTICLE.imageUrl) { resolve(null); return; }
+  let storyImg = null;
+  const loadImage = (src, done) => new Promise((resolve) => {
+    if (!src) { resolve(null); return; }
     const img = new Image();
     img.crossOrigin = "anonymous";
     const timer = setTimeout(() => resolve(null), 8000);
-    img.onload = () => { clearTimeout(timer); loadedImg = img; resolve(img); };
+    img.onload = () => { clearTimeout(timer); done(img); resolve(img); };
     img.onerror = () => { clearTimeout(timer); resolve(null); };
-    img.src = ARTICLE.imageUrl;
+    img.src = src;
   });
+  const imgReady = Promise.all([
+    loadImage(ARTICLE.imageUrl, (img) => { loadedImg = img; }),
+    loadImage(ARTICLE.storyImageUrl, (img) => { storyImg = img; }),
+  ]);
 
   function roundRect(c, x, y, w, h, r) {
     c.beginPath();
@@ -1236,6 +1250,19 @@ export function buildArticleStoryHtml(article: ArticleStoryInput): string {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
+
+    if (storyImg) {
+      // arte pronta: entra em 0,4 s e aproxima 4% até o fim
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, W, H);
+      const zoom = 1 + 0.04 * progress;
+      ctx.globalAlpha = Math.min(1, progress / 0.08);
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(zoom, zoom);
+      ctx.drawImage(storyImg, -W / 2, -H / 2, W, H);
+      ctx.restore();
+      return;
+    }
 
     // 1. Fundo cockpit espacial escuro
     const bg = ctx.createRadialGradient(W * 0.5, H * 0.4, 100, W * 0.5, H * 0.5, H * 0.85);
@@ -1544,7 +1571,8 @@ export async function renderArticleStory(
   outputMp4Path: string,
 ): Promise<{ videoOk: boolean }> {
   const coverUrl = await inlineImageAsDataUrl(article.coverUrl);
-  const { videoOk } = await renderHtmlVideo(buildArticleStoryHtml({ ...article, coverUrl }), outputMp4Path);
+  const storyImageUrl = isInlineImage(article.storyImageUrl) ? String(article.storyImageUrl) : article.storyImageUrl ? await inlineImageAsDataUrl(article.storyImageUrl) : "";
+  const { videoOk } = await renderHtmlVideo(buildArticleStoryHtml({ ...article, coverUrl, storyImageUrl }), outputMp4Path);
   return { videoOk };
 }
 

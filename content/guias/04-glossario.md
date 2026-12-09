@@ -3,6 +3,9 @@ title: "Glossário do Gundam Card Game: termos e palavras-chave"
 slug: glossario-gundam-card-game
 excerpt: Todas as palavras-chave, gatilhos e termos de mesa explicados em português, com a seção das regras oficiais.
 tags: guia, glossario, regras
+cover: /guias/glossario-gundam-card-game-capa.jpg
+instagram: /guias/glossario-gundam-card-game-instagram.jpg
+story: /guias/glossario-gundam-card-game-story.jpg
 ---
 As cartas usam palavras-chave em inglês, e é assim que elas aparecem em torneio no mundo todo. O Anaheim Hub mantém o nome oficial em inglês e explica o efeito em português, com a seção das Comprehensive Rules (CR), o livro oficial de regras. As definições abaixo são as mesmas do glossário do site, que aparecem ao passar o mouse sobre um termo no [banco de cartas](/cards).
 
