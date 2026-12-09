@@ -297,6 +297,20 @@ Conferência com a meta da onda (`wave-report.json` da soup): taxa 63,72% < 65% 
 cada: a regra de **parada por platô** vale — próxima melhora por estrutura (features, busca), não por mais rodadas
 iguais.
 
+### Campeã no app (09/12) — nível Zero System, só no formato GD01
+
+- × **Difícil** (MCTS sem teto de tempo, mais forte que o do app), 2 partidas/par, seed 7945
+  (`wave-local/GD01-soup50-vsDificil`): **60,1% (56,6–63,6)**, 755 decididas, 11/27 decks com ganho, 0 com perda.
+- Tempo por decisão (12 partidas × Difícil do app, 1013 decisões da rede): p50 ~0, p90 98 ms, p99 233 ms, máx.
+  462 ms; turno inteiro p50 0,2 s, máx. 1,7 s. O Difícil do app: p90 758 ms, máx. 1,5 s. O bot roda no processo
+  do servidor (`server/index.ts`), então a rede também alivia o event loop.
+- Integração: pesos em `services/sim-bot/models/zero-gd01.json` (média r9/r11); `driveBotTurn` carrega 1× por
+  processo e só liga a rede quando todas as cartas da partida (dos dois lados; Resource e token não contam) são
+  de GD01/ST01–ST05 (`zeroNet.ts`, `matchFitsSets`). Fora disso o Zero System joga como o Difícil.
+  `SIM_ZERO_NET=off` no PM2 volta ao MCTS sem deploy.
+- O nível Zero System não aparecia na tela de treino (só Fácil/Normal/Difícil); entrou como 4º nível. A tela sempre
+  manda o deck do bot, então o counter (matriz só do GD06) não entra por ela.
+
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
 

@@ -4,6 +4,7 @@ import { randomLegal } from "../selfPlay";
 import { heuristicPolicy } from "./heuristicPolicy";
 import { mctsPolicy } from "./mctsPolicy";
 import { turnPlannerPolicy } from "./turnPlanner";
+import { zeroNetPolicy, type ZeroNet } from "./zeroNet";
 import { zeroSystemPolicy, type ZeroSystemPersona } from "./zeroSystemPolicy";
 
 /**
@@ -48,6 +49,11 @@ export interface LevelPolicyOptions {
    * paralelo); o produto usa os tetos (default).
    */
   timeBudgets?: boolean;
+  /**
+   * Rede de valor do Zero System. Quem chama decide se a partida é do formato da rede (`matchFitsSets`); com ela, o
+   * `zero_system` joga pela rede (âncora = Normal) em vez do MCTS do difícil.
+   */
+  zeroNet?: ZeroNet;
 }
 
 export function policyForLevel(level: BotLevel, opts: LevelPolicyOptions): SelfPlayPolicy {
@@ -78,11 +84,15 @@ export function policyForLevel(level: BotLevel, opts: LevelPolicyOptions): SelfP
       return heuristicPolicy({ level: "facil" });
     case "normal":
       return planner();
-    case "dificil":
     case "zero_system":
+    case "dificil":
+      if (level === "zero_system" && opts.zeroNet) {
+        // rede da onda de treino (formato GD01): 60,1% × difícil e 63,7% × normal no portão (ZERO-SYSTEM-TREINO.md)
+        return zeroNetPolicy({ zeroNet: opts.zeroNet, anchor: planner(), specs: opts.specs, predicateResolver: opts.predicateResolver, targetFilterResolver: opts.targetFilterResolver });
+      }
       // MCTS ancorado no planejador (docs/bot/README.md: ~+310 Elo sobre o normal v1).
-      // O Zero System joga igual ao difícil; o diferencial dele é o counter do deck
-      // do jogador (spec bot-zero-system-forte). A persona só orienta o counter/aviso.
+      // Sem a rede (fora do formato dela), o Zero System joga igual ao difícil; o outro
+      // diferencial dele é o counter do deck do jogador (spec bot-zero-system-forte).
       return mctsPolicy({ ...mcts, anchor: planner(DIFICIL_PLAN_BUDGET_MS), budgetMs: mctsBudget(DIFICIL_BUDGET_MS) });
     case "zero_personas":
       return zeroSystemPolicy({ persona: opts.persona ?? "adaptive", lookahead });
