@@ -20,6 +20,7 @@ import { vedaApi } from "@/lib/veda/api";
 import type { VedaArchetypeDetail, VedaCardInclusion } from "@/lib/veda/types";
 import { seasonsNewestFirst } from "@/lib/seasons";
 import { cardPath } from "@/lib/cardPath";
+import { PilotReportPanel } from "@/components/community/PilotReportPanel";
 
 function formatDatePtBr(raw?: string | null): string {
   if (!raw) return "Data não informada";
@@ -448,6 +449,9 @@ export default function VedaArchetypeDetailPage() {
             </div>
           </div>
         )}
+
+        {/* Relatório de Piloto: quem joga o deck conta como pilota */}
+        <PilotReportPanel itemType="archetype" itemKey={row.archetype.slug} itemName={row.archetype.name} />
       </div>
     </VedaShell>
   );

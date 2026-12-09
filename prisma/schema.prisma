@@ -1381,3 +1381,34 @@ model PlayerPrivacyRequest {
 
   @@index([status, createdAt])
 }
+
+/// Relatório de Piloto: resposta da comunidade sobre uma carta ou um deck (arquétipo), no próprio site.
+/// Uma por conta (ou por IP, em hash, sem conta) por item, modo e temporada. Peso 1 logado, 0,5 anônimo.
+/// mode "prediction" = palpite sobre spoiler (carta em prévia), guardado à parte para o "Previsão × realidade".
+model PilotReport {
+  id           String   @id @default(cuid())
+  /// "card" (código da carta) ou "archetype" (slug do arquétipo)
+  itemType     String
+  itemKey      String
+  mode         String   @default("review")
+  /// temporada atual (Season.code) ou o trimestre, quando não há temporada marcada
+  season       String
+  /// respostas validadas pelas perguntas de src/lib/pilotReportQuestions.ts
+  answers      Json
+  weight       Float
+  /// dica livre: só vai para a fila do admin (Mesa do instrutor); citada em post só com quoteConsent
+  tip          String?  @db.Text
+  /// pending | approved | hidden (só quando há dica)
+  tipStatus    String?
+  quoteConsent Boolean  @default(false)
+  /// apelido para a citação (quando a pessoa autoriza)
+  quoteName    String?
+  userId       String?
+  ipHash       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([itemType, itemKey, mode, season, userId])
+  @@index([itemType, itemKey, mode, season])
+  @@index([tipStatus, createdAt])
+}

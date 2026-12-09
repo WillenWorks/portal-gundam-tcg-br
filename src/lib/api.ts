@@ -1,3 +1,4 @@
+import type { PilotAggregate, PilotItemType, PilotQuestion, PilotReportMode } from "@/lib/pilotReportQuestions";
 import type { ZeroCounterSummary } from "@/modules/simulator/engine/bot/zeroCounter";
 import type { BotDeckEntryView } from "@/modules/simulator/ui/ZeroCounterDeckSummary";
 import type { CardRecord, RuleEntry } from "@/modules/core/types";
@@ -874,6 +875,28 @@ export class ApiError extends Error {
 
 export type AdminInbox = { total: number; items: Array<{ key: string; label: string; href: string; count: number }> };
 
+export type PilotReportState = {
+  mode: PilotReportMode;
+  season: string;
+  questions: PilotQuestion[];
+  count: number;
+  aggregate: PilotAggregate | null;
+  mine: { answers: Record<string, string | number>; tip: string | null; quoteConsent: boolean } | null;
+};
+
+export type PilotTip = {
+  id: string;
+  itemType: PilotItemType;
+  itemKey: string;
+  mode: PilotReportMode;
+  tip: string;
+  tipStatus: string;
+  quoteConsent: boolean;
+  quoteName: string | null;
+  weight: number;
+  createdAt: string;
+};
+
 export type InstructorDeskPost = {
   id: string;
   type: string;
@@ -1492,6 +1515,14 @@ export const api = {
   deleteSupporterWallEntry: (id: string) => mutate<void>(`/admin/supporters/wall/${encodeURIComponent(id)}`, { method: "DELETE" }, ["/admin/supporters", "/support/supporters"]),
   getSupporters: () => request<ApiSupporter[]>("/support/supporters", undefined, { ttlMs: 10_000 }),
   getAdminInbox: () => request<AdminInbox>("/admin/inbox", undefined, { ttlMs: 0 }),
+  getPilotReport: (itemType: PilotItemType, itemKey: string) =>
+    request<PilotReportState>(`/pilot-reports/${itemType}/${encodeURIComponent(itemKey)}`, undefined, { ttlMs: 0 }),
+  sendPilotReport: (itemType: PilotItemType, itemKey: string, body: { answers: Record<string, string | number>; tip?: string; quoteConsent?: boolean; quoteName?: string; consent: boolean; recaptchaToken?: string | null }) =>
+    request<{ mode: PilotReportMode; season: string; count: number; aggregate: PilotAggregate | null }>(`/pilot-reports/${itemType}/${encodeURIComponent(itemKey)}`, { method: "POST", body: JSON.stringify(body) }),
+  listPilotTips: (status: "pending" | "approved" | "hidden" | "all" = "pending") =>
+    request<{ tips: PilotTip[] }>(`/admin/pilot-tips?status=${status}`, undefined, { ttlMs: 0 }),
+  setPilotTipStatus: (id: string, status: "approved" | "hidden") =>
+    mutate<{ ok: true }>(`/admin/pilot-tips/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ status }) }, ["/admin/inbox", "/admin/pilot-tips"]),
   getInstructorDesk: () => request<{ posts: InstructorDeskPost[] }>("/admin/mesa", undefined, { ttlMs: 0 }),
   complementInstructorText: (id: string, draft: string) =>
     request<{ text: string; changes: string[]; model: string; problems: { numbers: string[]; links: string[] } }>(

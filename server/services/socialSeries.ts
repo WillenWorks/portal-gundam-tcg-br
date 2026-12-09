@@ -102,7 +102,7 @@ export function pilotManualFacts(card: SocialCard, usage: TournamentCardUsage): 
   ].filter(Boolean);
 }
 
-export async function draftPilotManual(prisma: PrismaClient, input: GeneratePostInput = {}, deps: { index?: VedaIndex; now?: Date } = {}): Promise<DraftContent> {
+export async function draftPilotManual(prisma: PrismaClient, input: GeneratePostInput = {}, deps: { index?: VedaIndex; now?: Date; community?: PredictionReader } = {}): Promise<DraftContent> {
   const now = deps.now ?? input.scheduledFor ?? new Date();
   const rank = rankTournamentCards(await index(prisma, deps), now);
   const recent = (await recentMetadata(prisma, SocialPostType.PILOT_MANUAL, PILOT_MANUAL_NO_REPEAT_DAYS, now)).map((r) => r.cardCode).filter((c): c is string => !!c);
@@ -110,7 +110,8 @@ export async function draftPilotManual(prisma: PrismaClient, input: GeneratePost
   if (!usage) throw new NoMaterialError("Nenhuma carta com listas suficientes para o Manual do Piloto.");
   const card = await pickCardForPost(prisma, usage.code, Math.random, { tournamentRank: rank });
   const base = input.publicAppUrl || socialPublicAppUrl();
-  const facts = pilotManualFacts(card, usage);
+  const community = await (deps.community ?? defaultReviewReader)(prisma, card.code);
+  const facts = [...pilotManualFacts(card, usage), ...(community ? [`Relatório de Piloto da comunidade (${community.n} respostas):`, ...community.lines] : [])];
   const sources: Source[] = [{ label: `${card.name} (${card.code})`, url: cardPath({ code: card.code }) }];
   const title = `Manual do Piloto: ${card.name}`;
   const share = pct(usage.decks / Math.max(1, usage.totalDecks));
@@ -157,7 +158,7 @@ export async function draftPilotManual(prisma: PrismaClient, input: GeneratePost
       }),
     ],
     altTexts: [`Manual do Piloto: ${card.name} (${card.code}) no Gundam Card Game — Anaheim Hub`, `Ficha de uso da carta ${card.name} nos torneios — Anaheim Hub`],
-    metadata: { facts, sources, usage, ...meta },
+    metadata: { facts, sources, usage, community, ...meta },
   };
 }
 
@@ -224,6 +225,10 @@ export type PredictionReader = (prisma: PrismaClient, cardCode: string) => Promi
 /** Previsões da comunidade (Relatório de Piloto, modo previsão). Ligado em server/services/pilotReports.ts. */
 export const defaultPredictionReader: PredictionReader = async (prisma, cardCode) =>
   (await import("./pilotReports.ts")).predictionSummaryForCard(prisma, cardCode).catch(() => null);
+
+/** Avaliação da comunidade na temporada (Relatório de Piloto, modo avaliação), para o Manual do Piloto. */
+export const defaultReviewReader: PredictionReader = async (prisma, cardCode) =>
+  (await import("./pilotReports.ts")).reviewSummaryForCard(prisma, cardCode).catch(() => null);
 
 export async function draftSpoilerAnalysis(
   prisma: PrismaClient,

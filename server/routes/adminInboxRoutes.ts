@@ -2,6 +2,7 @@ import type { Express, RequestHandler } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { UserRole } from "@prisma/client";
 import { countInstructorQueue } from "../services/instructorDesk.ts";
+import { countPendingPilotTips } from "../services/pilotReports.ts";
 
 /**
  * Caixa de entrada do admin: quantos itens esperam alguém olhar (pedidos LGPD, Mesa do instrutor, relatos de piloto…).
@@ -21,6 +22,12 @@ export const adminInboxCounters: AdminInboxCounter[] = [
     label: "Mesa do instrutor",
     href: "/admin/mesa",
     count: countInstructorQueue,
+  },
+  {
+    key: "pilot-tips",
+    label: "Dicas da comunidade",
+    href: "/admin/mesa",
+    count: countPendingPilotTips,
   },
   {
     key: "privacy",

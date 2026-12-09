@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { api, type InstructorDeskPost } from "@/lib/api";
+import { api, type InstructorDeskPost, type PilotTip } from "@/lib/api";
+import { cardPath } from "@/lib/cardPath";
 import { refreshAdminInbox } from "@/hooks/useAdminInbox";
 import { wordDiff } from "@/lib/wordDiff";
 
@@ -185,6 +186,55 @@ function DeskItem({ post, onDone }: { post: InstructorDeskPost; onDone: () => vo
 }
 
 /** Mesa do instrutor: posts de análise esperam as dicas de jogadas; os de dados podem ganhar uma nota opcional. */
+/** Dicas que chegaram pelo Relatório de Piloto: só viram citação em post com a autorização de quem escreveu. */
+function CommunityTips() {
+  const [tips, setTips] = useState<PilotTip[] | null>(null);
+  const load = useCallback(() => {
+    api.listPilotTips("pending").then((r) => setTips(r.tips)).catch(() => setTips([]));
+  }, []);
+  useEffect(load, [load]);
+
+  async function decide(id: string, status: "approved" | "hidden") {
+    try {
+      await api.setPilotTipStatus(id, status);
+      setTips((list) => (list ? list.filter((t) => t.id !== id) : list));
+      refreshAdminInbox();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não deu para salvar.");
+    }
+  }
+
+  if (!tips?.length) return null;
+  return (
+    <section className="space-y-3">
+      <h3 className="text-xs font-mono uppercase tracking-[0.2em] text-amber-400">Dicas da comunidade ({tips.length})</h3>
+      <p className="max-w-3xl text-xs leading-5 text-slate-400">
+        Chegaram pelo Relatório de Piloto. “Usar” deixa a dica disponível como material para os seus textos; só dá para citar no
+        post quem marcou a autorização de citação. “Ocultar” tira da fila sem apagar a resposta.
+      </p>
+      <ul className="space-y-3">
+        {tips.map((t) => (
+          <li key={t.id} className="border border-white/10 bg-slate-900/50 p-3 text-sm text-slate-200">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase text-slate-500">
+              <a className="text-primary hover:underline" href={t.itemType === "card" ? cardPath({ code: t.itemKey }) : `/arquetipos/${t.itemKey}`} target="_blank" rel="noreferrer">
+                {t.itemType === "card" ? "Carta" : "Deck"} {t.itemKey}
+              </a>
+              <span>· {t.mode === "prediction" ? "palpite de spoiler" : "relatório"}</span>
+              <span>· {t.weight === 1 ? "conta logada" : "sem conta"}</span>
+              <span className={t.quoteConsent ? "text-emerald-400" : ""}>· {t.quoteConsent ? `pode citar${t.quoteName ? ` como ${t.quoteName}` : ""}` : "não citar"}</span>
+            </div>
+            <p className="mt-2 whitespace-pre-line leading-6">{t.tip}</p>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" className="rounded-none text-xs uppercase" onClick={() => decide(t.id, "approved")}>Usar</Button>
+              <Button size="sm" variant="ghost" className="rounded-none text-xs uppercase" onClick={() => decide(t.id, "hidden")}>Ocultar</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function AdminInstructorDeskPage() {
   const [posts, setPosts] = useState<InstructorDeskPost[] | null>(null);
   const load = useCallback(() => {
@@ -222,6 +272,8 @@ export default function AdminInstructorDeskPage() {
             <ul className="space-y-4">{others.map((p) => <DeskItem key={p.id} post={p} onDone={load} />)}</ul>
           </section>
         ) : null}
+
+        <CommunityTips />
       </div>
     </AdminShell>
   );

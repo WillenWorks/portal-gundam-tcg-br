@@ -135,12 +135,13 @@ import { getRegionalMetagame } from "./services/regionalMetaService.ts";
 import { engineShaFromEnv } from "./engineSha.ts";
 import { purgeStaleSimulatorMatches, SIMULATOR_MATCH_PURGE_INTERVAL_MS } from "./simulatorMatchCleanup.ts";
 import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaService.ts";
-import { player as vedaPlayer } from "./vedaCore.ts";
+import { archetypeRows, player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
 import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
 import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
+import { registerPilotReportRoutes } from "./routes/pilotReportRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
@@ -1661,6 +1662,19 @@ registerSupporterRoutes(app, {
 registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
 // Mesa do instrutor (dicas de jogadas nos posts de análise): server/routes/instructorDeskRoutes.ts
 registerInstructorDeskRoutes(app, { prisma, authRequired, roleRequired });
+// Relatório de Piloto (formulário da comunidade nas páginas de carta e deck): server/routes/pilotReportRoutes.ts
+registerPilotReportRoutes(app, {
+  prisma,
+  authOptional,
+  authRequired,
+  roleRequired,
+  verifyRecaptcha: (token, action) => recaptchaVerifier.verify(token, action),
+  archetypeExists: async (slug) => archetypeRows(await getVedaIndex(prisma), {}).some((r) => r.archetype.slug === slug),
+  currentUser: (req) => {
+    const user = (req as RequestWithUser).user;
+    return user ? { userId: user.userId, username: user.username } : null;
+  },
+});
 // LGPD: pedido para ocultar o nome nos resultados de torneio (fila no admin): server/routes/playerPrivacyRoutes.ts
 registerPlayerPrivacyRoutes(app, {
   prisma,
