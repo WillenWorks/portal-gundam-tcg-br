@@ -27,6 +27,7 @@ import { isNotFoundError } from "@/lib/seoRules";
 import { vedaApi } from "@/lib/veda/api";
 import type { VedaDeckCard, VedaDecklist } from "@/lib/veda/types";
 import { CARD_TYPE_OPTIONS, normalizeDeckColors, resolveGameColorHex, resolveGameColorLabelPt } from "@/lib/gundam-catalog";
+import { cardPath } from "@/lib/cardPath";
 
 function formatDatePtBr(raw?: string | null): string {
   if (!raw) return "Data não informada";
@@ -351,7 +352,7 @@ export default function VedaDecklistPage() {
                     return (
                       <Link
                         key={`${card.code}-${cardIdx}`}
-                        href={`/cards/${encodeURIComponent(cardTargetId)}`}
+                        href={cardPath({ id: cardTargetId, code: card.code })}
                         className="group relative block panel-cut border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900/60 overflow-hidden hover:border-primary transition-all"
                         title={`${cardDisplayName} (${card.code}) - Clique para inspecionar`}
                       >

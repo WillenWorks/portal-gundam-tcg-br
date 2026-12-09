@@ -19,6 +19,7 @@ import { isNotFoundError } from "@/lib/seoRules";
 import { vedaApi } from "@/lib/veda/api";
 import type { VedaArchetypeDetail, VedaCardInclusion } from "@/lib/veda/types";
 import { seasonsNewestFirst } from "@/lib/seasons";
+import { cardPath } from "@/lib/cardPath";
 
 function formatDatePtBr(raw?: string | null): string {
   if (!raw) return "Data não informada";
@@ -273,7 +274,7 @@ export default function VedaArchetypeDetailPage() {
                 return (
                   <Link
                     key={`${inc.card.code}-${idx}`}
-                    href={`/cards/${encodeURIComponent(cardTargetId)}`}
+                    href={cardPath({ id: cardTargetId, code: inc.card.code })}
                     className="group relative block panel-cut border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900/60 overflow-hidden hover:border-primary transition-all"
                     title={`${cardDisplayName} (${inc.card.code}) — Inclusão: ${inclusionPercent}%, Média: ${inc.avgCopies.toFixed(1)} cópias`}
                   >

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import defaultDeckCover from "@/assets/home/default_deck_cover.webp";
 import defaultPilotAvatar from "@/assets/home/default_pilot_avatar.webp";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
+import { cardPath } from "@/lib/cardPath";
 
 // Bordas neon temáticas para as 4 miniaturas de cartas chave (ref: imagem 1)
 const KEY_CARD_BORDER_CLASSES = [
@@ -204,7 +205,7 @@ export function RecentPopularDecksCarousel() {
                     {currentDeck.featuredCards.slice(0, 4).map((card, idx) => (
                       <Link
                         key={card.id || `feat-${idx}`}
-                        href={`/cards/${card.id}`}
+                        href={cardPath(card)}
                         className={cn(
                           "relative size-12 sm:size-14 md:size-16 shrink-0 overflow-hidden rounded-md border-2 bg-slate-950 shadow-lg transition-transform duration-200 hover:scale-110",
                           KEY_CARD_BORDER_CLASSES[idx % KEY_CARD_BORDER_CLASSES.length]

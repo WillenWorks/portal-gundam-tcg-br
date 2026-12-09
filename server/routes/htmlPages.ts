@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Express } from "express";
 import type { PrismaClient } from "@prisma/client";
+import { cardPath } from "../../src/lib/cardPath.ts";
 import { DECK_MAIN_SIZE } from "../../src/lib/deck-legality.ts";
 import { ARTICLE_BYLINE, ARTICLE_BYLINE_PATH } from "../../src/lib/articleByline.ts";
 import { articleIsIndexable, decklistIsIndexable, playerIsIndexable } from "../../src/lib/seoRules.ts";
@@ -84,10 +85,11 @@ async function cardRowsFor(prisma: PrismaClient, printWhere: Record<string, unkn
 export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
   return {
     card: async (key) => {
-      // A carta abre pelo id, pelo código (GD01-001) ou por uma impressão (id/código da impressão, como a API
-      // /api/cards/:id). Todas viram a mesma página, com o endereço oficial /cards/<id> no canonical.
+      // A carta abre pelo código (gd01-001, o endereço oficial), pelo id interno antigo ou por uma impressão
+      // (id/código da impressão, como a API /api/cards/:id). Id antigo e código em maiúsculas viram 301 para o
+      // endereço oficial; impressão abre a página com o canonical no endereço oficial.
       const code = key.trim().toUpperCase();
-      const direct = await prisma.cardModel.findFirst({ where: { OR: [{ id: key }, { code }], isActive: true }, select: { id: true } });
+      const direct = await prisma.cardModel.findFirst({ where: { OR: [{ id: key }, { code }], isActive: true }, select: { id: true, code: true } });
       const modelId = direct?.id
         ?? (await prisma.card.findFirst({ where: { OR: [{ id: key }, { code }] }, orderBy: { isPrimaryPrint: "desc" }, select: { cardModelId: true } }))?.cardModelId;
       if (!modelId) return null;
@@ -114,7 +116,9 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
         title: `${name} (${card.code})`,
         description: `Carta ${card.code} de Gundam Card Game: ${traits}. Veja as impressões, as regras e em quais decks ela aparece.`,
         image: card.prints[0]?.imageMediumUrl || card.prints[0]?.imageUrl,
-        canonicalPath: `/cards/${card.id}`,
+        canonicalPath: cardPath(card),
+        // aberta pelo id interno ou pelo código em maiúsculas: 301 para /cards/<código>
+        ...(direct ? { redirect: cardPath(card) } : {}),
         body: cardBody({
           name, nameEn: card.nameEn, code: card.code, typeLabel: typePt(card.cardType), colorLabel: colorPt(card.color),
           level: card.level, cost: card.cost, ap: card.ap, hp: card.hp, traits: traitList, series: card.sourceTitle || card.series,

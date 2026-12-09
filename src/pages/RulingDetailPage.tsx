@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { translateRuleTitle } from "@/lib/ruleLabels";
 import { useCardLanguage } from "@/i18n/useCardLanguage";
 import { KeywordTooltip } from "@/i18n/KeywordTooltip";
+import { cardPath } from "@/lib/cardPath";
 
 const sourceLabels: Record<string, string> = {
   OFFICIAL_RULES: "Official Rules",
@@ -61,7 +62,7 @@ export default function RulingDetailPage() {
     const trail: Array<{ label: string; href?: string }> = [{ label: "Regras", href: "/rules" }];
     if (rule.card) {
       const cardName = isPt ? (rule.card.namePt || rule.card.nameEn) : (rule.card.nameEn || rule.card.namePt);
-      trail.push({ label: rule.card.code || cardName, href: `/cards/${rule.card.id}` });
+      trail.push({ label: rule.card.code || cardName, href: cardPath(rule.card) });
     }
     trail.push({ label: translateRuleTitle(rule.title) || "Regra" });
     return trail;
@@ -101,7 +102,7 @@ export default function RulingDetailPage() {
           <>
             <div className="flex flex-wrap gap-3">
               <Link href="/rules" className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Voltar para regras</Link>
-              {rule.card ? <Link href={`/cards/${rule.card.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Ir para a carta</Link> : null}
+              {rule.card ? <Link href={cardPath(rule.card)} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Ir para a carta</Link> : null}
               {rule.relatedKeyword ? <Link href={`/rules?relatedKeyword=${encodeURIComponent(rule.relatedKeyword)}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir no Glossário de Regras</Link> : <Link href={`/rules?title=${encodeURIComponent(rule.title)}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Ver mais desta categoria</Link>}
               {rule.card?.namePt || rule.card?.nameEn ? <Link href={`/rules?q=${encodeURIComponent(isPt ? (rule.card.namePt || rule.card.nameEn) : (rule.card.nameEn || rule.card.namePt))}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Buscar pelo nome da carta</Link> : null}
             </div>
@@ -158,7 +159,7 @@ export default function RulingDetailPage() {
                         <p className="mt-2 text-lg text-white">{rule.card.namePt || rule.card.nameEn}</p>
                         <p className="mt-2 text-sm text-slate-400">{[rule.card.code, rule.card.cardType, rule.card.color].filter(Boolean).join(" · ")}</p>
                         <div className="mt-4 flex flex-wrap gap-3">
-                          <Link href={`/cards/${rule.card.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe da carta</Link>
+                          <Link href={cardPath(rule.card)} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe da carta</Link>
                           {rule.card.set?.code ? <Link href={`/sets/${rule.card.set.code}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir coleção</Link> : null}
                         </div>
                       </>
@@ -188,7 +189,7 @@ export default function RulingDetailPage() {
                         <p className="mt-3 text-sm leading-7 text-slate-300">{item.answerPt || "Sem resposta cadastrada."}</p>
                         <div className="mt-4 flex flex-wrap gap-3">
                           <Link href={`/rules/${item.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe</Link>
-                          {item.card ? <Link href={`/cards/${item.card.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Ir para carta</Link> : null}
+                          {item.card ? <Link href={cardPath(item.card)} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Ir para carta</Link> : null}
                         </div>
                       </div>
                     ))}

@@ -18,7 +18,7 @@ describe("conteúdo das páginas no HTML", () => {
     }));
     const html = renderHtml(TEMPLATE, page);
     expect(html).not.toContain("texto genérico da home");
-    expect(html).toContain('<a href="/cards/m1"');
+    expect(html).toContain('<a href="/cards/st14-001"');
     expect(html).toContain("ST14-001");
     expect(html).toContain("<header>nav</header>");
     expect(html).toContain("<footer>rodapé</footer>");
@@ -122,7 +122,7 @@ describe("páginas com título próprio pelo carregador de conteúdo", () => {
     expect(a).toContain("Azul &lt;Academy&gt;");
     expect(a).toContain("25% do metagame");
     expect(a).toContain("Base do deck: Aerial");
-    expect(a).toContain('href="/cards/m1"');
+    expect(a).toContain('href="/cards/gd03-001"');
     expect(a).toContain('href="/jogadores/ana"');
     const p = playerBody({ name: "Ana", tournaments: 3, wins: 1, top8: 2, archetypes: [{ name: "Azul", slug: "azul", count: 2 }], results: [{ tournamentId: "t1", tournamentName: "Regional", date: null, placementLabel: "1º", record: "5-0", archetype: { name: "Azul", slug: "azul" } }] });
     expect(p).toContain("3 torneios, 1 título e 2 top 8");
@@ -195,7 +195,7 @@ describe("decklistBody", () => {
     });
     expect(html).toContain("1º lugar entre 32 jogadores, com campanha 5-0");
     expect(html).toContain("Arquétipo: Aerial");
-    expect(html).toContain('href="/cards/m1"');
+    expect(html).toContain('href="/cards/gd01-001"');
     expect(html).toContain("Deck principal (4 cartas)");
     expect(html).toContain('href="/torneios/t1"');
   });
@@ -213,7 +213,7 @@ describe("metagameStatsBody", () => {
       tournaments: [{ id: "t1", name: "Regional SP", date: "10/10", decks: 32 }],
     });
     expect(html).toContain("120 listas usadas em 6 torneios");
-    expect(html).toContain('href="/cards/m1"');
+    expect(html).toContain('href="/cards/gd01-001"');
     expect(html).toContain("45,5%");
     expect(html).toContain("subiu 12,5 pontos");
     expect(html).toContain('href="/torneios/t1"');

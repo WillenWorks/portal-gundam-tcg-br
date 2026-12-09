@@ -40,6 +40,7 @@ import { AdSlot } from "@/components/ads/AdSlot";
 import { usePageMeta } from "@/lib/pageMeta";
 
 import { tr as trNow, useSiteLanguage, type Localized } from "@/i18n/siteLanguage";
+import { cardPath } from "@/lib/cardPath";
 
 
 
@@ -77,7 +78,7 @@ function MiniCard({ item, eyebrow, detail, isEffectivePt }: { item: any; eyebrow
 
   const name = isEffectivePt !== false ? (item.namePt || item.nameEn) : (item.nameEn || item.namePt);
 
-  return <Link href={`/cards/${item.id}`} className="group block panel-cut border surface-strong p-3 transition hover:border-primary/60 hover:bg-primary/[0.06]">
+  return <Link href={cardPath(item)} className="group block panel-cut border surface-strong p-3 transition hover:border-primary/60 hover:bg-primary/[0.06]">
 
     <div className="grid grid-cols-[58px_1fr] gap-3">
 
@@ -270,7 +271,7 @@ export default function CardDetailPage() {
     image: artUrl || null,
 
     // aberta por código ou impressão, a carta aponta para o endereço oficial (evita página duplicada no Google)
-    path: `/cards/${card.id}`,
+    path: cardPath(card),
 
   } : null);
 

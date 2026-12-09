@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { usePageMeta } from "@/lib/pageMeta";
 import { uploadImageProps } from "@/lib/resizedImage";
+import { cardPath } from "@/lib/cardPath";
 
 // "Fechada" = conteudo pre-definido e conhecido (starter deck, build box, acessorio,
 // premium) -- faz sentido mostrar quantidade por carta. "Regular" = booster pack
@@ -123,7 +124,7 @@ export default function SetDetailPage() {
                         {card.keywordTags.slice(0, 4).map((keyword: string) => <Badge key={keyword} variant="outline" className="rounded-none border-accent/40 bg-accent/10 text-accent">{keyword}</Badge>)}
                       </div>
                     ) : null}
-                    <Link href={`/cards/${card.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe</Link>
+                    <Link href={cardPath(card)} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe</Link>
                   </CardContent>
                 </Card>
                 );

@@ -19,6 +19,7 @@ import { MultiSelectFilter } from "@/components/catalog/MultiSelectFilter";
 import { normalizeRarityLabel, groupRaritiesByLabel, expandRarityFilter } from "@/lib/rarityLabels";
 import { useCardLanguage } from "@/i18n";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
+import { cardPath } from "@/lib/cardPath";
 
 const cardTypeLabel = (value?: string | null) => CARD_TYPE_OPTIONS.find((item) => item.value === value)?.label || value || "—";
 
@@ -282,7 +283,7 @@ export default function CardsPage() {
             const rarityLabel = card.rarity ? normalizeRarityLabel(card.rarity) : "";
             return (
               <div key={card.id} className="group">
-                <Link href={`/cards/${card.id}`} className="relative block aspect-[63/88] w-full overflow-hidden border border-white/15 bg-slate-950/60 transition-all duration-200 group-hover:scale-[1.03] group-hover:border-primary/60">
+                <Link href={cardPath(card)} className="relative block aspect-[63/88] w-full overflow-hidden border border-white/15 bg-slate-950/60 transition-all duration-200 group-hover:scale-[1.03] group-hover:border-primary/60">
                   {card.imageMediumUrl || card.imageUrl ? (
                     <img src={card.imageMediumUrl || card.imageUrl} alt={cardName} className="h-full w-full object-cover" loading="lazy" />
                   ) : (

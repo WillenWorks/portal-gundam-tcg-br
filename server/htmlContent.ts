@@ -9,6 +9,7 @@
  * Aqui só a montagem do HTML (funções puras, testadas em htmlContent.test.ts); as consultas ficam em
  * server/routes/htmlPages.ts. O React monta a página interativa por cima (createRoot troca o #root). */
 
+import { cardPath } from "../src/lib/cardPath.ts";
 import type { AboutSection } from "../src/lib/aboutContent.ts";
 import type { SupportChannel } from "../src/lib/supportContent.ts";
 
@@ -182,7 +183,7 @@ export function cardBody(c: CardContent): string {
         .map((r) => `<div style="margin:12px 0"><h3 style="font-size:15px;margin:0 0 4px 0">${esc(r.title)}</h3>${r.question ? `<p><strong>Pergunta:</strong> ${esc(r.question)}</p>` : ""}${r.answer ? `<p><strong>Resposta:</strong> ${esc(r.answer)}</p>` : ""}</div>`)
         .join("\n")
     : "";
-  const related = c.related?.length ? `<ul>${c.related.map((r) => `<li>${link(`/cards/${r.id}`, `${r.name} (${r.code})`)}</li>`).join("")}</ul>` : "";
+  const related = c.related?.length ? `<ul>${c.related.map((r) => `<li>${link(cardPath(r), `${r.name} (${r.code})`)}</li>`).join("")}</ul>` : "";
   return pageShell({
     title: `${c.name} (${c.code})`,
     lead: `${c.typeLabel}${c.colorLabel ? ` ${c.colorLabel.toLowerCase()}` : ""} de Gundam Card Game.${c.preview ? " Prévia: carta revelada em spoiler, o texto pode mudar até a lista oficial." : ""}`,
@@ -203,7 +204,7 @@ export type CardRow = { id: string; code: string; name: string; typeLabel: strin
 const cardTable = (cards: CardRow[]) =>
   table(
     ["Código", "Nome", "Tipo", "Cor", "Nível", "Custo"],
-    cards.map((c) => [esc(c.code), link(`/cards/${c.id}`, c.name), esc(c.typeLabel), esc(c.colorLabel || "—"), esc(c.level ?? "—"), esc(c.cost ?? "—")]),
+    cards.map((c) => [esc(c.code), link(cardPath(c), c.name), esc(c.typeLabel), esc(c.colorLabel || "—"), esc(c.level ?? "—"), esc(c.cost ?? "—")]),
   );
 
 export function setBody(s: { code: string; name: string; releaseDate?: string; typeLabel?: string; description?: string | null; notes?: string | null; season?: string | null; cards: CardRow[] }): string {
@@ -291,7 +292,7 @@ export function tournamentBody(t: TournamentContent): string {
 
 export function deckBody(d: { name: string; author?: string | null; description?: string | null; items: Array<{ quantity: number; section: string; card: { id: string; code: string; name: string; typeLabel: string } }> }): string {
   const bySection = (sec: string) => d.items.filter((i) => i.section === sec);
-  const listing = (items: typeof d.items) => (items.length ? `<ul>${items.map((i) => `<li>${i.quantity}× ${link(`/cards/${i.card.id}`, `${i.card.name} (${i.card.code})`)} — ${esc(i.card.typeLabel)}</li>`).join("")}</ul>` : "");
+  const listing = (items: typeof d.items) => (items.length ? `<ul>${items.map((i) => `<li>${i.quantity}× ${link(cardPath(i.card), `${i.card.name} (${i.card.code})`)} — ${esc(i.card.typeLabel)}</li>`).join("")}</ul>` : "");
   const main = bySection("main");
   const total = main.reduce((s, i) => s + i.quantity, 0);
   return pageShell({
@@ -313,7 +314,7 @@ export function decklistBody(d: {
   const record = d.wins == null && d.losses == null ? null : `${d.wins ?? 0}-${d.losses ?? 0}${d.draws ? `-${d.draws}` : ""}`;
   const list = (sec: string) => {
     const items = d.items.filter((i) => i.section === sec);
-    return items.length ? `<ul>${items.map((i) => `<li>${i.quantity}× ${link(`/cards/${i.card.id}`, `${i.card.name} (${i.card.code})`)} — ${esc(i.card.typeLabel)}</li>`).join("")}</ul>` : "";
+    return items.length ? `<ul>${items.map((i) => `<li>${i.quantity}× ${link(cardPath(i.card), `${i.card.name} (${i.card.code})`)} — ${esc(i.card.typeLabel)}</li>`).join("")}</ul>` : "";
   };
   const main = d.items.filter((i) => i.section === "main").reduce((sum, i) => sum + i.quantity, 0);
   const lead = [
@@ -348,7 +349,7 @@ export function metagameStatsBody(m: {
   const lead = m.totalDecks
     ? `Estatísticas de Gundam Card Game ${scope}, calculadas a partir de ${m.totalDecks} listas usadas em ${m.totalTournaments} torneios${m.period ? ` (${m.period})` : ""}. Só entram decks de resultado real de torneio, nunca decks montados no site.`
     : `Ainda não há listas de torneio cadastradas ${scope}. Assim que os resultados chegarem, esta página mostra as cartas mais jogadas, as cores e as combinações que dominam o metagame.`;
-  const cardLink = (c: MetaCardStat) => link(`/cards/${c.id}`, `${c.name} (${c.code})`);
+  const cardLink = (c: MetaCardStat) => link(cardPath(c), `${c.name} (${c.code})`);
   const shares = (rows: MetaShare[], label: string) => (rows.length ? table([label, "Decks", "Presença"], rows.map((r) => [esc(r.label), esc(r.decks), esc(pctPt(r.presenceRate))])) : "");
   return pageShell({
     title: "Estatísticas do metagame",
@@ -373,7 +374,7 @@ export function regionalMetaBody(r: {
   anomalies: Array<{ scope: string; label: string; regionRate: number; nationalRate: number; deltaPp: number }>;
 }): string {
   const scope = r.seasonName ? `na temporada ${r.seasonName}` : "em todas as temporadas";
-  const cardList = (cards: MetaCardStat[]) => cards.map((c) => `${link(`/cards/${c.id}`, c.name)} (${esc(pctPt(c.presenceRate))})`).join(", ");
+  const cardList = (cards: MetaCardStat[]) => cards.map((c) => `${link(cardPath(c), c.name)} (${esc(pctPt(c.presenceRate))})`).join(", ");
   const colorList = (colors: MetaShare[]) => colors.slice(0, 3).map((c) => `${esc(c.label)} ${esc(pctPt(c.presenceRate))}`).join(", ");
   const regionTable = (rows: RegionStat[], label: string) =>
     rows.length ? table([label, "Listas", "Vitórias", "Cores principais", "Cartas mais jogadas"], rows.map((g) => [esc(g.label), esc(g.totalDecks), esc(pctPt(g.winRate)), colorList(g.colors) || "—", cardList(g.topCards.slice(0, 3)) || "—"])) : "";
@@ -540,7 +541,7 @@ export function rulingBody(r: { title: string; question?: string | null; answer?
       r.question ? section("Pergunta", paragraphs(r.question)) : "",
       r.answer ? section("Resposta", paragraphs(r.answer)) : "",
       r.example ? section("Exemplo de jogada", paragraphs(r.example)) : "",
-      section("Referências", dl([["Palavra-chave", r.keyword], ["Fonte", r.source]]) + (r.card ? `<p>Carta: ${link(`/cards/${r.card.id}`, `${r.card.name} (${r.card.code})`)}</p>` : "")),
+      section("Referências", dl([["Palavra-chave", r.keyword], ["Fonte", r.source]]) + (r.card ? `<p>Carta: ${link(cardPath(r.card), `${r.card.name} (${r.card.code})`)}</p>` : "")),
     ],
   });
 }
@@ -597,7 +598,7 @@ export function archetypeBody(a: ArchetypeContent): string {
         a.cards.length
           ? table(
               ["Carta", "Código", "Em quantas listas", "Cópias (média)", "Papel"],
-              a.cards.slice(0, 40).map((c) => [c.cardModelId ? link(`/cards/${c.cardModelId}`, c.name) : esc(c.name), esc(c.code), esc(pct(c.inclusion)), esc(c.avgCopies.toFixed(1).replace(".", ",")), esc(TIER_PT[c.tier] ?? c.tier)]),
+              a.cards.slice(0, 40).map((c) => [c.cardModelId ? link(cardPath({ id: c.cardModelId, code: c.code }), c.name) : esc(c.name), esc(c.code), esc(pct(c.inclusion)), esc(c.avgCopies.toFixed(1).replace(".", ",")), esc(TIER_PT[c.tier] ?? c.tier)]),
             )
           : "",
       ),
