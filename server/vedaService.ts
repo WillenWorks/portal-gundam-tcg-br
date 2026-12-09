@@ -104,6 +104,11 @@ async function readVedaData(prisma: Prisma.TransactionClient): Promise<VedaData>
   };
 }
 
+/** Descarta o índice em cache: a próxima leitura recarrega do banco (ex.: jogador ocultado a pedido). */
+export function invalidateVedaIndex() {
+  cache = null;
+}
+
 /** Índice do Veda com cache de 5 min (também usado pelos posts do Instagram). */
 export async function getVedaIndex(prisma: PrismaClient): Promise<VedaIndex> {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.index;

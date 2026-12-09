@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { PrismaClient } from "@prisma/client";
 import { cardPath } from "../src/lib/cardPath.ts";
+import { isHiddenPlayerSlug } from "../src/lib/hiddenPlayer.ts";
 import { DECK_MAIN_SIZE } from "../src/lib/deck-legality.ts";
 import { TOURNAMENT_SITEMAP_MIN_ENTRIES, articleIsIndexable, playerIsIndexable } from "../src/lib/seoRules.ts";
 import { SITE_URL } from "../src/lib/pageMetaRoutes.ts";
@@ -63,7 +64,7 @@ export function indexablePlayerEntries(ix: Pick<VedaIndex, "data" | "byId">): Si
     players.set(slug, p);
   }
   return [...players.entries()]
-    .filter(([, p]) => playerIsIndexable(p))
+    .filter(([slug, p]) => !isHiddenPlayerSlug(slug) && playerIsIndexable(p))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([slug, p]) => ({ path: `/jogadores/${encodeURIComponent(slug)}`, lastmod: p.last, changefreq: "weekly", priority: "0.4" }));
 }

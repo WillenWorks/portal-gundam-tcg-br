@@ -32,3 +32,11 @@ describe("matchEntries", () => {
     expect(matchEntries([old("a", "Nyann", 1)], [neu("Nyann", 1), neu("Nyann", 1)])).toEqual(["a", null]);
   });
 });
+
+describe("maskHiddenPlayers", () => {
+  it("troca o nome de quem pediu para sair, pelo slug do perfil", async () => {
+    const { maskHiddenPlayers } = await import("./import-tournaments.mjs");
+    const out = maskHiddenPlayers([{ player: "João Silva", placement: 1 }, { player: "Nyann", placement: 2 }], new Set(["joao-silva"]));
+    expect(out.map((e) => e.player)).toEqual(["Jogador oculto", "Nyann"]);
+  });
+});

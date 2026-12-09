@@ -134,9 +134,12 @@ import { runZeroForesightSimulationCached } from "./services/zeroForesightServic
 import { getRegionalMetagame } from "./services/regionalMetaService.ts";
 import { engineShaFromEnv } from "./engineSha.ts";
 import { purgeStaleSimulatorMatches, SIMULATOR_MATCH_PURGE_INTERVAL_MS } from "./simulatorMatchCleanup.ts";
-import { getVedaIndex, registerVedaRoutes } from "./vedaService.ts";
+import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaService.ts";
+import { player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
+import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
+import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
@@ -1650,6 +1653,22 @@ registerSupporterRoutes(app, {
   authRequired,
   roleRequired,
   invalidateSession: (userId) => sessions.invalidate(userId),
+  currentUserId: (req) => (req as RequestWithUser).user?.userId,
+});
+
+// Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
+registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
+// LGPD: pedido para ocultar o nome nos resultados de torneio (fila no admin): server/routes/playerPrivacyRoutes.ts
+registerPlayerPrivacyRoutes(app, {
+  prisma,
+  authRequired,
+  roleRequired,
+  verifyRecaptcha: (token, action) => recaptchaVerifier.verify(token, action),
+  playerExists: async (slug) => {
+    const found = vedaPlayer(await getVedaIndex(prisma), slug);
+    return found ? { name: found.player.name } : null;
+  },
+  invalidatePlayerData: invalidateVedaIndex,
   currentUserId: (req) => (req as RequestWithUser).user?.userId,
 });
 

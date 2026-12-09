@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import anaheimLogo from "@/assets/anaheim-logo-transparent.webp";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAdminInbox } from "@/hooks/useAdminInbox";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
 import { CommunitySupportModal } from "@/components/support/CommunitySupportModal";
@@ -271,8 +272,19 @@ function MoreDropdown({
   );
 }
 
+/** Número de itens esperando o admin (pedidos LGPD, Mesa do instrutor…). */
+function AdminPendingBadge({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span aria-label={`${count} pendente(s)`} className="ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-5 text-white">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 export function AppTopNav() {
   const { isAuthenticated, user, logout } = useAuth();
+  const adminPending = useAdminInbox()?.total ?? 0;
   const { theme, toggleTheme } = useTheme();
   const { isEn, tr } = useSiteLanguage();
   const [location, navigate] = useLocation();
@@ -486,7 +498,7 @@ export function AppTopNav() {
             <>
               {user?.role === "ADMIN" && (
                 <Button asChild variant="outline" size="sm" className="rounded-none border-amber-400/50 bg-amber-400/10 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-amber-300 hover:bg-amber-400/20">
-                  <Link href="/admin"><ShieldCheck className="mr-1.5 size-3.5 text-amber-400" />Admin</Link>
+                  <Link href="/admin" title={adminPending ? `${adminPending} pendente(s) no admin` : undefined}><ShieldCheck className="mr-1.5 size-3.5 text-amber-400" />Admin<AdminPendingBadge count={adminPending} /></Link>
                 </Button>
               )}
               <Button asChild variant="outline" size="sm" className="rounded-none border-white/20 bg-white/5 text-xs uppercase tracking-[0.12em] xl:tracking-[0.14em] text-white nav-hover-soft hover:text-white light:border-slate-400/90 light:bg-white light:text-slate-950">
@@ -663,6 +675,7 @@ export function AppTopNav() {
                     >
                       <ShieldCheck className="size-3.5 text-amber-400" />
                       Admin
+                      <AdminPendingBadge count={adminPending} />
                     </Link>
                   )}
                   <Link

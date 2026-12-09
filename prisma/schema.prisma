@@ -1339,3 +1339,31 @@ model DiscordAnnouncement {
   messageId String?
   createdAt DateTime @default(now())
 }
+
+/// Jogador que pediu para sair dos resultados de torneio (LGPD). O nome vira "Jogador oculto" nos resultados já
+/// gravados e nas próximas importações (prisma/import-tournaments.mjs); o perfil /jogadores/<slug> deixa de existir.
+model HiddenPlayer {
+  /// slug do nome, o mesmo do endereço do perfil (server/vedaCore.ts → slugify)
+  slug      String   @id
+  requestId String?
+  createdAt DateTime @default(now())
+}
+
+/// Pedido público para ocultar um perfil de jogador. Fica na fila do admin; aprovar grava um HiddenPlayer.
+model PlayerPrivacyRequest {
+  id           String    @id @default(cuid())
+  playerSlug   String
+  playerName   String
+  /// e-mail ou @ para a resposta (opcional)
+  contact      String?
+  message      String?   @db.Text
+  /// pending | done | rejected
+  status       String    @default("pending")
+  /// hash do IP com sal (anti-spam); não guarda o IP
+  ipHash       String?
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  @@index([status, createdAt])
+}

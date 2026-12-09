@@ -872,6 +872,19 @@ export class ApiError extends Error {
   }
 }
 
+export type AdminInbox = { total: number; items: Array<{ key: string; label: string; href: string; count: number }> };
+
+export type PlayerPrivacyRequest = {
+  id: string;
+  playerSlug: string;
+  playerName: string;
+  contact: string | null;
+  message: string | null;
+  status: "pending" | "done" | "rejected";
+  createdAt: string;
+  resolvedAt: string | null;
+};
+
 async function request<T>(path: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const token = typeof window !== "undefined" ? window.localStorage.getItem(TOKEN_KEY) : null;
   const headers = new Headers(init?.headers);
@@ -1461,6 +1474,15 @@ export const api = {
     mutate<SupporterWallEntry>(`/admin/supporters/wall/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) }, ["/admin/supporters", "/support/supporters"]),
   deleteSupporterWallEntry: (id: string) => mutate<void>(`/admin/supporters/wall/${encodeURIComponent(id)}`, { method: "DELETE" }, ["/admin/supporters", "/support/supporters"]),
   getSupporters: () => request<ApiSupporter[]>("/support/supporters", undefined, { ttlMs: 10_000 }),
+  getAdminInbox: () => request<AdminInbox>("/admin/inbox", undefined, { ttlMs: 0 }),
+  requestPlayerHide: (body: { slug: string; contact?: string; message?: string; recaptchaToken?: string | null }) =>
+    request<{ ok: true }>("/privacy/player-hide", { method: "POST", body: JSON.stringify(body) }),
+  listPlayerPrivacyRequests: (status: "pending" | "done" | "rejected" | "all" = "pending") =>
+    request<{ requests: PlayerPrivacyRequest[] }>(`/admin/privacy/player-requests?status=${status}`, undefined, { ttlMs: 0 }),
+  approvePlayerPrivacyRequest: (id: string) =>
+    mutate<{ ok: true; tournaments: number }>(`/admin/privacy/player-requests/${encodeURIComponent(id)}/approve`, { method: "POST" }, ["/admin/inbox", "/admin/privacy", "/veda", "/players"]),
+  rejectPlayerPrivacyRequest: (id: string) =>
+    mutate<{ ok: true }>(`/admin/privacy/player-requests/${encodeURIComponent(id)}/reject`, { method: "POST" }, ["/admin/inbox", "/admin/privacy"]),
   listAdminUsers: () => request<any[]>("/users/admin", undefined, { ttlMs: 5_000 }),
   updateAdminUser: (id: string, payload: any) => mutate<AuthUser>(`/users/admin/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/users/admin", "/auth/me", "/users/"]),
   listPosts: (status?: PostStatus) => request<ApiPost[]>(`/posts${status ? `?status=${encodeURIComponent(status)}` : ""}`, undefined, { ttlMs: 20_000 }),

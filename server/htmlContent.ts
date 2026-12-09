@@ -10,6 +10,7 @@
  * server/routes/htmlPages.ts. O React monta a página interativa por cima (createRoot troca o #root). */
 
 import { cardPath } from "../src/lib/cardPath.ts";
+import { isHiddenPlayerSlug } from "../src/lib/hiddenPlayer.ts";
 import type { AboutSection } from "../src/lib/aboutContent.ts";
 import type { SupportChannel } from "../src/lib/supportContent.ts";
 
@@ -607,7 +608,7 @@ export function archetypeBody(a: ArchetypeContent): string {
         a.results.length
           ? table(
               ["Data", "Torneio", "Colocação", "Jogador"],
-              a.results.map((r) => [esc(shortDatePt(r.date)), link(`/torneios/${r.tournamentId}`, r.tournamentName), esc(r.placementLabel), link(`/jogadores/${r.player.slug}`, r.player.name)]),
+              a.results.map((r) => [esc(shortDatePt(r.date)), link(`/torneios/${r.tournamentId}`, r.tournamentName), esc(r.placementLabel), (isHiddenPlayerSlug(r.player.slug) ? esc(r.player.name) : link(`/jogadores/${r.player.slug}`, r.player.name))]),
             )
           : "",
       ),

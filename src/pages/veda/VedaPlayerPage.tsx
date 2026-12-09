@@ -328,6 +328,16 @@ export default function VedaPlayerPage() {
             </div>
           )}
         </div>
+        <p className="mt-6 text-xs text-slate-500">
+          Os resultados vêm das listas públicas dos organizadores de cada torneio.{" "}
+          <Link
+            href={`/privacidade/ocultar-perfil?jogador=${encodeURIComponent(playerSlug)}`}
+            className="text-primary underline-offset-2 hover:underline"
+          >
+            Este perfil é seu? Peça para ocultar seu nome
+          </Link>
+          .
+        </p>
       </div>
     </VedaShell>
   );

@@ -64,6 +64,16 @@ export function matchEntries(existing, incoming) {
   return result;
 }
 
+/** Jogador que pediu para sair dos resultados (LGPD, tabela HiddenPlayer): o nome entra como "Jogador oculto".
+ *  O slug é o do endereço do perfil (mesma regra de server/vedaCore.ts → slugify, com hífens). */
+export const HIDDEN_PLAYER_NAME = "Jogador oculto";
+const profileSlug = (s) =>
+  String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+export function maskHiddenPlayers(entries, hiddenSlugs) {
+  if (!hiddenSlugs?.size) return entries;
+  return entries.map((e) => (hiddenSlugs.has(profileSlug(e.player)) ? { ...e, player: HIDDEN_PLAYER_NAME } : e));
+}
+
 const ANONYMOUS = new Set(["", "anonymous", "anonimo", "unknown"]);
 const playerSet = (names) => new Set(names.map(slug).filter((n) => !ANONYMOUS.has(n)));
 
@@ -176,8 +186,9 @@ async function main() {
     let replaced = 0;
     const skipped = [];
     const missingCodes = new Set();
+    const hiddenSlugs = new Set((await prisma.hiddenPlayer.findMany({ select: { slug: true } })).map((h) => h.slug));
     for (const ev of data.events) {
-      const prepared = ev.entries.map((e) => ({ ...e, ...snapshotItems(e.main, printByCode) }));
+      const prepared = maskHiddenPlayers(ev.entries, hiddenSlugs).map((e) => ({ ...e, ...snapshotItems(e.main, printByCode) }));
       for (const e of prepared) for (const c of e.missing) missingCodes.add(c);
       let existing = await prisma.tournament.findFirst({ where: { sourceUrl: ev.sourceUrl }, select: { id: true } });
       if (!existing && ev.date) {
