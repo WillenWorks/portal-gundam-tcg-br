@@ -144,7 +144,8 @@ export const defaultComplementGenerator: ComplementGenerator = async (prompt) =>
   const claudeKey = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (claudeKey) {
     try {
-      const model = process.env.INSTRUCTOR_CLAUDE_MODEL?.trim() || "claude-opus-5-5";
+      // mesmo modelo das legendas (CLAUDE_SOCIAL_MODEL); INSTRUCTOR_CLAUDE_MODEL troca só o da Mesa
+      const model = process.env.INSTRUCTOR_CLAUDE_MODEL?.trim() || (await import("./socialPublisherService.ts")).CLAUDE_SOCIAL_MODEL;
       const client = new Anthropic({ apiKey: claudeKey, timeout: 90_000, maxRetries: 1 });
       const response = await client.beta.messages.parse({
         model,
