@@ -168,10 +168,11 @@ describe("registerHtmlPages: endereço que mudou de lugar", () => {
 
 // --- Evento (dados estruturados) da página do torneio
 describe("tournamentEventJsonLd", () => {
+  const antes = new Date("2026-11-01T12:00:00Z");
   const base = { id: "t1", name: "Regional SP", organizer: "Loja X", city: "São Paulo", country: "BR", dateStart: new Date("2026-11-20T00:00:00Z"), dateEnd: null };
 
   it("traz os campos que o Search Console pedia: image, endDate, eventStatus, url", () => {
-    const [ev] = tournamentEventJsonLd(base, "Resultados");
+    const [ev] = tournamentEventJsonLd(base, "Resultados", antes);
     expect(ev["@type"]).toBe("Event");
     expect(ev.url).toBe("https://anaheimhub.com/torneios/t1");
     expect(ev.image).toEqual(["https://anaheimhub.com/og-default.jpg"]);
@@ -185,14 +186,20 @@ describe("tournamentEventJsonLd", () => {
   });
 
   it("usa a data final do cadastro, e ignora uma anterior ao início", () => {
-    const [ev] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-21T00:00:00Z") }, "x");
+    const [ev] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-21T00:00:00Z") }, "x", antes);
     expect(ev.endDate).toBe("2026-11-21T00:00:00.000Z");
-    const [torto] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-19T00:00:00Z") }, "x");
+    const [torto] = tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-19T00:00:00Z") }, "x", antes);
     expect(torto.endDate).toBe("2026-11-20T00:00:00.000Z");
   });
 
   it("sem data ou sem cidade (campos obrigatórios), a página sai sem o Evento", () => {
-    expect(tournamentEventJsonLd({ ...base, dateStart: null }, "x")).toEqual([]);
-    expect(tournamentEventJsonLd({ ...base, city: null }, "x")).toEqual([]);
+    expect(tournamentEventJsonLd({ ...base, dateStart: null }, "x", antes)).toEqual([]);
+    expect(tournamentEventJsonLd({ ...base, city: null }, "x", antes)).toEqual([]);
+  });
+
+  it("torneio que já terminou sai sem o Evento (o Google só mostra evento futuro)", () => {
+    expect(tournamentEventJsonLd(base, "x", new Date("2026-11-21T12:00:00Z"))).toHaveLength(1); // dia seguinte, ainda na folga
+    expect(tournamentEventJsonLd(base, "x", new Date("2026-11-22T12:00:00Z"))).toEqual([]);
+    expect(tournamentEventJsonLd({ ...base, dateEnd: new Date("2026-11-23T00:00:00Z") }, "x", new Date("2026-11-22T12:00:00Z"))).toHaveLength(1);
   });
 });
