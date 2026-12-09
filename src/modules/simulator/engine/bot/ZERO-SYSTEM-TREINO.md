@@ -42,9 +42,10 @@ partida do fit. Portão: rede × heurística normal, assentos alternados.
 ## Critérios
 
 - **Aprovação de rodada**: IC95 > 50% e taxa ≥ 52% contra a heurística normal.
-- **Meta da onda ("ganho considerável")**: **≥ 65%** no geral (limite inferior do IC95 > 62%) **e ganho
-  significativo em todo deck**: o deck vence mais pilotado pela rede do que pilotado pela heurística contra a rede
-  (IC95 inferior do ganho > 0, sem espelhos). O `report` calcula isso (`metaOnda`). Só então passar à próxima onda.
+- **Meta da onda ("ganho considerável")**: **≥ 65%** no geral (limite inferior do IC95 > 62%) **e nenhum deck com
+  perda significativa**: nenhum deck vence menos pilotado pela rede do que pilotado pelo Normal contra a rede (IC95
+  superior do ganho < 0, sem espelhos). O `report` calcula isso (`decksComPerda`, `metaOnda`). Só então passar à
+  próxima onda. Até 07/12 exigia ganho significativo em todo deck (ver "Critério novo e r9 no motor atual").
   - Decidido em 05/12/2026, no lugar de "todo deck acima de 45%": esse corte media a força da lista, não a jogada —
     o azul-verde GD01-024 v2 (3 listas, muitas 2-cópias) vence só 24% pilotado pela heurística; com a rede, 35–46%.
 - **Parada por platô**: duas rodadas seguidas subindo < 1 ponto → parar e mudar a estrutura (rede maior, olhar 2
@@ -263,6 +264,38 @@ Empate no portão e regressão na régua: **fica a r9**. Volta o foco para a ré
   +0,7 ±2,0 (Nu +2,9; Academy −1,8/−0,4/+2,2), GD04 −0,6 ±2,9 (Blue/White Academy −5,0 ±5,0, no limite do ruído).
   Sem perda: os efeitos que pagam com EX ou criam EX entram na conta do planejador.
 - O 1º jogador ainda vence ~58%. Pode ser vantagem real do GD01 (atacar primeiro) — não há mais o que medir aqui.
+- r9 contra o Normal com o EX: **63,1% (61,4–64,8)**, nenhum deck com perda, 23/27 com ganho (antes 62,4%).
+- Minerador nas 600 derrotas da r9 (8 continuações por escolha, `wave-local/GD01-r9-ex0812/mine`): o Normal vira
+  108; 840 divergências, 121 candidatas. Sem padrão sistemático: 28 "baixa X em vez de Y", 16 "ataca antes de
+  baixar" (heterogêneas), 13 escolha de atacante/alvo, 13 "encerra o turno" (3 guardando o EX onde o Normal pareava
+  Piloto de custo 1), 7 bloqueios (4 chump com Zowort onde o Normal deixava passar). EX equilibrado: a jogada do
+  Normal gasta o EX e a da r9 não em 9; o contrário em 6. As continuações são quase determinísticas (0/8 × 8/8
+  é comum): a candidata diz que a troca virou *aquela* partida, não que a regra vale em geral.
+
+### Rodada 11 (08–09/12) — motor de hoje (mulligan novo, EX na avaliação)
+
+Rede r9 ajustada com self-play no motor atual, mesma config da r10 mais `--mulligan-anchor`, seed 7945; fit com
+dados r11 + r10 (7,5 M amostras, val 0,6006 → 0,5988). Self-play 8h36. **Atenção:** o fit precisa de
+`$env:SIM_TRAINER_TF_DIR="$HOME\tfn"; $env:SIM_TRAINER_TF_BACKEND="node"`; sem elas cai no puro-JS (~45 min por
+época) — retomado com `--from=fit`.
+
+| Rede | × Normal (com EX) | Decks com ganho | Régua (44) |
+|---|---|---|---|
+| r9 | 63,1% (61,4–64,8) | 23/27 | 100% |
+| r11 | 63,8% (62,1–65,5) | 25/27 | 95% (erra `escudo-sem-proposito-entrega-unit` e `token-em-campo`) |
+
+Pareado (mesmas 3024 partidas): r11 − r9 = +0,8 ±1,5 (282 viradas a favor, 259 contra) — empate. Com a regressão
+na régua, **fica a r9**. Segunda rodada seguida de self-play sem ganho: o self-play a partir da r9 está no platô.
+
+Média dos pesos r9/r11 (0,5/0,5; "model soup" — a r11 parte da r9, mesma arquitetura), `wave-local/GD01-soup50`:
+**63,7% (62,0–65,4)**, 25/27 decks com ganho, 0 com perda, **régua 100%**. Pareado: soup − r9 = +0,7 ±1,35;
+soup − r11 = −0,1 ±1,4. Mesmo ganho (dentro do ruído) da r11 sem a regressão na régua: **campeã atual**
+(decisão do dono do projeto, 09/12; pesos só locais).
+
+Conferência com a meta da onda (`wave-report.json` da soup): taxa 63,72% < 65% ✗; IC inferior 62,01% > 62% ✓
+(no limite); decks com perda 0 ✓ → **meta não batida**, falta ~1,3 ponto no geral. r10 e r11 subiram < 1 ponto
+cada: a regra de **parada por platô** vale — próxima melhora por estrutura (features, busca), não por mais rodadas
+iguais.
 
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
