@@ -1060,7 +1060,7 @@ export type SimulatorMatchState = ({ seated: false } & SimulatorMatchSummary) | 
 export type SimulatorQueueStatus = { queued: boolean; matched: boolean; matchId?: string; seat?: PlayerId };
 
 /** Dificuldade do bot no modo treino solo (docs/44 Fase 2 §4.2). */
-export type SimulatorTrainingLevel = "facil" | "normal" | "dificil";
+export type SimulatorTrainingLevel = "facil" | "normal" | "dificil" | "zero_system";
 
 // --- ZERO SYSTEM — Telemetria, Copilot & Terminal Tático (docs/54, docs/55) ---
 export type PilotPersonaId = "amuro" | "char" | "heero" | "analyst" | "adaptive";
