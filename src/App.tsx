@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Router, Route, Switch, useLocation, Redirect } from "wouter";
-import { applyPageMeta, routeMetaFor, HOME_SECTIONS } from "@/lib/pageMeta";
+import { applyPageMeta, routeMetaFor, serverMarkedNoindex, HOME_SECTIONS } from "@/lib/pageMeta";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { FactionProvider } from "@/contexts/FactionContext";
@@ -63,6 +63,9 @@ const SimulatorAuthoringPage = lazy(() => import("@/pages/admin/SimulatorAuthori
 // CMS de Artigos (Módulo Editorial) -- "articles" é 1 segmento, então precisa vir ANTES de
 // /admin/:section no Switch (senão o AdminPage monolítico "ganha" a rota, ver comentário acima).
 const AdminArticlesPage = lazy(() => import("@/pages/admin/AdminArticlesPage"));
+const AdminPrivacyPage = lazy(() => import("@/pages/admin/AdminPrivacyPage"));
+const AdminInstructorDeskPage = lazy(() => import("@/pages/admin/AdminInstructorDeskPage"));
+const PlayerPrivacyRequestPage = lazy(() => import("@/pages/privacy/PlayerPrivacyRequestPage"));
 const LgsTvDisplayPage = lazy(() => import("@/pages/tournaments/LgsTvDisplayPage"));
 const EventCheckinPage = lazy(() => import("@/pages/tournaments/EventCheckinPage"));
 const ZeroTerminalPage = lazy(() => import("@/pages/ZeroTerminalPage"));
@@ -130,7 +133,7 @@ function RouteMeta() {
     const meta = routeMetaFor(location);
     applyPageMeta(meta);
     // login, painel, ferramentas logadas: sem anúncio (a 404 pausa por conta própria em NotFound)
-    setAdRequestsPaused(Boolean(meta.noindex));
+    setAdRequestsPaused(Boolean(meta.noindex) || serverMarkedNoindex(location));
   }, [location]);
   return null;
 }
@@ -147,6 +150,7 @@ function AppRouter() {
         <Route path="/recuperar-senha">{() => <LazyRoute label="Recuperar senha"><ForgotPasswordPage /></LazyRoute>}</Route>
         <Route path="/redefinir-senha">{() => <LazyRoute label="Redefinir senha"><ResetPasswordPage /></LazyRoute>}</Route>
         <Route path="/confirmar-email">{() => <LazyRoute label="Confirmar e-mail"><VerifyEmailPage /></LazyRoute>}</Route>
+        <Route path="/privacidade/ocultar-perfil">{() => <LazyRoute label="Ocultar meu nome"><PlayerPrivacyRequestPage /></LazyRoute>}</Route>
         <Route path="/privacidade">{() => <LazyRoute label="Política de Privacidade"><PrivacyPage /></LazyRoute>}</Route>
         <Route path="/termos">{() => <LazyRoute label="Termos de Uso"><TermsPage /></LazyRoute>}</Route>
         <Route path="/sobre">{() => <LazyRoute label="Sobre"><AboutPage /></LazyRoute>}</Route>
@@ -277,6 +281,8 @@ function AppRouter() {
         <Route path="/u/:username" component={PublicProfilePage} />
         <Route path="/admin/simulador/cobertura">{() => <RequireAuth adminOnly><LazyRoute label="Cobertura de efeitos"><SimulatorCoveragePage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/simulador/autoria">{() => <RequireAuth adminOnly><LazyRoute label="RAG de autoria"><SimulatorAuthoringPage /></LazyRoute></RequireAuth>}</Route>
+        <Route path="/admin/mesa">{() => <RequireAuth adminOnly><LazyRoute label="Mesa do instrutor"><AdminInstructorDeskPage /></LazyRoute></RequireAuth>}</Route>
+        <Route path="/admin/privacidade">{() => <RequireAuth adminOnly><LazyRoute label="Privacidade (LGPD)"><AdminPrivacyPage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/articles">{() => <RequireAuth adminOnly><LazyRoute label="Artigos"><AdminArticlesPage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin/dashboard">{() => <RequireAuth adminOnly><LazyRoute label="Dashboard Geral"><AdminDashboardPage /></LazyRoute></RequireAuth>}</Route>
         <Route path="/admin">{() => <RequireAuth adminOnly><LazyRoute label="Dashboard Geral"><AdminDashboardPage /></LazyRoute></RequireAuth>}</Route>

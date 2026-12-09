@@ -9,6 +9,7 @@ import { useSiteLanguage } from "@/i18n/siteLanguage";
 import { api, type ApiSupporter } from "@/lib/api";
 import { SUPPORT_MONTHLY_COST } from "@/lib/supportContent";
 import { DISCORD_URL, INSTAGRAM_URL } from "@/lib/supportLinks";
+import { trackEvent } from "@/lib/consent";
 
 /** Quantos nomes do mural aparecem na faixa da home (o mural já vem por patente, mais alta primeiro). */
 const HOME_NAMES = 6;
@@ -19,7 +20,7 @@ function SupportLinks({ compact = false }: { compact?: boolean }) {
   const box = compact ? "" : " border px-4 py-2";
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Link href="/apoie" className={`${base}${box} ${compact ? "text-primary hover:text-primary/80" : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"}`}>
+      <Link href="/apoie" onClick={() => trackEvent("support_click", { place: compact ? "artigo" : "home", target: "apoie" })} className={`${base}${box} ${compact ? "text-primary hover:text-primary/80" : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"}`}>
         <HeartHandshake className="size-3.5" />
         {tr("Apoiar", "Support")}
       </Link>

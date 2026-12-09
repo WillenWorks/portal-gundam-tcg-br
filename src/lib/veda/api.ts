@@ -75,9 +75,40 @@ function buildQueryString(params?: Record<string, string | number | boolean | nu
   return qs ? `?${qs}` : "";
 }
 
+/** Falhas passageiras: vale tentar de novo antes de mostrar erro (o robô do Google abre muitas páginas seguidas
+ *  e cai no limite de pedidos da API; uma tela de erro nessa hora vira "soft 404" no Search Console). */
+const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+const RETRY_DELAYS_MS = [700, 1800];
+const MAX_RETRY_AFTER_MS = 4000;
+
+function retryDelay(res: Response | null, attempt: number): number {
+  const header = res?.headers?.get?.("Retry-After");
+  const seconds = header ? Number(header) : NaN;
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+  return RETRY_DELAYS_MS[attempt] ?? RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function fetchWithRetry(url: string, init: RequestInit, fetchImpl: typeof fetch = fetch): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= RETRY_DELAYS_MS.length;
+    let res: Response;
+    try {
+      res = await fetchImpl(url, init);
+    } catch (err) {
+      if (last) throw err;
+      await sleep(retryDelay(null, attempt));
+      continue;
+    }
+    if (!RETRYABLE_STATUS.has(res.status) || last) return res;
+    await sleep(retryDelay(res, attempt));
+  }
+}
+
 async function fetchVeda<T>(path: string, searchParams?: Record<string, any>): Promise<T> {
   const url = `${API_BASE_URL}${path}${buildQueryString(searchParams)}`;
-  const res = await fetch(url, {
+  const res = await fetchWithRetry(url, {
     method: "GET",
     headers: {
       Accept: "application/json",

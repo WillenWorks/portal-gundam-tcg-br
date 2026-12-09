@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient, SocialPostStatus, SocialPostType, type SocialMediaPost } from "@prisma/client";
+import { instagramShortLink } from "../routes/instagramLinkRoutes.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { GoogleGenAI } from "@google/genai";
@@ -88,6 +89,8 @@ export interface GeneratePostInput {
   slotKey?: string;
   /** resumo de spoilers do Discord (tipo SPOILER_DIGEST, ver spoilerService.ts) */
   spoilerDigestId?: string;
+  /** formato reserva da agenda quando o do dia não tem material (ex.: nenhum spoiler novo) */
+  fallbackType?: SocialPostType;
 }
 
 export interface GeneratedPostContent {
@@ -126,7 +129,7 @@ export type SocialCard = {
   tournamentUsage?: TournamentCardUsage | null;
 };
 
-const CARD_TYPE_PT: Record<string, string> = {
+export const CARD_TYPE_PT: Record<string, string> = {
   UNIT: "Unidade",
   PILOT: "Piloto",
   COMMAND: "Comando",
@@ -147,13 +150,13 @@ const colorPt = (color: string | null | undefined) =>
     .join(" e ");
 
 /** Abertura comum dos prompts de legenda (quem escreve e para quem). */
-const SOCIAL_INTRO = `Você escreve os posts do Instagram do Anaheim Hub (anaheimhub.com), um portal brasileiro feito por fãs do Gundam Card Game (Bandai). O portal não é oficial nem ligado à Bandai.`;
+export const SOCIAL_INTRO = `Você escreve os posts do Instagram do Anaheim Hub (anaheimhub.com), um portal brasileiro feito por fãs do Gundam Card Game (Bandai). O portal não é oficial nem ligado à Bandai.`;
 
 /** A legenda é cortada no feed depois de ~125 caracteres ("… mais"): o gancho precisa caber ali. */
-const HOOK_RULE = "A primeira linha da legenda é o gancho e cabe em até 125 caracteres (é o que aparece antes do \"mais\" no feed).";
+export const HOOK_RULE = "A primeira linha da legenda é o gancho e cabe em até 125 caracteres (é o que aparece antes do \"mais\" no feed).";
 
 /** Formato da resposta pedido a todas as IAs. */
-const JSON_ANSWER = `Responda APENAS com JSON válido:
+export const JSON_ANSWER = `Responda APENAS com JSON válido:
 {"title": "...", "hook": "...", "strategy": "...", "cta": "...", "hashtags": ["..."], "fullCaption": "..."}`;
 
 /** Código de carta aceito (ex.: GD01-001, ST03-012, GD02-001_p1). */
@@ -804,6 +807,9 @@ export function reelVideoUrlOf(post: { mediaUrls?: string[] | null; metadata?: s
 }
 
 export type DiscordNoticeKind = "draft" | "approved" | "rejected" | "published" | "failed";
+// mesmos conjuntos de instructorDesk.ts (repetidos aqui para o aviso do Discord não depender de import dinâmico)
+const INSTRUCTOR_TYPE_NAMES = new Set<string>(["PILOT_MANUAL", "ACADEMY", "SPOILER_ANALYSIS"]);
+const SILENT_TYPE_NAMES = new Set<string>(["TOURNAMENT_REPORT", "DECK_FEATURE", "CARD_SPOTLIGHT", "META_INSIGHT", "TEST_REPORT"]);
 type DiscordNoticePost = { id: string; title: string | null; caption: string; imageUrl: string | null; type: string; scheduledFor?: Date | null; mediaUrls?: string[]; metadata?: string | null };
 
 const DISCORD_HEADERS: Record<DiscordNoticeKind, string> = {
@@ -819,8 +825,14 @@ export function buildDiscordSocialPayload(post: DiscordNoticePost, publicUrl: st
   const adminLink = `${publicUrl}/admin#social`;
   const absoluteImageUrl = post.imageUrl ? `${publicUrl}${post.imageUrl}` : undefined;
   const slot = post.scheduledFor ? ` · sai ${formatSlot(post.scheduledFor)} (Brasília)` : "";
+  const deskPost = INSTRUCTOR_TYPE_NAMES.has(post.type);
+  const silent = SILENT_TYPE_NAMES.has(post.type) && Boolean(post.scheduledFor) && process.env.SOCIAL_SILENT_APPROVAL !== "false";
   const status: Record<DiscordNoticeKind, string> = {
-    draft: `🟡 Aguardando aprovação${slot}`,
+    draft: deskPost
+      ? `✍️ Esperando as suas dicas na Mesa do instrutor${slot} · [Abrir a Mesa](${publicUrl}/admin/mesa)`
+      : silent
+        ? `🟡 Só dados: sai sozinho${slot} se ninguém descartar`
+        : `🟡 Aguardando aprovação${slot}`,
     approved: `🟢 Aprovado${slot}`,
     rejected: "⚫ Descartado",
     published: "🟢 Publicado",
@@ -872,7 +884,8 @@ export async function sendDiscordSocialNotification(
   const fetchFn = deps.fetchFn ?? fetch;
   const payload = buildDiscordSocialPayload(post, publicUrl, kind, extra);
 
-  if (bot && kind === "draft" && (await postBotMessage(bot, { ...payload, components: socialButtons(post.id) }, fetchFn))) return "sent";
+  const deskUrl = INSTRUCTOR_TYPE_NAMES.has(post.type) ? `${publicUrl}/admin/mesa` : undefined;
+  if (bot && kind === "draft" && (await postBotMessage(bot, { ...payload, components: socialButtons(post.id, { deskUrl }) }, fetchFn))) return "sent";
 
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
   if (webhookUrl && /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\//.test(webhookUrl)) {
@@ -908,6 +921,8 @@ export type DraftContent = {
   altTexts?: string[];
   /** dados de renderização de Reel quando o rascunho é uma animação em vídeo MP4 */
   reelCard?: ReelCardInput;
+  /** Reel de dados (server/services/dataReel.ts): barras animadas no lugar do carrossel, que fica de reserva */
+  dataReel?: import("./dataReel.ts").DataReelInput;
   /** dados de renderização do Story companheiro (9:16 MP4) que sai junto com o post de carta */
   storyCard?: ReelCardInput;
   /** dados de renderização do Story companheiro (9:16 MP4) que sai junto com o post de artigo */
@@ -923,7 +938,7 @@ export type DraftContent = {
  * Desenha os slides em JPEG. Sem navegador no servidor (ou falha ao desenhar a capa) o post fica sem imagem, em vez de
  * apontar para um arquivo que não existe; slide do meio que falhar só sai do carrossel.
  */
-async function renderDraftSlides(fileStem: string, slides: string[]): Promise<string[]> {
+export async function renderDraftSlides(fileStem: string, slides: string[]): Promise<string[]> {
   const stamp = Date.now();
   const names = slides.map((_, i) => `social-${safeFileStem(fileStem)}-${stamp}${i ? `-${i + 1}` : ""}.jpg`);
   let done: boolean[];
@@ -952,6 +967,22 @@ async function renderDraftReel(fileStem: string, card: ReelCardInput): Promise<{
   } catch (err) {
     console.warn("[socialPublisher] Aviso ao renderizar Reel Playwright:", err instanceof Error ? err.message : err);
     return { coverUrl: null, videoUrl: null };
+  }
+}
+
+/** Reel de dados (barras animadas, quadro a quadro + ffmpeg). Falhou ou sem ffmpeg: null, e o post sai em carrossel. */
+async function renderDraftDataReel(fileStem: string, input: import("./dataReel.ts").DataReelInput): Promise<{ coverUrl: string | null; videoUrl: string | null } | null> {
+  const stamp = Date.now();
+  const stem = safeFileStem(fileStem);
+  const coverName = `social-${stem}-${stamp}-dados-cover.jpg`;
+  const videoName = `social-${stem}-${stamp}-dados.mp4`;
+  try {
+    const { renderDataReel } = await import("./dataReel.ts");
+    const { videoOk, coverOk } = await renderDataReel(input, path.join(socialUploadDir(), videoName), path.join(socialUploadDir(), coverName));
+    return { coverUrl: coverOk ? `/uploads/social/${coverName}` : null, videoUrl: videoOk ? `/uploads/social/${videoName}` : null };
+  } catch (err) {
+    console.warn("[socialPublisher] Aviso ao renderizar Reel de dados:", err instanceof Error ? err.message : err);
+    return null;
   }
 }
 
@@ -1222,7 +1253,7 @@ export async function draftCardRevealReel(prisma: PrismaClient, input: GenerateP
 const TOURNAMENT_HASHTAGS = ["TorneioGundam", "GundamCardGame", "GundamBrasil", "TCGBrasil", "AnaheimHub"];
 
 /** Regras comuns a todos os prompts de legenda. */
-const CAPTION_RULES = `Regras:
+export const CAPTION_RULES = `Regras:
 1. Português do Brasil, tom de jogador experiente falando com outros jogadores.
 2. Não traduza nomes de cartas, arquétipos, personagens nem palavras-chave do jogo.
 3. Use SOMENTE os dados acima. Não invente números, resultados, jogadores, lojas nem afirmações sobre o "meta".
@@ -1299,15 +1330,29 @@ export async function draftTournamentReport(prisma: PrismaClient, input: Generat
     const card = await draftCardSpotlight(prisma, { ...input, cardCode: undefined });
     return { ...card, notice: `ℹ️ Nenhum torneio no Brasil entre ${dayMonth(range.from)} e ${dayMonth(range.to)}: o post de hoje virou carta do dia.` };
   }
-  const total = report.featured.length + 2;
+  const hasPie = report.mostPlayed.length >= 2;
+  const total = report.featured.length + 2 + (hasPie ? 1 : 0);
   const pager = (i: number) => `${i}/${total}`;
   const count = reportTournamentCount(report);
+  // Últimas Notícias: pizza com os decks mais jogados da semana (só com 2+ arquétipos informados)
+  const pie = hasPie
+    ? (await import("./seriesSlides.ts")).pieSlideHtml({
+        badge: "ÚLTIMAS NOTÍCIAS",
+        section: "Decks da semana",
+        title: "O que foi jogado",
+        subtitle: `Listas com arquétipo informado · ${dayMonth(report.from)} a ${dayMonth(report.to)}`,
+        slices: (await import("./socialSeries.ts")).weeklyDeckSlices(report.mostPlayed),
+        cta: "Resultados completos em anaheimhub.com/torneios",
+        pager: pager(total - 1),
+      })
+    : null;
   const altTexts = [
     `Resultados dos torneios de Gundam Card Game no Brasil (${dayMonth(report.from)} a ${dayMonth(report.to)}): ${count} torneios e ${report.totalPlayers} jogadores — Anaheim Hub`,
     ...report.featured.map((t) => {
       const champ = championOf(t);
       return `Top 4 do torneio de Gundam Card Game em ${t.store ?? t.event} (${t.city ?? "Brasil"}) — campeão ${champ?.player ?? "não informado"}${champ?.archetype ? ` com ${champ.archetype.name}` : ""} — Anaheim Hub`;
     }),
+    ...(hasPie ? [`Gráfico de pizza com os decks mais jogados nos torneios do Brasil (${dayMonth(report.from)} a ${dayMonth(report.to)}) — Anaheim Hub`] : []),
     `Resumo semanal do metagame brasileiro de Gundam Card Game (${dayMonth(report.from)} a ${dayMonth(report.to)}): arquétipos campeões e mais jogados — Anaheim Hub`,
   ];
   const prompt = tournamentPrompt(report, input.customTopic);
@@ -1316,7 +1361,12 @@ export async function draftTournamentReport(prisma: PrismaClient, input: Generat
     type: SocialPostType.TOURNAMENT_REPORT,
     content: { ...content, hashtags: TOURNAMENT_HASHTAGS, fullCaption: withHashtags(content.fullCaption, TOURNAMENT_HASHTAGS) },
     fileStem: `torneios-${range.from}`,
-    slides: [tournamentCoverHtml(report, pager(1)), ...report.featured.map((t, i) => tournamentSlideHtml(t, pager(i + 2))), tournamentClosingHtml(report, pager(total))],
+    slides: [
+      tournamentCoverHtml(report, pager(1)),
+      ...report.featured.map((t, i) => tournamentSlideHtml(t, pager(i + 2))),
+      ...(pie ? [pie] : []),
+      tournamentClosingHtml(report, pager(total)),
+    ],
     altTexts,
     metadata: { weekStart: range.from, weekEnd: range.to, tournamentIds: [...report.featured, ...report.others].map((t) => t.id), altTexts, ...meta },
   };
@@ -1435,7 +1485,8 @@ function absoluteUrl(url: string | null, base: string): string {
   return url.startsWith("/") ? `${base.replace(/\/+$/, "")}${url}` : "";
 }
 
-const articleUrl = (article: SocialArticle, base: string) => `${base.replace(/^https?:\/\//, "").replace(/\/+$/, "")}/articles/${article.slug}`;
+/** Endereço curto do artigo na legenda e no story (anaheimhub.com/ig/<slug>): o servidor redireciona com as UTMs. */
+const articleUrl = (article: SocialArticle, base: string) => instagramShortLink(base, article.slug);
 
 /** O endereço do artigo precisa estar na legenda; se a IA esquecer, entra antes do bloco final de hashtags. */
 export function ensureArticleLink(caption: string, link: string): string {
@@ -1538,8 +1589,27 @@ export async function queueArticleSocialDraft(prisma: PrismaClient, articleId: s
   return true;
 }
 
+const SERIES_LABEL: Record<string, string> = {
+  CARD_SPOTLIGHT: "carta da semana",
+  META_INSIGHT: "Boletim do Meta",
+  DECK_FEATURE: "deck em destaque",
+  TEST_REPORT: "Relatório de Teste",
+};
+
 async function buildDraft(prisma: PrismaClient, input: GeneratePostInput): Promise<DraftContent> {
   if (input.reel) return draftCardRevealReel(prisma, input);
+  // séries novas (Manual do Piloto, Academia, spoiler analisado, Boletim do Meta, Zero System): server/services/socialSeries.ts
+  const series = await import("./socialSeries.ts");
+  const drafter = input.type ? series.SERIES_DRAFTERS[input.type] : undefined;
+  if (drafter) {
+    try {
+      return await drafter(prisma, input);
+    } catch (err) {
+      if (!(err instanceof series.NoMaterialError) || !input.fallbackType) throw err;
+      const draft = await buildDraft(prisma, { ...input, type: input.fallbackType, fallbackType: undefined });
+      return { ...draft, notice: `ℹ️ ${err.message} O post de hoje virou ${SERIES_LABEL[input.fallbackType] ?? input.fallbackType}.` };
+    }
+  }
   if (input.type === SocialPostType.ARTICLE) return draftArticlePost(prisma, input);
   if (input.type === SocialPostType.SPOILER_DIGEST) return (await import("./spoilerSocial.ts")).draftSpoilerDigest(prisma, input);
   if (input.type === SocialPostType.TOURNAMENT_REPORT) return draftTournamentReport(prisma, input);
@@ -1557,11 +1627,16 @@ export async function createSocialPostDraft(prisma: PrismaClient, input: Generat
   let mediaUrls: string[];
   let extraMeta: Record<string, unknown> = {};
 
+  const dataReel = draft.dataReel && !draft.reelCard ? await renderDraftDataReel(draft.fileStem, draft.dataReel) : null;
   if (draft.reelCard) {
     const rendered = await renderDraftReel(draft.fileStem, draft.reelCard);
     imageUrl = rendered.coverUrl;
     mediaUrls = rendered.videoUrl ? [rendered.videoUrl] : [];
     extraMeta = { mediaKind: "REEL", videoUrl: rendered.videoUrl };
+  } else if (dataReel?.videoUrl && dataReel.coverUrl) {
+    imageUrl = dataReel.coverUrl;
+    mediaUrls = [dataReel.videoUrl];
+    extraMeta = { mediaKind: "REEL", videoUrl: dataReel.videoUrl, dataReel: true };
   } else {
     const renderedSlides = await renderDraftSlides(draft.fileStem, draft.slides);
     imageUrl = renderedSlides[0] ?? null;
@@ -1989,6 +2064,11 @@ export async function approveSocialPost(
   const problems = captionProblems(caption);
   if (problems.length) throw new SocialActionError(problems.join(" "), 400);
   if (missingAdDisclosure(existing.type, caption)) throw new SocialActionError("Post de afiliado precisa estar identificado como publicidade (ex.: #publi) — regra do CONAR.", 400);
+  // Mesa do instrutor: post de análise só sai com as dicas da equipe, aprovadas no site (o botão do Discord não serve)
+  const desk = await import("./instructorDesk.ts");
+  if (desk.needsInstructor(existing.type) && !existing.instructorText?.trim()) {
+    throw new SocialActionError(`Post de análise: escreva as dicas de jogadas na Mesa do instrutor (${socialPublicAppUrl()}/admin/mesa) e aprove por lá.`, 409);
+  }
 
   // Aplica ajustes de Story companheiro no mesmo passo atômico
   if (typeof edits.storyEnabled === "boolean" || typeof edits.storyTitle === "string") {
@@ -2001,9 +2081,23 @@ export async function approveSocialPost(
   // resumo de spoilers: o mesmo clique publica o artigo e ativa as cartas prévia no site, com ou sem Instagram
   if (existing.type === SocialPostType.SPOILER_DIGEST) await (await import("./spoilerService.ts")).publishSpoilerDigestSite(prisma, existing);
 
+  // todo post vai também para o site, como artigo mais completo; o endereço entra na legenda se couber
+  let finalCaption = caption;
+  const article = await (await import("./socialArticle.ts"))
+    .syncSocialArticle(prisma, { ...existing, title: edits.title ?? existing.title, caption })
+    .catch((err) => {
+      console.warn("[socialPublisher] artigo do site não foi criado:", err instanceof Error ? err.message : err);
+      return null;
+    });
+  if (article) {
+    // endereço curto e digitável; o servidor redireciona para o artigo com as UTMs do Instagram
+    const withLink = ensureArticleLink(caption, instagramShortLink(socialPublicAppUrl(), article.slug));
+    if (!captionProblems(withLink).length) finalCaption = withLink;
+  }
+
   const approved = await prisma.socialMediaPost.update({
     where: { id },
-    data: { title: edits.title, caption, status: SocialPostStatus.APPROVED, approvedAt: new Date(), publishError: null, rejectedReason: null },
+    data: { title: edits.title, caption: finalCaption, status: SocialPostStatus.APPROVED, approvedAt: new Date(), publishError: null, rejectedReason: null },
   });
   const due = !approved.scheduledFor || approved.scheduledFor.getTime() <= Date.now();
   const instagramReady = deps.instagramReady ?? Boolean(readInstagramConfig());

@@ -2,6 +2,7 @@
  * Documentos do assistente de regras: rulings gerais, FAQ oficial por carta, verbetes do glossário de keywords e
  * (sob demanda) o texto da carta citada. Em produção vêm do banco; nos testes e na avaliação, de `data/`.
  */
+import { cardPath } from "../../src/lib/cardPath.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { ALL_KEYWORDS } from "../../src/i18n/keywords.ts";
@@ -93,7 +94,7 @@ export function cardTextDoc(card: { code: string; nameEn: string; namePt: string
     answerPt: effect,
     cardCode: card.code,
     cardName: name,
-    href: `/cards/${card.code}`,
+    href: cardPath(card),
   };
 }
 

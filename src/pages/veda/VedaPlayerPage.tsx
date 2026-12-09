@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { VedaShell } from "@/components/veda/VedaShell";
 import { VedaArchetypeBadge } from "@/components/veda/VedaArchetypeBadge";
 import { VedaPlacementBadge } from "@/components/veda/VedaPlacementBadge";
-import { VedaErrorView, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { VedaLoadFailure, VedaLoadingView } from "@/components/veda/VedaStateViews";
+import { getSsrSnapshot } from "@/lib/ssrSnapshot";
 import { vedaApi } from "@/lib/veda/api";
 import { usePageMeta, type PageMeta } from "@/lib/pageMeta";
 import { isNotFoundError, playerIsIndexable } from "@/lib/seoRules";
@@ -39,6 +40,7 @@ export default function VedaPlayerPage() {
   const [player, setPlayer] = useState<VedaPlayer | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<string>("");
   // Metadados a partir da carreira inteira (sem filtro de temporada), igual ao HTML do servidor. Erro que não é 404
   // (rede, 429, 5xx) não mexe na meta robots: um noindex por falha passageira tiraria o perfil do Google.
@@ -49,6 +51,7 @@ export default function VedaPlayerPage() {
     if (!playerSlug) return;
     setLoading(true);
     setError(null);
+    setNotFound(false);
     try {
       const result = await vedaApi.getPlayer(playerSlug, {
         season: selectedSeason || undefined,
@@ -62,6 +65,7 @@ export default function VedaPlayerPage() {
         });
       }
     } catch (err: any) {
+      setNotFound(isNotFoundError(err));
       if (isNotFoundError(err)) setMeta({ title: "Jogador não encontrado", noindex: true });
       setError(err?.message || "Jogador não encontrado.");
     } finally {
@@ -94,13 +98,15 @@ export default function VedaPlayerPage() {
       <VedaShell
         breadcrumbs={[
           { label: "Torneios", href: "/torneios" },
-          { label: "Jogador não encontrado" },
+          { label: notFound ? "Jogador não encontrado" : "Falha ao carregar" },
         ]}
       >
-        <VedaErrorView
-          title="Jogador não encontrado"
-          error={error || "Não há registros de torneios para o identificador informado."}
+        <VedaLoadFailure
+          notFound={notFound}
+          notFoundTitle="Jogador não encontrado"
+          notFoundMessage="Não há registros de torneios para o identificador informado."
           onRetry={loadPlayerData}
+          snapshotHtml={getSsrSnapshot()}
         />
         <div className="pt-4 flex justify-center">
           <Button variant="outline" asChild className="rounded-none font-mono text-xs uppercase">
@@ -322,6 +328,16 @@ export default function VedaPlayerPage() {
             </div>
           )}
         </div>
+        <p className="mt-6 text-xs text-slate-500">
+          Os resultados vêm das listas públicas dos organizadores de cada torneio.{" "}
+          <Link
+            href={`/privacidade/ocultar-perfil?jogador=${encodeURIComponent(playerSlug)}`}
+            className="text-primary underline-offset-2 hover:underline"
+          >
+            Este perfil é seu? Peça para ocultar seu nome
+          </Link>
+          .
+        </p>
       </div>
     </VedaShell>
   );

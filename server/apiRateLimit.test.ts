@@ -41,3 +41,34 @@ describe("apiRateLimitOptions", () => {
     for (let i = 0; i < 5; i++) expect((await fetch(`${base}/pagina`)).status).toBe(200);
   });
 });
+
+describe("apiRateLimitOptions — robô de busca verificado", () => {
+  it("não conta os pedidos do robô verificado; o mesmo IP sem a verificação é limitado", async () => {
+    const app = express();
+    app.set("trust proxy", "loopback");
+    app.use(
+      rateLimit(
+        apiRateLimitOptions({
+          limit: 2,
+          windowMs: 60_000,
+          isVerifiedCrawler: async (_ip, ua) => ua === "Googlebot-verificado",
+        }),
+      ),
+    );
+    app.get("/api/ping", (_req, res) => res.json({ ok: true }));
+    const srv = await new Promise<Server>((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/ping`;
+    try {
+      for (let i = 0; i < 5; i++) {
+        expect((await fetch(url, { headers: { "user-agent": "Googlebot-verificado" } })).status).toBe(200);
+      }
+      expect((await fetch(url)).status).toBe(200);
+      expect((await fetch(url)).status).toBe(200);
+      expect((await fetch(url)).status).toBe(429);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  });
+});

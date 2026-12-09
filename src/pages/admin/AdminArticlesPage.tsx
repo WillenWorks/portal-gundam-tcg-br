@@ -82,6 +82,9 @@ type FormState = {
   homeImage: string;
   tags: string;
   youtubeUrl: string;
+  instructorNote: string;
+  /** texto gerado por IA, ainda sem revisão: fica fora do Google até ter nota do instrutor */
+  aiDraft: boolean;
   postType: PostType;
   status: PostStatus;
   generationMeta?: {
@@ -102,6 +105,8 @@ const emptyForm: FormState = {
   homeImage: "",
   tags: "",
   youtubeUrl: "",
+  instructorNote: "",
+  aiDraft: false,
   postType: "NEWS",
   status: "REVIEW",
   generationMeta: null,
@@ -324,6 +329,8 @@ export default function AdminArticlesPage() {
       homeImage: post.homeImage || "",
       tags: (post.tags ?? []).join(", "),
       youtubeUrl: post.youtubeUrl || "",
+      instructorNote: post.instructorNote || "",
+      aiDraft: Boolean(post.aiDraft),
       postType: post.postType,
       status: post.status,
     });
@@ -404,6 +411,8 @@ export default function AdminArticlesPage() {
         homeImage: "",
         tags: normalizePostTags(res.article.tags).join(", "),
         youtubeUrl: "",
+        instructorNote: "",
+        aiDraft: true,
         postType: res.article.postType || aiState.category,
         status: "REVIEW", // Criado para aprovação prévia
         generationMeta: res.article.generationMeta || null,
@@ -441,6 +450,8 @@ export default function AdminArticlesPage() {
         homeImage: editing.homeImage.trim() || null,
         tags: normalizePostTags(editing.tags.split(",")),
         youtubeUrl: editing.youtubeUrl.trim() || null,
+        instructorNote: editing.instructorNote.trim() || null,
+        aiDraft: editing.aiDraft,
         postType: editing.postType,
         status: statusToSave,
       };
@@ -806,6 +817,23 @@ export default function AdminArticlesPage() {
                           ))}
                         </select>
                       </div>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-slate-500">Nota do instrutor (dicas de jogadas)</label>
+                      <Textarea
+                        value={editing.instructorNote}
+                        onChange={(e) => setEditing((c) => c && { ...c, instructorNote: e.target.value })}
+                        placeholder="Sua experiência de mesa: quando jogar, quando segurar, o que observar. Aparece em destaque no artigo."
+                        rows={4}
+                        className="mt-1.5 rounded-none"
+                      />
+                      {editing.aiDraft ? (
+                        <p className="mt-1 text-xs text-amber-400">
+                          {editing.instructorNote.trim()
+                            ? "Texto gerado por IA com nota sua: entra no Google ao publicar."
+                            : "Texto gerado por IA sem nota sua: publica, mas fica fora do Google até você escrever a nota."}
+                        </p>
+                      ) : null}
                     </div>
                     <div>
                       <label className="text-xs uppercase tracking-[0.2em] text-slate-500">URL do YouTube (opcional)</label>

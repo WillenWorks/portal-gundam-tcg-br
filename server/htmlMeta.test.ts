@@ -98,7 +98,7 @@ describe("renderHtml", () => {
 
   it("404 leva noindex", async () => {
     const html = renderHtml(TEMPLATE, await resolveHtmlPage("/nao-existe", loaders()));
-    expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
   });
 });
 
@@ -205,5 +205,18 @@ describe("createPageCache", () => {
     const build = vi.fn(page("x"));
     expect((await cache("/stats", build)).title).toBe("aquecida");
     expect(build).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveHtmlPage — redirecionamento", () => {
+  it("item com endereço novo vira 301 para ele", async () => {
+    const page = await resolveHtmlPage("/cards/cmabc", loaders({ card: async () => ({ title: "Gundam", redirect: "/cards/gd01-001" }) }));
+    expect(page.status).toBe(301);
+    expect(page.location).toBe("/cards/gd01-001");
+  });
+
+  it("já no endereço novo: página normal", async () => {
+    const page = await resolveHtmlPage("/cards/gd01-001", loaders({ card: async () => ({ title: "Gundam", redirect: "/cards/gd01-001" }) }));
+    expect(page.status).toBe(200);
   });
 });

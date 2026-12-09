@@ -313,8 +313,8 @@ describe("Páginas Públicas Veda", () => {
         expect(screen.getAllByText("Exia Aggro").length).toBeGreaterThan(0);
         expect(screen.getByText(/Homônimos podem ser agrupados/i)).toBeDefined();
       });
-      // com lista publicada: indexável (mesma regra do HTML do servidor)
-      await waitFor(() => expect(robots()).toBe("index, follow"));
+      // 1 torneio só: fora do Google (precisa de 3; mesma regra do HTML do servidor e do sitemap)
+      await waitFor(() => expect(robots()).toBe("noindex, follow"));
       expect(document.title).toContain("Setsuna F. Seiei — resultados");
     });
 
@@ -329,22 +329,24 @@ describe("Páginas Públicas Veda", () => {
       }],
     };
 
-    it("perfil sem nenhuma lista publicada fica noindex", async () => {
+    it("perfil com menos de 3 torneios fica noindex", async () => {
       vi.spyOn(vedaApi, "getPlayer").mockResolvedValue(semLista as never);
       renderWithRoute(<VedaPlayerPage />, "/jogadores/hemogoblin-josh");
-      await waitFor(() => expect(robots()).toBe("noindex, nofollow"));
+      await waitFor(() => expect(robots()).toBe("noindex, follow"));
     });
 
     it("erro passageiro da API não aplica noindex; 404 aplica", async () => {
       document.querySelector('meta[name="robots"]')?.setAttribute("content", "index, follow");
       vi.spyOn(vedaApi, "getPlayer").mockRejectedValue(new VedaApiError("Muitas requisições", 429));
       renderWithRoute(<VedaPlayerPage />, "/jogadores/nyann");
-      await waitFor(() => expect(screen.getByText("Muitas requisições")).toBeDefined());
+      // falha passageira: aviso discreto, nada de "não encontrado" (o Google lê como soft 404)
+      await waitFor(() => expect(screen.getByText(/Os dados ao vivo não carregaram agora/)).toBeDefined());
+      expect(screen.queryByText("Jogador não encontrado")).toBeNull();
       expect(robots()).toBe("index, follow");
       cleanup();
       vi.spyOn(vedaApi, "getPlayer").mockRejectedValue(new VedaApiError("Jogador não encontrado.", 404));
       renderWithRoute(<VedaPlayerPage />, "/jogadores/ninguem");
-      await waitFor(() => expect(robots()).toBe("noindex, nofollow"));
+      await waitFor(() => expect(robots()).toBe("noindex, follow"));
     });
   });
 

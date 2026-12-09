@@ -12,6 +12,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { api, type SeriesMetadata, type TaxonomyEntry } from "@/lib/api";
 import { usePageMeta } from "@/lib/pageMeta";
 import { uploadImageProps } from "@/lib/resizedImage";
+import { cardPath } from "@/lib/cardPath";
 
 export default function SeriesDetailPage() {
   const [, params] = useRoute<{ slug: string }>("/series/:slug");
@@ -217,7 +218,7 @@ export default function SeriesDetailPage() {
                               </div>
                               <Badge className="rounded-none border border-primary/40 bg-primary/10 text-primary">{card.color || "—"}</Badge>
                             </div>
-                            <Link href={`/cards/${card.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe</Link>
+                            <Link href={cardPath(card)} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] text-white nav-hover-soft light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir detalhe</Link>
                           </CardContent>
                         </Card>
                       </CarouselItem>
