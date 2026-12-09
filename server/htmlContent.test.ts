@@ -83,6 +83,17 @@ describe("markdownToHtml", () => {
     expect(html).toContain("<ul><li>um</li><li>dois</li></ul>");
     expect(html).not.toContain("<div");
   });
+  it("tabela GFM vira <table>, com células escapadas e links", () => {
+    const html = markdownToHtml("Antes\n\n| Termo | Efeito |\n| --- | --- |\n| <Blocker> | Muda o [alvo](/rules) |\n| **Lv.** | Nível |\n\nDepois");
+    expect(html).toContain("<p>Antes</p>");
+    expect(html).toContain(">Termo</th>");
+    expect(html).toContain(">&lt;Blocker&gt;</td>");
+    expect(html).toContain('<a href="/rules"');
+    expect(html).toContain("<strong>Lv.</strong>");
+    expect(html).not.toContain("---");
+    expect(html).toContain("<p>Depois</p>");
+    expect(markdownToHtml("| a | b |")).toBe("<p>| a | b |</p>");
+  });
 });
 
 describe("anúncios só em telas com conteúdo", () => {
