@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient, SocialPostStatus, SocialPostType, type SocialMediaPost } from "@prisma/client";
+import { instagramShortLink } from "../routes/instagramLinkRoutes.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { GoogleGenAI } from "@google/genai";
@@ -920,6 +921,8 @@ export type DraftContent = {
   altTexts?: string[];
   /** dados de renderização de Reel quando o rascunho é uma animação em vídeo MP4 */
   reelCard?: ReelCardInput;
+  /** Reel de dados (server/services/dataReel.ts): barras animadas no lugar do carrossel, que fica de reserva */
+  dataReel?: import("./dataReel.ts").DataReelInput;
   /** dados de renderização do Story companheiro (9:16 MP4) que sai junto com o post de carta */
   storyCard?: ReelCardInput;
   /** dados de renderização do Story companheiro (9:16 MP4) que sai junto com o post de artigo */
@@ -964,6 +967,22 @@ async function renderDraftReel(fileStem: string, card: ReelCardInput): Promise<{
   } catch (err) {
     console.warn("[socialPublisher] Aviso ao renderizar Reel Playwright:", err instanceof Error ? err.message : err);
     return { coverUrl: null, videoUrl: null };
+  }
+}
+
+/** Reel de dados (barras animadas, quadro a quadro + ffmpeg). Falhou ou sem ffmpeg: null, e o post sai em carrossel. */
+async function renderDraftDataReel(fileStem: string, input: import("./dataReel.ts").DataReelInput): Promise<{ coverUrl: string | null; videoUrl: string | null } | null> {
+  const stamp = Date.now();
+  const stem = safeFileStem(fileStem);
+  const coverName = `social-${stem}-${stamp}-dados-cover.jpg`;
+  const videoName = `social-${stem}-${stamp}-dados.mp4`;
+  try {
+    const { renderDataReel } = await import("./dataReel.ts");
+    const { videoOk, coverOk } = await renderDataReel(input, path.join(socialUploadDir(), videoName), path.join(socialUploadDir(), coverName));
+    return { coverUrl: coverOk ? `/uploads/social/${coverName}` : null, videoUrl: videoOk ? `/uploads/social/${videoName}` : null };
+  } catch (err) {
+    console.warn("[socialPublisher] Aviso ao renderizar Reel de dados:", err instanceof Error ? err.message : err);
+    return null;
   }
 }
 
@@ -1466,7 +1485,8 @@ function absoluteUrl(url: string | null, base: string): string {
   return url.startsWith("/") ? `${base.replace(/\/+$/, "")}${url}` : "";
 }
 
-const articleUrl = (article: SocialArticle, base: string) => `${base.replace(/^https?:\/\//, "").replace(/\/+$/, "")}/articles/${article.slug}`;
+/** Endereço curto do artigo na legenda e no story (anaheimhub.com/ig/<slug>): o servidor redireciona com as UTMs. */
+const articleUrl = (article: SocialArticle, base: string) => instagramShortLink(base, article.slug);
 
 /** O endereço do artigo precisa estar na legenda; se a IA esquecer, entra antes do bloco final de hashtags. */
 export function ensureArticleLink(caption: string, link: string): string {
@@ -1607,11 +1627,16 @@ export async function createSocialPostDraft(prisma: PrismaClient, input: Generat
   let mediaUrls: string[];
   let extraMeta: Record<string, unknown> = {};
 
+  const dataReel = draft.dataReel && !draft.reelCard ? await renderDraftDataReel(draft.fileStem, draft.dataReel) : null;
   if (draft.reelCard) {
     const rendered = await renderDraftReel(draft.fileStem, draft.reelCard);
     imageUrl = rendered.coverUrl;
     mediaUrls = rendered.videoUrl ? [rendered.videoUrl] : [];
     extraMeta = { mediaKind: "REEL", videoUrl: rendered.videoUrl };
+  } else if (dataReel?.videoUrl && dataReel.coverUrl) {
+    imageUrl = dataReel.coverUrl;
+    mediaUrls = [dataReel.videoUrl];
+    extraMeta = { mediaKind: "REEL", videoUrl: dataReel.videoUrl, dataReel: true };
   } else {
     const renderedSlides = await renderDraftSlides(draft.fileStem, draft.slides);
     imageUrl = renderedSlides[0] ?? null;
@@ -2065,7 +2090,8 @@ export async function approveSocialPost(
       return null;
     });
   if (article) {
-    const withLink = ensureArticleLink(caption, `${socialPublicAppUrl().replace(/^https?:\/\//, "")}/articles/${article.slug}`);
+    // endereço curto e digitável; o servidor redireciona para o artigo com as UTMs do Instagram
+    const withLink = ensureArticleLink(caption, instagramShortLink(socialPublicAppUrl(), article.slug));
     if (!captionProblems(withLink).length) finalCaption = withLink;
   }
 

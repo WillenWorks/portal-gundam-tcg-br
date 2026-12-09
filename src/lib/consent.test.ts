@@ -9,6 +9,7 @@ import {
   loadGoogleAnalytics,
   readConsent,
   saveConsent,
+  trackEvent,
 } from "./consent";
 
 const GA_SCRIPT = 'script[src^="https://www.googletagmanager.com/gtag/js"]';
@@ -98,5 +99,15 @@ describe("consent", () => {
     const consent = html.indexOf('<script src="/consent-default.js"></script>');
     expect(consent).toBeGreaterThan(-1);
     expect(consent).toBeLessThan(html.indexOf("adsbygoogle.js"));
+  });
+
+  it("trackEvent só envia com consentimento de análise e o gtag carregado", () => {
+    const events = () => (window.dataLayer ?? []).map((e) => Array.from(e as ArrayLike<unknown>)).filter((a) => a[0] === "event");
+    saveConsent(false);
+    trackEvent("support_click", { place: "apoie" });
+    expect(events()).toHaveLength(0);
+    saveConsent(true);
+    trackEvent("support_click", { place: "apoie", extra: undefined });
+    expect(events()).toEqual([["event", "support_click", { place: "apoie" }]]);
   });
 });

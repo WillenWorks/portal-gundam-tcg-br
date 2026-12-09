@@ -42,17 +42,15 @@ export const SUPPORT_LEAD =
   " em servidor e domínio, pagos com anúncios e com a ajuda de quem usa o site.";
 
 export const SUPPORT_WHY = [
-  "Todo o conteúdo continua aberto, sem conta e sem paywall: as recompensas são reconhecimento e bastidores, nunca conteúdo trancado.",
+  "Todo o conteúdo continua aberto, sem conta e sem paywall. O apoio não destrava nada: quem apoia ganha só uma patente no perfil, como agradecimento.",
   "O dinheiro vai primeiro para o servidor e o domínio. O que sobrar paga ferramentas que melhoram o site, como a leitura automática dos spoilers.",
 ];
 
-/** O que cada patente do Apoia.se recebe (patentes em src/lib/supporters.ts). Cada uma inclui as anteriores. */
-export const SUPPORT_TIER_PERKS: Record<string, string[]> = {
-  RECRUTA: ["Seu nome no mural de apoiadores desta página", "Agradecimento no post mensal do Instagram"],
-  PILOTO: ["Selo de Apoiador · Piloto no seu perfil e nos comentários", "Voto na enquete mensal do próximo artigo ou recurso"],
-  AS: ["Convite para testar novidades do simulador antes de todo mundo", "Seu deck analisado em artigo ou story (até 3 por mês)"],
-  COMANDANTE: ["Suas sugestões com prioridade na lista de próximas funções", "Destaque no topo do mural"],
-};
+/** O que cada patente do Apoia.se recebe (patentes em src/lib/supporters.ts): só o título, como agradecimento.
+ *  Sem sorteio, sem conteúdo exclusivo, sem promessa de recurso: decisão da equipe (dez/2026). */
+export const SUPPORT_TIER_PERKS: Record<string, string[]> = Object.fromEntries(
+  SUPPORTER_TIERS.map((t) => [t.key, [`Selo “Apoiador · ${t.label}” no seu perfil`, "Seu nome no mural de apoiadores"]]),
+);
 
 export const SUPPORTERS_TITLE = "Mural de apoiadores";
 export const SUPPORTERS_LEAD =

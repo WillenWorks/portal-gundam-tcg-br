@@ -157,6 +157,7 @@ import { captureServerError, initServerErrorMonitoring } from "./errorMonitoring
 import { createAuth, type AuthPayload, type RequestWithUser } from "./auth.ts";
 import { prismaWhereGuardExtension, whereGuardMode } from "./prismaWhereGuard.ts";
 import { createHtmlBodyLoader, createHtmlDetailLoaders, registerHtmlPages } from "./routes/htmlPages.ts";
+import { registerInstagramLinkRoutes } from "./routes/instagramLinkRoutes.ts";
 import { createSitemapRefresher, renderSitemap, sitemapEntries } from "./sitemap.ts";
 import { articlePaths, onPublicContentChanged, publicContentChanged } from "./seoRefresh.ts";
 
@@ -1488,6 +1489,7 @@ app.post("/api/auth/google", async (req, res) => {
 
   const normalizedEmail = payload.email.trim().toLowerCase();
   let user = await prisma.user.findUnique({ where: { googleId: payload.sub } });
+  let created = false;
 
   if (!user) {
     const existingByEmail = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -1503,6 +1505,7 @@ app.post("/api/auth/google", async (req, res) => {
       let username = usernameBase;
       let suffix = 1;
       while (await prisma.user.findUnique({ where: { username } })) username = `${usernameBase}-${suffix++}`;
+      created = true;
       user = await prisma.user.create({
         data: {
           email: normalizedEmail,
@@ -1522,7 +1525,7 @@ app.post("/api/auth/google", async (req, res) => {
 
   if (!user.isActive) return res.status(401).json({ error: "Usuário inativo." });
   const token = signToken({ userId: user.id, role: user.role, email: user.email, username: user.username, isHoster: user.isHoster, tv: user.tokenVersion });
-  res.json({ token, user: serializeUser(user) });
+  res.json({ token, user: serializeUser(user), created });
 });
 
 app.get("/api/auth/me", authRequired, async (req: RequestWithUser, res) => {
@@ -5985,6 +5988,9 @@ app.post("/api/simulator/matches/:id/join", authRequired, hosterRequired, (req: 
 // ---------------------------------------------------------------------------------------------
 // HTML das páginas do site com metadados próprios e 404 de verdade (server/routes/htmlPages.ts). Só chega
 // aqui o que o nginx encaminha em `location @app_html` (caminhos que não são arquivo do build).
+// endereço curto dos posts do Instagram (anaheimhub.com/ig/<slug>) → artigo com UTM; antes das páginas HTML
+registerInstagramLinkRoutes(app, prisma);
+
 const webDistDir = process.env.WEB_DIST_DIR || path.resolve(process.cwd(), "dist");
 registerHtmlPages(app, {
   distDir: webDistDir,

@@ -390,6 +390,24 @@ export async function draftMetaBulletin(prisma: PrismaClient, input: GeneratePos
       }),
     ],
     altTexts: [`Boletim do Meta de Gundam Card Game no Brasil: participação dos arquétipos (${m.from} a ${m.to}) — Anaheim Hub`, "Arquétipos que subiram e caíram no meta brasileiro — Anaheim Hub"],
+    // vira Reel de dados (barras animadas); sem ffmpeg/navegador, sai o carrossel acima
+    dataReel: {
+      badge: "BOLETIM DO META",
+      title: "Quem está no meta",
+      subtitle: `${m.lists} listas · Brasil · últimos ${META_WINDOW_DAYS} dias`,
+      bars: top.map((s) => {
+        const d = delta(s);
+        return {
+          label: s.name,
+          value: s.share,
+          display: pct(s.share),
+          delta: d == null ? { text: "novo" } : { text: `${d >= 0 ? "+" : ""}${d} pts`, tone: d > 0 ? ("up" as const) : d < 0 ? ("down" as const) : undefined },
+        };
+      }),
+      footnote: `Variação em pontos contra os ${META_WINDOW_DAYS} dias anteriores. Base: listas com arquétipo informado.`,
+      cta: "Meta completo no site",
+      url: "anaheimhub.com/metagame/regional",
+    },
     metadata: { facts, sources, from: m.from, to: m.to, lists: m.lists, ...meta },
   };
 }

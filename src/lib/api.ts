@@ -1484,7 +1484,7 @@ export const api = {
     return request<{ emailAvailable?: boolean; usernameAvailable?: boolean }>(`/auth/check-availability?${q.toString()}`);
   },
   login: (email: string, password: string, recaptchaToken?: string) => request<{ token: string; user: AuthUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password, recaptchaToken }) }),
-  loginWithGoogle: (credential: string) => request<{ token: string; user: AuthUser }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
+  loginWithGoogle: (credential: string) => request<{ token: string; user: AuthUser; created?: boolean }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
   me: () => request<AuthUser>("/auth/me", undefined, { ttlMs: 10_000 }),
   forgotPassword: (email: string) => request<{ ok: true; message: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) => request<{ ok: true; message: string }>("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
