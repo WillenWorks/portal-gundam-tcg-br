@@ -149,3 +149,19 @@ describe("homeHeroPreload", () => {
     expect(homeHeroPreload({ homeImage: "javascript:alert(1)", coverImage: null })).toEqual([]);
   });
 });
+
+describe("registerHtmlPages: endereço que mudou de lugar", () => {
+  it("responde 301 para o destino, mantendo a query", async () => {
+    const bodyFor = vi.fn(async (p: string) => (p.startsWith("/torneios/t1/lista/") ? { redirect: "/torneios/t1" } : null));
+    const { app } = setup(bodyFor as never);
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}/torneios/t1/lista/sumiu?utm_source=x`, { redirect: "manual" });
+      expect(res.status).toBe(301);
+      expect(res.headers.get("location")).toBe("/torneios/t1?utm_source=x");
+    } finally {
+      server.close();
+    }
+  });
+});

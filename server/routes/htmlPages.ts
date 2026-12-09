@@ -289,7 +289,11 @@ async function decklistPage(prisma: PrismaClient, tournamentId: string, entryId:
       deck: { select: { visibility: true, items: { select: { quantity: true, section: true, card: { select: listCardSelect } } } } },
     },
   });
-  if (!entry) return { notFound: true };
+  if (!entry) {
+    // inscrição que não existe mais (reimportação antiga recriava todas com id novo): a lista leva ao torneio
+    const tournament = await prisma.tournament.findFirst({ where: { id: tournamentId, isActive: true }, select: { id: true } });
+    return tournament ? { redirect: `/torneios/${encodeURIComponent(tournament.id)}` } : { notFound: true };
+  }
   const raw = entry.deckSnapshot?.items ?? (entry.deck && entry.deck.visibility !== "PRIVATE" ? entry.deck.items : []);
   const items = raw
     .map((i) => ({ quantity: i.quantity, section: i.section, card: { id: i.card.cardModelId || i.card.id, code: i.card.code, name: cardName(i.card), typeLabel: typePt(i.card.cardType) } }))
@@ -493,6 +497,10 @@ export function registerHtmlPages(
       const page = await pageCache(req.path, build(req.path), (s) => (state = s));
       // DevTools → Network → Timing mostra quanto o servidor levou e se veio do cache
       res.setHeader("Server-Timing", `html;dur=${(performance.now() - started).toFixed(1)};desc="${state}"`);
+      if (page.status === 301 && page.location) {
+        const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+        return res.redirect(301, page.location + query);
+      }
       res.status(page.status).send(renderHtml(template, page));
     } catch (error) {
       // banco fora do ar: entrega o index.html do build como antes (o React monta a página do mesmo jeito)

@@ -27,6 +27,8 @@ export type DetailMeta = {
   body?: string;
   /** endereço oficial quando o item abre por mais de um (ex.: carta por código ou por impressão → /cards/<id>) */
   canonicalPath?: string;
+  /** o item mudou de endereço: responde 301 para este caminho (ex.: carta aberta pelo id antigo → /cards/<código>) */
+  redirect?: string;
 };
 
 /** Conteúdo das páginas que não são de detalhe (listas, regras, arquétipos, jogadores). `null` = mantém o texto
@@ -35,13 +37,19 @@ export type DetailMeta = {
 export type PreloadImage = { href: string; srcset?: string; sizes?: string };
 
 /** `body` ausente = mantém o texto do index.html (ex.: a home, que só traz `preloadImages`). */
-export type BodyResult = { body?: string; title?: string; description?: string; noindex?: boolean; preloadImages?: PreloadImage[] } | { notFound: true };
+export type BodyResult =
+  | { body?: string; title?: string; description?: string; noindex?: boolean; preloadImages?: PreloadImage[] }
+  | { notFound: true }
+  /** endereço antigo de algo que mudou de lugar: 301 para `redirect` */
+  | { redirect: string };
 export type BodyLoader = (path: string) => Promise<string | BodyResult | null>;
 
 export type DetailLoaders = Record<DetailKind, (key: string) => Promise<DetailMeta | null>>;
 
 export type HtmlPage = {
-  status: 200 | 404;
+  status: 200 | 301 | 404;
+  /** destino do 301 */
+  location?: string;
   title: string;
   description: string;
   canonical: string;
@@ -82,6 +90,10 @@ function notFound(path: string): HtmlPage {
   };
 }
 
+function redirectTo(path: string): HtmlPage {
+  return { ...notFound(path), status: 301, location: path, title: formatTitle("Página movida"), description: "" };
+}
+
 function breadcrumb(items: Array<{ name: string; path: string }>) {
   return {
     "@context": "https://schema.org",
@@ -112,6 +124,7 @@ export async function resolveHtmlPage(pathname: string, loaders: DetailLoaders, 
   if (match.detail && match.key) {
     const detail = await loaders[match.detail](match.key);
     if (!detail) return notFound(path);
+    if (detail.redirect && detail.redirect !== path) return redirectTo(detail.redirect);
     const section = detail.section ?? SECTION_BY_KIND[match.detail];
     page.title = formatTitle(detail.title);
     if (detail.description) page.description = detail.description;
@@ -125,6 +138,7 @@ export async function resolveHtmlPage(pathname: string, loaders: DetailLoaders, 
   } else if (bodyFor && !page.noindex) {
     const result = await bodyFor(path);
     if (result && typeof result === "object" && "notFound" in result) return notFound(path);
+    if (result && typeof result === "object" && "redirect" in result) return redirectTo(result.redirect);
     if (typeof result === "string") page.body = result;
     else if (result) {
       if (result.body) page.body = result.body;

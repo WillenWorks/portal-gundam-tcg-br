@@ -207,3 +207,16 @@ describe("createPageCache", () => {
     expect(build).not.toHaveBeenCalled();
   });
 });
+
+describe("resolveHtmlPage — redirecionamento", () => {
+  it("item com endereço novo vira 301 para ele", async () => {
+    const page = await resolveHtmlPage("/cards/cmabc", loaders({ card: async () => ({ title: "Gundam", redirect: "/cards/gd01-001" }) }));
+    expect(page.status).toBe(301);
+    expect(page.location).toBe("/cards/gd01-001");
+  });
+
+  it("já no endereço novo: página normal", async () => {
+    const page = await resolveHtmlPage("/cards/gd01-001", loaders({ card: async () => ({ title: "Gundam", redirect: "/cards/gd01-001" }) }));
+    expect(page.status).toBe(200);
+  });
+});

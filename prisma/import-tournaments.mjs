@@ -2,7 +2,7 @@
  * Importa resultados de torneio (Veda System) a partir de um arquivo de eventos normalizado (ver
  * scripts/meta-sources/egman.mjs): cria as temporadas GD01…GD05, cada Tournament (chave = sourceUrl) e as
  * inscrições com a decklist congelada num DeckSnapshot (que é o que as estatísticas leem). Idempotente: um
- * evento já importado tem as inscrições substituídas pelas da coleta nova.
+ * evento já importado tem as inscrições atualizadas pela coleta nova, mantendo o id de cada uma (matchEntries).
  *
  *   node prisma/import-tournaments.mjs --file=events-egman.json            # simulação
  *   node prisma/import-tournaments.mjs --file=events-egman.json --apply
@@ -38,6 +38,30 @@ function candidateOf(t, deckBySnapshot = new Map()) {
     entries: t.entries.length,
     lists: t.entries.filter((e) => e.deckSnapshotId).length,
   };
+}
+
+/**
+ * Casa as inscrições já gravadas de um torneio com as da coleta nova, para a reimportação atualizar no lugar em vez
+ * de apagar e recriar: o id da inscrição está no endereço da lista (/torneios/:id/lista/:entryId), e cada
+ * recriação trocava o endereço de todas as listas (o Search Console marcou 191 delas como 404).
+ * Ordem: mesmo jogador (nome normalizado) e mesma colocação; depois mesmo jogador, se só houver um com o nome.
+ * Devolve, na ordem de `incoming`, o id antigo a reaproveitar (ou null = inscrição nova).
+ */
+export function matchEntries(existing, incoming) {
+  const free = new Map(existing.map((e) => [e.id, e]));
+  const result = incoming.map(() => null);
+  const take = (i, pred) => {
+    const hits = [...free.values()].filter(pred);
+    if (hits.length !== 1) return;
+    result[i] = hits[0].id;
+    free.delete(hits[0].id);
+  };
+  incoming.forEach((e, i) => take(i, (o) => slug(o.playerName) === slug(e.player) && (o.placement ?? null) === (e.placement ?? null)));
+  incoming.forEach((e, i) => {
+    if (result[i] || ANONYMOUS.has(slug(e.player))) return;
+    take(i, (o) => slug(o.playerName) === slug(e.player));
+  });
+  return result;
 }
 
 const ANONYMOUS = new Set(["", "anonymous", "anonimo", "unknown"]);
@@ -198,16 +222,26 @@ async function main() {
           dateEnd: ev.date ? new Date(`${ev.date}T00:00:00Z`) : null,
         };
         let tournamentId = existing?.id;
+        // inscrições já gravadas: as que casam com a coleta nova são atualizadas no lugar (o id fica, e com ele o
+        // endereço da lista); as que sumiram da fonte são apagadas
+        let reuse = prepared.map(() => null);
         if (tournamentId) {
-          const old = await tx.tournamentEntry.findMany({ where: { tournamentId }, select: { deckSnapshotId: true } });
-          await tx.tournamentEntry.deleteMany({ where: { tournamentId } });
+          const old = await tx.tournamentEntry.findMany({ where: { tournamentId }, select: { id: true, playerName: true, placement: true, deckSnapshotId: true } });
+          reuse = matchEntries(old, prepared);
+          const kept = new Set(reuse.filter(Boolean));
+          const gone = old.filter((o) => !kept.has(o.id));
+          if (gone.length) await tx.tournamentEntry.deleteMany({ where: { id: { in: gone.map((o) => o.id) } } });
+          // a lista congelada é refeita da coleta nova (o id dela não aparece em endereço nenhum)
           const snapIds = old.map((o) => o.deckSnapshotId).filter(Boolean);
-          if (snapIds.length) await tx.deckSnapshot.deleteMany({ where: { id: { in: snapIds } } });
+          if (snapIds.length) {
+            await tx.tournamentEntry.updateMany({ where: { id: { in: [...kept] } }, data: { deckSnapshotId: null } });
+            await tx.deckSnapshot.deleteMany({ where: { id: { in: snapIds } } });
+          }
           await tx.tournament.update({ where: { id: tournamentId }, data: fields });
         } else {
           tournamentId = (await tx.tournament.create({ data: fields })).id;
         }
-        for (const e of prepared) {
+        for (const [index, e] of prepared.entries()) {
           let deckSnapshotId = null;
           if (e.items.length) {
             const snap = await tx.deckSnapshot.create({
@@ -220,18 +254,18 @@ async function main() {
             });
             deckSnapshotId = snap.id;
           }
-          await tx.tournamentEntry.create({
-            data: {
-              tournamentId,
-              playerName: e.player,
-              placement: e.placement ?? null,
-              wins: e.wins ?? null,
-              losses: e.losses ?? null,
-              draws: e.draws ?? null,
-              archetype: e.archetype ?? null,
-              deckSnapshotId,
-            },
-          });
+          const data = {
+            playerName: e.player,
+            placement: e.placement ?? null,
+            wins: e.wins ?? null,
+            losses: e.losses ?? null,
+            draws: e.draws ?? null,
+            archetype: e.archetype ?? null,
+            deckSnapshotId,
+          };
+          // inscrição que já existia: mantém o id e os vínculos feitos no site (conta do jogador, deck publicado)
+          if (reuse[index]) await tx.tournamentEntry.update({ where: { id: reuse[index] }, data });
+          else await tx.tournamentEntry.create({ data: { tournamentId, ...data } });
         }
       }, { timeout: 60_000 });
     }
