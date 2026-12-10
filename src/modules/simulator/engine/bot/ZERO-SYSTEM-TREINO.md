@@ -304,12 +304,24 @@ iguais.
 - Tempo por decisão (12 partidas × Difícil do app, 1013 decisões da rede): p50 ~0, p90 98 ms, p99 233 ms, máx.
   462 ms; turno inteiro p50 0,2 s, máx. 1,7 s. O Difícil do app: p90 758 ms, máx. 1,5 s. O bot roda no processo
   do servidor (`server/index.ts`), então a rede também alivia o event loop.
-- Integração: pesos em `services/sim-bot/models/zero-gd01.json` (média r9/r11); `driveBotTurn` carrega 1× por
-  processo e só liga a rede quando todas as cartas da partida (dos dois lados; Resource e token não contam) são
-  de GD01/ST01–ST05 (`zeroNet.ts`, `matchFitsSets`). Fora disso o Zero System joga como o Difícil.
-  `SIM_ZERO_NET=off` no PM2 volta ao MCTS sem deploy.
+- Integração: pesos em `services/sim-bot/models/zero-net.json` (média r9/r11; era `zero-gd01.json`);
+  `driveBotTurn` carrega 1× por processo e só liga a rede quando todas as cartas da partida (dos dois lados;
+  Resource e token não contam) são dos sets em `ZERO_NET_SETS` (`zeroNet.ts`, `matchFitsSets`). Fora disso o Zero
+  System joga como o Difícil. `SIM_ZERO_NET=off` no PM2 volta ao MCTS sem deploy.
 - O nível Zero System não aparecia na tela de treino (só Fácil/Normal/Difícil); entrou como 4º nível. A tela sempre
   manda o deck do bot, então o counter (matriz só do GD06) não entra por ela.
+
+### Onda GD02, rodada 1 (09–10/12) — descartada; a campeã do GD01 vale também no GD02
+
+- Pool `--formats=GD01,GD02`: 48 decks (27 GD01 + 21 GD02), 70 partidas/par, self-play 9,4 h (6,3 s/partida),
+  fit 10 épocas a partir da campeã (TF nativo, val_loss 0,603), `--extra-data` da r11.
+- Portão × Normal: **63,4% (62,4–64,3)**, 47/48 com ganho, 0 com perda. Pareado com a campeã do GD01 nas mesmas
+  partidas (`wave-local/GD02-r1-soupbase`): r1 **−1,1 ±0,8** no geral (GD01 −0,7 ±1,0; GD02 −1,6 ±1,3) → descartada.
+- Campeã do GD01 sem treino de GD02, mesmo portão: **64,4% (63,4–65,4)**, 0 decks com perda (GD01 65,0%, GD02 63,4%).
+  × Difícil só nos 21 decks do GD02, 1 partida/par (`wave-local/GD02-soup50-vsDificil`): **62,8% (56,5–69,0)**,
+  231 decididas, 0 com perda.
+- Decisão (10/12): a mesma rede entra no Zero System para GD02/ST06 (`ZERO_NET_SETS`). Self-play piorou a rede pela
+  primeira vez: próxima melhora pela busca na hora de jogar (mais candidatos/profundidade), depois features.
 
 Mais uma rodada de self-play não trouxe ganho mesmo com a regra certa. O Normal ficou mais forte com o bloqueio
 (r9: 63,4% → 62,5% contra ele).
@@ -374,7 +386,8 @@ Saída em `wave-local/` (ignorada pelo git). A rede da rodada fica em `<dir>/net
 1. Fechar a onda GD01 contra o **Normal do app** (`--opp=normal`) com a busca em toda decisão; próximo: self-play
    com a busca ligada já feito (r8, sem ganho); próximo: rede maior com os dados das rodadas 5–8 e partidas contra
    o Normal do app no conjunto de treino.
-2. Onda GD02 com `--formats=GD01,GD02`, partindo do campeão final do GD01.
+2. ~~Onda GD02 com `--formats=GD01,GD02`, partindo do campeão final do GD01.~~ Feita (r1 descartada; a campeã do
+   GD01 cobre o GD02). Próximo: busca na hora de jogar.
 3. Versionar o campeão aprovado de cada onda em `public/` e ligar a policy de valor ao nível Normal do app.
 4. Transformar as linhas de `LINHAS-DE-JOGO.md` em puzzles e usá-los como checagem extra no portão.
 5. Conferir as 6 regras do vídeo de rulings ainda não checadas no motor.
