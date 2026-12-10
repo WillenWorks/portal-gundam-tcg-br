@@ -17,8 +17,8 @@ import {
   defaultTargetFilterResolver,
 } from "../../src/modules/simulator/content/index.ts";
 
-/** pesos da rede do Zero System (onda GD01); `SIM_ZERO_NET=off` volta ao MCTS sem deploy de código */
-const ZERO_NET_FILE = path.join(import.meta.dirname, "models", "zero-gd01.json");
+/** pesos da rede do Zero System (formatos em ZERO_NET_SETS); `SIM_ZERO_NET=off` volta ao MCTS sem deploy de código */
+const ZERO_NET_FILE = path.join(import.meta.dirname, "models", "zero-net.json");
 let zeroNetCache;
 
 /** carrega 1× por processo (rede + vocabulário de cartas); `null` se desligada, ausente ou inválida */

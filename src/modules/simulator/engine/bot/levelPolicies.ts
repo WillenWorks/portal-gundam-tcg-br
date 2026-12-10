@@ -87,7 +87,7 @@ export function policyForLevel(level: BotLevel, opts: LevelPolicyOptions): SelfP
     case "zero_system":
     case "dificil":
       if (level === "zero_system" && opts.zeroNet) {
-        // rede da onda de treino (formato GD01): 60,1% × difícil e 63,7% × normal no portão (ZERO-SYSTEM-TREINO.md)
+        // rede da onda GD01, medida também no GD02: 60–63% × difícil e ~64% × normal no portão (ZERO-SYSTEM-TREINO.md)
         return zeroNetPolicy({ zeroNet: opts.zeroNet, anchor: planner(), specs: opts.specs, predicateResolver: opts.predicateResolver, targetFilterResolver: opts.targetFilterResolver });
       }
       // MCTS ancorado no planejador (docs/bot/README.md: ~+310 Elo sobre o normal v1).

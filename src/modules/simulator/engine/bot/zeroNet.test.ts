@@ -29,7 +29,7 @@ afterEach(() => {
   delete process.env.SIM_ZERO_NET;
 });
 
-describe("Zero System: rede só no formato GD01", () => {
+describe("Zero System: rede só nos formatos GD01/GD02", () => {
   it("set pelo código da carta", () => {
     expect(cardSetOf("GD01-024")).toBe("GD01");
     expect(cardSetOf("ST01-RESOURCE")).toBe("ST01");
@@ -39,8 +39,13 @@ describe("Zero System: rede só no formato GD01", () => {
     expect(matchFitsSets(st01VsSt02(), ZERO_NET_SETS)).toBe(true);
   });
 
-  it("uma carta de outro set (GD02) tira a partida do formato", () => {
-    expect(matchFitsSets(withHandCard(st01VsSt02(), { code: "GD02-001" }), ZERO_NET_SETS)).toBe(false);
+  it("cartas de GD02 e ST06 continuam no formato da rede", () => {
+    expect(matchFitsSets(withHandCard(st01VsSt02(), { code: "GD02-001" }), ZERO_NET_SETS)).toBe(true);
+    expect(matchFitsSets(withHandCard(st01VsSt02(), { code: "ST06-001" }), ZERO_NET_SETS)).toBe(true);
+  });
+
+  it("uma carta de outro set (GD03) tira a partida do formato", () => {
+    expect(matchFitsSets(withHandCard(st01VsSt02(), { code: "GD03-001" }), ZERO_NET_SETS)).toBe(false);
   });
 
   it("Resource e token de outro set não contam", () => {
