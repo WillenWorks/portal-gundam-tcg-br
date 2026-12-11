@@ -19,6 +19,7 @@ name: Manutenção da VPS
 #   migrar-virada     a virada de verdade: mesma cópia, com ~1-2 min de site parado; testes ok → aposenta a VPS atual,
 #                     testes falharam → religa a VPS atual. Depois: DNS + secrets VPS_HOST/VPS_SSH_KEY
 #   nova-conferir     só leitura, para a VPS nova (vps: nova): confere o que o deploy/vps-nova/bootstrap.sh deixou pronto
+#   dns-conferir      só leitura: para onde os domínios apontam no DNS oficial (autoritativo) e no Google/Cloudflare
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
 #   upgrade-preparar  só leitura: o que o upgrade de versão do Ubuntu vai encontrar
 #   upgrade-executar  em segundo plano (systemd-run, unidade temporária): com atualizações pendentes, instala e
@@ -53,7 +54,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
       vps:
         description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
@@ -370,6 +371,19 @@ jobs:
               ok "pm2 sobe no boot" "systemctl is-enabled --quiet pm2-root"
               nginx -v 2>&1; nginx -t 2>&1 | tail -1
               certbot --version 2>&1
+            }
+
+            dns_conferir() {
+              secao "DNS: autoritativo e resolvedores públicos (A, TTL)"
+              command -v dig >/dev/null || { apt-get install -y -qq dnsutils >/dev/null; }
+              echo "IP desta VPS: $(hostname -I | awk '{print $1}')"
+              for d in anaheimhub.com www.anaheimhub.com api.patanet.app.br www.api.patanet.app.br app.patanet.app.br www.app.patanet.app.br; do
+                Z=$(echo "$d" | awk -F. '{print $(NF-1)"."$NF}'); [ "${d%.app.br}" != "$d" ] && Z=patanet.app.br
+                NS=$(dig +short NS "$Z" | head -1)
+                echo "--- $d"
+                echo "  oficial ($NS): $(dig +noall +answer "$d" @"$NS" | awk '{print $4" "$5" ttl="$2}' | tr '\n' ' ')"
+                echo "  Google 8.8.8.8: $(dig +short "$d" @8.8.8.8 | tr '\n' ' ') · Cloudflare 1.1.1.1: $(dig +short "$d" @1.1.1.1 | tr '\n' ' ')"
+              done
             }
 
             seguranca_conferir() {
@@ -916,6 +930,7 @@ jobs:
               discord-configurar) discord_configurar ;;
               discord-conferir) discord_conferir ;;
               diagnostico) diagnostico ;;
+              dns-conferir) dns_conferir ;;
               inventario-migracao) inventario_migracao ;;
               nova-conferir) nova_conferir ;;
               seguranca-conferir) seguranca_conferir ;;
