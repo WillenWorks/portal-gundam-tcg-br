@@ -327,7 +327,7 @@ jobs:
               [ -f /var/run/reboot-required ] && echo "REINÍCIO PENDENTE" || echo "sem reinício pendente"
               secao "segurança"
               ok "SSH sem senha" "sshd -T | grep -qx 'passwordauthentication no'"
-              ok "root só com chave" "sshd -T | grep -qx 'permitrootlogin without-password'"
+              ok "root só com chave" "sshd -T | grep -qxE 'permitrootlogin (without-password|prohibit-password)'"
               ok "firewall ligado" "ufw status | grep -q 'Status: active'"
               echo "  regras: $(ufw status | awk 'NR>4 && $2=="ALLOW" {print $1}' | sort -u | tr '\n' ' ')"
               ok "fail2ban ativo" "systemctl is-active --quiet fail2ban"
