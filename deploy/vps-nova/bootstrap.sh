@@ -195,6 +195,8 @@ passo "9. Chave do GitHub Actions"
 K=/root/.ssh/github_actions
 if [ ! -f "$K.pub" ]; then
   ssh-keygen -q -t ed25519 -N "" -C "github-actions@vps-nova" -f "$K"
+  # o authorized_keys da Hostinger vem sem quebra de linha no fim: sem ela, a chave nova grudaria na anterior
+  [ -n "$(tail -c1 /root/.ssh/authorized_keys)" ] && echo >> /root/.ssh/authorized_keys
   cat "$K.pub" >> /root/.ssh/authorized_keys
   echo
   echo "Copie TODO o bloco abaixo (de -----BEGIN até -----END) e crie no GitHub o secret NOVA_VPS_SSH_KEY:"
