@@ -8,7 +8,8 @@
 #
 # MODO=ensaio (padrão): na VPS nova, desliga o que fala com o mundo lá fora (posts do Instagram, bot/avisos do
 #   Discord, captura de spoilers) para não duplicar nada enquanto a VPS atual segue sendo a produção.
-# MODO=virada: copia igual e deixa tudo ligado (usar com a VPS atual já parada para escrita).
+# MODO=virada: copia os arquivos com a VPS atual no ar; então para as APIs dela, copia bancos/imagens/.env de novo,
+#   liga tudo na nova (com backups e agendamentos) e, se os testes passarem, aposenta a atual; se falharem, religa a atual.
 #
 # Variáveis: H_ATUAL U_ATUAL [P_ATUAL] KEY_ATUAL H_NOVA KEY_NOVA [MODO]
 set -euo pipefail
@@ -16,7 +17,16 @@ MODO="${MODO:-ensaio}"
 secao() { echo; echo "=================== $*"; }
 
 eval "$(ssh-agent -s)" >/dev/null
-trap 'ssh-agent -k >/dev/null 2>&1 || true' EXIT
+CONGELADA=0; RESOLVIDO=0
+fim() {
+  # qualquer erro depois de congelar a VPS atual: religa ela (o site volta como estava)
+  if [ "$CONGELADA" = 1 ] && [ "$RESOLVIDO" = 0 ]; then
+    echo; echo "!!! erro no meio da virada: religando a VPS atual"
+    atual 'export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"; pm2 restart gundam-portal nestjs-app >/dev/null && pm2 save >/dev/null && echo "VPS atual de volta no ar"' || echo "NÃO CONSEGUI RELIGAR A VPS ATUAL: rodar 'pm2 restart gundam-portal nestjs-app' nela"
+  fi
+  ssh-agent -k >/dev/null 2>&1 || true
+}
+trap fim EXIT
 for k in "$KEY_ATUAL" "$KEY_NOVA"; do printf '%s\n' "$k" | tr -d '\r' | ssh-add - >/dev/null 2>&1; done
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 ssh-keyscan -T 15 -p "${P_ATUAL:-22}" "$H_ATUAL" >> ~/.ssh/known_hosts 2>/dev/null
@@ -42,22 +52,7 @@ pm2 delete gundam-portal nestjs-app >/dev/null 2>&1 || true
 echo "pm2 limpo"
 EOF
 
-secao "3. PostgreSQL: usuários e bancos"
-atual 'runuser -u postgres -- pg_dumpall --globals-only' \
-  | nova 'runuser -u postgres -- psql -q -o /dev/null 2>&1 | grep -vE "already exists|já existe" || true'
-echo "usuários do banco copiados"
-CONTA="select count(*)||' tabelas, '||coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text::bigint),0)||' linhas' from pg_tables where schemaname not in ('pg_catalog','information_schema')"
-for DB in gundam_portal patanet_prod; do
-  nova "runuser -u postgres -- dropdb --if-exists --force $DB"
-  atual "runuser -u postgres -- pg_dump -Fc $DB" \
-    | nova "runuser -u postgres -- pg_restore --create -d postgres 2>&1 | tail -5"
-  A=$(atual "runuser -u postgres -- psql -d $DB -Atc \"$CONTA\"")
-  N=$(nova "runuser -u postgres -- psql -d $DB -Atc \"$CONTA\"")
-  echo "$DB → atual: $A · nova: $N $([ "$A" = "$N" ] && echo '✅' || echo '❌ DIFERENTE')"
-  [ "$A" = "$N" ] || exit 1
-done
-
-secao "4. Arquivos: código, imagens, .env, nginx e certificados"
+secao "3. Arquivos: código, imagens, .env, nginx e certificados (com a VPS atual ainda no ar)"
 REL=$(atual 'readlink -f /root/portal-gundam-tcg-br/dist')
 echo "versão do site no ar: $(basename "$REL")"
 nova 'rm -rf /root/portal-gundam-tcg-br /root/patanet-deploy /root/anaheimhub-releases && mkdir -p /root/anaheimhub-releases'
@@ -72,11 +67,42 @@ echo "imagens do AnaheimHub → atual: $(atual 'find /root/portal-gundam-tcg-br/
 
 # backups, agendamentos e rclone: ficam guardados à parte; só entram em uso na virada (senão os dois
 # servidores mandariam backup para o mesmo Drive)
-atual "cd / && tar -cf - \$(ls -d etc/cron.d/backup-externo var/spool/cron/crontabs/root root/.config/rclone root/backups 2>/dev/null)" \
+atual "cd / && tar -cf - \$(ls -d etc/cron.d/backup-externo var/spool/cron/crontabs/root root/.config usr/local/sbin/backup-externo.sh root/backups 2>/dev/null)" \
   | nova 'rm -rf /root/migracao/guardado && mkdir -p /root/migracao/guardado && tar -C /root/migracao/guardado -xpf - && ls /root/migracao/guardado/*/'
 atual 'cat /root/.pm2/dump.pm2' | nova 'mkdir -p /root/migracao && cat > /root/migracao/dump.pm2'
 
-secao "5. VPS nova: ligar ($MODO)"
+if [ "$MODO" = "virada" ]; then
+  secao "4. VIRADA: congelar a VPS atual (a partir daqui o site fica fora do ar até a VPS nova assumir)"
+  atual 'bash -s' <<'EOF'
+export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"
+cp /root/.pm2/dump.pm2 /root/.pm2/dump.pm2.antes-da-virada
+pm2 stop gundam-portal nestjs-app >/dev/null
+echo "APIs da VPS atual paradas: $(date -u +%H:%M:%S) UTC"
+EOF
+  CONGELADA=1
+  # tudo que pode ter mudado desde a cópia acima: imagens novas e .env
+  atual "cd / && tar -cf - root/portal-gundam-tcg-br/public/uploads root/portal-gundam-tcg-br/.env root/patanet-deploy/current/api/.env" \
+    | nova 'tar -C / -xpf -'
+  echo "imagens e .env sincronizados de novo → imagens na nova: $(nova 'find /root/portal-gundam-tcg-br/public/uploads -type f | wc -l')"
+  atual 'cat /root/.pm2/dump.pm2.antes-da-virada' | nova 'cat > /root/migracao/dump.pm2'
+fi
+
+secao "5. PostgreSQL: usuários e bancos"
+atual 'runuser -u postgres -- pg_dumpall --globals-only' \
+  | nova 'runuser -u postgres -- psql -q -o /dev/null 2>&1 | grep -vE "already exists|já existe" || true'
+echo "usuários do banco copiados"
+CONTA="select count(*)||' tabelas, '||coalesce(sum((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text::bigint),0)||' linhas' from pg_tables where schemaname not in ('pg_catalog','information_schema')"
+for DB in gundam_portal patanet_prod; do
+  nova "runuser -u postgres -- dropdb --if-exists --force $DB"
+  atual "runuser -u postgres -- pg_dump -Fc $DB" \
+    | nova "runuser -u postgres -- pg_restore --create -d postgres 2>&1 | tail -5"
+  A=$(atual "runuser -u postgres -- psql -d $DB -Atc \"$CONTA\"")
+  N=$(nova "runuser -u postgres -- psql -d $DB -Atc \"$CONTA\"")
+  echo "$DB → atual: $A · nova: $N $([ "$A" = "$N" ] && echo '✅' || echo '❌ DIFERENTE')"
+  [ "$A" = "$N" ] || exit 1
+done
+
+secao "6. VPS nova: ligar ($MODO)"
 nova "MODO=$MODO bash -s" <<'EOF'
 set -e
 export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"
@@ -94,6 +120,16 @@ DISCORD_WEBHOOK_URL=""
 # <<< ENSAIO-MIGRACAO
 ENV
   echo "ensaio: Instagram, Discord e spoilers desligados nesta VPS"
+else
+  G=/root/migracao/guardado
+  mkdir -p /root/.config /root/backups
+  cp -a "$G/root/.config/." /root/.config/ 2>/dev/null || true
+  [ -f "$G/usr/local/sbin/backup-externo.sh" ] && install -m 700 "$G/usr/local/sbin/backup-externo.sh" /usr/local/sbin/
+  [ -f "$G/etc/cron.d/backup-externo" ] && install -m 644 "$G/etc/cron.d/backup-externo" /etc/cron.d/
+  [ -f "$G/var/spool/cron/crontabs/root" ] && crontab "$G/var/spool/cron/crontabs/root"
+  cp -an "$G/root/backups/." /root/backups/ 2>/dev/null || true
+  echo "virada: backups diários, backup externo (Drive) e agendamentos ligados nesta VPS"
+  echo "  backup-externo.sh: $([ -x /usr/local/sbin/backup-externo.sh ] && echo ok || echo FALTA) · rclone: $([ -f /root/.config/rclone/rclone.conf ] && echo ok || echo FALTA) · linhas no crontab: $(crontab -l 2>/dev/null | grep -cvE '^\s*(#|$)')"
 fi
 cp /root/migracao/dump.pm2 /root/.pm2/dump.pm2
 # resurrect sobe com o ambiente salvo na VPS atual (NODE_ENV, API_HOST, NODE_OPTIONS...); o .env é lido no boot
@@ -103,16 +139,42 @@ nginx -t 2>&1 | tail -1 && systemctl reload nginx
 pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s))console.log(`${p.name.padEnd(16)} ${p.pm2_env.status}`)})'
 EOF
 
-secao "6. Testes na VPS nova (pelos domínios de verdade, apontados para ela mesma)"
-nova 'bash -s' <<'EOF'
+secao "7. Testes na VPS nova (pelos domínios de verdade, apontados para ela mesma)"
+nova 'bash -s' > /tmp/testes <<'EOF'
 t() { curl -sk -o /dev/null -m 15 -w "%{http_code}" --resolve "$1:443:127.0.0.1" "https://$1$2"; }
 OK=""
 for i in $(seq 1 30); do [ "$(t anaheimhub.com /api/health)" = 200 ] && OK=1 && break; sleep 3; done
 [ -n "$OK" ] && echo "✅ API do AnaheimHub respondendo" || echo "❌ API do AnaheimHub não respondeu em 90 s"
+[ "$(t anaheimhub.com /)" = 200 ] && [ "$(t app.patanet.app.br /)" = 200 ] && [ -n "$OK" ] && echo "RESULTADO=OK" || echo "RESULTADO=FALHA"
 for u in "anaheimhub.com /" "anaheimhub.com /cards" "anaheimhub.com /api/health" "app.patanet.app.br /" "api.patanet.app.br /"; do
   set -- $u; echo "  https://$1$2 → $(t "$1" "$2")"
 done
 echo "  API Patanet direto (porta local): $(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:3000/ || echo erro)"
 EOF
+cat /tmp/testes
+if [ "$MODO" = "virada" ]; then
+  if grep -q RESULTADO=OK /tmp/testes; then
+    RESOLVIDO=1   # a nova já assumiu: daqui em diante não se religa mais a atual
+    secao "8. VIRADA: aposentar a VPS atual (APIs paradas de vez, sem backups duplicados no Drive)"
+    atual 'bash -s' <<'EOF'
+export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"
+pm2 delete gundam-portal nestjs-app >/dev/null 2>&1 || true
+pm2 save --force >/dev/null
+mkdir -p /root/desligado-na-virada
+[ -f /etc/cron.d/backup-externo ] && mv /etc/cron.d/backup-externo /root/desligado-na-virada/
+crontab -l > /root/desligado-na-virada/crontab-root 2>/dev/null && crontab -r || true
+echo "VPS atual aposentada (para voltar: ver /root/desligado-na-virada e /root/.pm2/dump.pm2.antes-da-virada)"
+EOF
+    echo
+    echo "✅ VIRADA CONCLUÍDA NO SERVIDOR. Falta: trocar o DNS e os secrets VPS_HOST / VPS_SSH_KEY do GitHub."
+  else
+    secao "8. VIRADA FALHOU NOS TESTES: religando a VPS atual (nada mudou para os visitantes além da pausa)"
+    RESOLVIDO=1
+    atual 'export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"; pm2 restart gundam-portal nestjs-app >/dev/null && pm2 save >/dev/null && echo "VPS atual de volta no ar"'
+    exit 1
+  fi
+else
+  grep -q RESULTADO=OK /tmp/testes || exit 1
+fi
 echo
 echo "Fim. Modo: $MODO"
