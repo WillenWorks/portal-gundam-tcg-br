@@ -84,6 +84,19 @@ jobs:
           target: /root/nginx-novo
           strip_components: 2
           overwrite: true
+      # VPS nova: mostra só as impressões digitais (não são segredo) da chave do secret e do servidor, para conferir
+      # com `ssh-keygen -lf /root/.ssh/github_actions.pub` e `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` na VPS
+      - name: Conferir chave da VPS nova
+        if: inputs.vps == 'nova'
+        env:
+          K: ${{ secrets.NOVA_VPS_SSH_KEY }}
+          H: ${{ secrets.NOVA_VPS_HOST }}
+        run: |
+          umask 077; printf '%s\n' "$K" | tr -d '\r' > /tmp/k
+          echo "linhas no secret: $(grep -c '' /tmp/k) · começa com BEGIN: $(head -1 /tmp/k | grep -q 'BEGIN OPENSSH PRIVATE KEY' && echo sim || echo não) · termina com END: $(grep -v '^$' /tmp/k | tail -1 | grep -q 'END OPENSSH PRIVATE KEY' && echo sim || echo não)"
+          echo "chave do secret: $(ssh-keygen -y -f /tmp/k 2>&1 | ssh-keygen -lf - 2>&1)"
+          echo "chave do servidor: $(ssh-keyscan -t ed25519 -T 10 "$H" 2>/dev/null | ssh-keygen -lf - 2>&1)"
+          rm -f /tmp/k
       - name: ${{ inputs.tarefa }}
         uses: appleboy/ssh-action@v1.2.5
         env:
