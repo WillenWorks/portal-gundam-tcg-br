@@ -1,9 +1,7 @@
 /* Deckbuilder tático — filtros reais da pool, persistência por usuário, diagnóstico operacional e navegação contextual. */
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
   BrainCircuit,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Download,
@@ -33,6 +31,7 @@ import { computeDeckPilotCoverage } from "@/lib/deck-pilot-coverage";
 import { CARD_TYPE_OPTIONS, GAME_COLOR_HEX, groupCardsByType } from "@/lib/gundam-catalog";
 import { MultiSelectFilter } from "@/components/catalog/MultiSelectFilter";
 import { PublicShell } from "@/components/layout/PublicShell";
+import { PortalShell } from "@/components/layout/PortalShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,12 +49,10 @@ import { LOW_COST_MAX, lowCostStats } from "@/lib/deck-cost-stats";
 import { earliestPlayableTurn, isBoardDevelopmentCard } from "@/lib/opening-hand-score";
 import { ExportDeckImageModal } from "@/components/deck/ExportDeckImageModal";
 import { ZeroCopilotDrawer } from "@/components/deckbuilder/ZeroCopilotDrawer";
-import { CardPlayabilityBadge } from "@/components/catalog/CardPlayabilityBadge";
 import { useAllCardsPlayability } from "@/components/catalog/useCardPlayability";
-import { DeckSimulatorNotice, DeckSimulatorPill, type UnplayableCardSummary } from "@/components/deck/DeckSimulatorNotice";
-import type { CardStatusEntry, PlayabilityStatus } from "@/lib/api";
+import type { UnplayableCardSummary } from "@/components/deck/DeckSimulatorNotice";
+import type { PlayabilityStatus } from "@/lib/api";
 import { useCardLanguage, cardText, KeywordTooltip, getTranslationPendingBadge } from "@/i18n";
-import { CardInspectorPlayabilityBadge } from "@/modules/simulator/ui/CardInspectorPlayabilityBadge";
 import { formatCardText } from "@/lib/utils";
 import type { CardLanguage } from "@/i18n/types";
 import { tr as trNow, useSiteLanguage } from "@/i18n/siteLanguage";
@@ -167,7 +164,7 @@ type DeckRow = CardRecord & { quantity: number; section: string };
  *  igual ao padrão de deckbuilder de jogo real (Master Duel, MTG Arena, YGO Omega) em vez
  *  da linha de texto que existia antes. Badge de quantidade no canto quando já está no
  *  deck; nome/custo só aparecem no hover, pra não poluir a grade. */
-function PoolCardTile({ card, qtyInDeck, limit, section, playabilityEntry, onAdd, onDecrement, onOpenGallery, onSwapExComponent, onPreview }: { card: CardRecord; qtyInDeck: number; limit: number; section: "main" | "resource"; playabilityEntry?: CardStatusEntry | null; onAdd: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onSwapExComponent: (section: "ex_base" | "ex_resource", printId: string) => void; onPreview: (card: CardRecord) => void }) {
+function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onOpenGallery, onSwapExComponent, onPreview }: { card: CardRecord; qtyInDeck: number; limit: number; section: "main" | "resource"; onAdd: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onSwapExComponent: (section: "ex_base" | "ex_resource", printId: string) => void; onPreview: (card: CardRecord) => void }) {
   const { tr } = useSiteLanguage();
   const { isPt } = useCardLanguage();
   const cardName = getCardDisplayName(card, isPt);
@@ -178,7 +175,6 @@ function PoolCardTile({ card, qtyInDeck, limit, section, playabilityEntry, onAdd
   const printId = card.printId || card.id;
   const modelId = card.cardModelId || card.id;
   const handleClick = () => (exSection ? onSwapExComponent(exSection, printId) : onAdd(card));
-  const isUnplayable = playabilityEntry && playabilityEntry.status !== "apta";
   return (
     <div className="group relative">
       <button
@@ -189,9 +185,7 @@ function PoolCardTile({ card, qtyInDeck, limit, section, playabilityEntry, onAdd
         className={`relative block aspect-[63/88] w-full overflow-hidden border transition ${
           banned
             ? "border-red-400/50"
-            : isUnplayable
-              ? "border-amber-400/60 shadow-[0_0_8px_rgba(251,191,36,0.2)] group-hover:border-amber-300"
-              : "border-white/15 group-hover:border-primary/60"
+            : "border-white/15 group-hover:border-primary/60"
         } ${!exSection && atLimit ? "opacity-45" : ""}`}
       >
         {image ? (
@@ -211,24 +205,13 @@ function PoolCardTile({ card, qtyInDeck, limit, section, playabilityEntry, onAdd
       </button>
 
       {!exSection ? (
-        <button type="button" onClick={() => onOpenGallery(modelId)} title={tr("Ver todas as artes desta carta", "See all arts of this card")} className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground lg:opacity-0 lg:group-hover:opacity-100">
+        <button type="button" onClick={() => onOpenGallery(modelId)} title={tr("Ver todas as artes desta carta", "See all arts of this card")} className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
           <ImagesIcon className="size-3.5" />
         </button>
       ) : null}
 
-      {!exSection && card.code ? (
-        <div className="absolute left-1 top-8 z-10">
-          <CardPlayabilityBadge
-            code={card.code}
-            entry={playabilityEntry}
-            size="xs"
-            showLabel={false}
-          />
-        </div>
-      ) : null}
-
       {!exSection ? (
-        <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100">
+        <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
           <button type="button" onClick={() => onDecrement(printId)} disabled={qtyInDeck <= 0} title={tr("Remover 1 cópia", "Remove 1 copy")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-red-500 disabled:pointer-events-none disabled:opacity-30">
             <Minus className="size-3.5" />
           </button>
@@ -247,22 +230,17 @@ function PoolCardTile({ card, qtyInDeck, limit, section, playabilityEntry, onAdd
 /** Tile compacto da decklist — mesma grade visual da pool, mas clicar remove uma
  *  cópia (simétrico: pool adiciona, decklist remove). Botão "+" só aparece no
  *  hover, pra não competir com o clique principal. */
-function DeckGridTile({ row, playabilityEntry, onIncrement, onDecrement, onOpenGallery, onPreview }: { row: DeckRow; playabilityEntry?: CardStatusEntry | null; onIncrement: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onPreview: (card: CardRecord) => void }) {
+function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview }: { row: DeckRow; onIncrement: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onPreview: (card: CardRecord) => void }) {
   const { tr } = useSiteLanguage();
   const { isPt } = useCardLanguage();
   const cardName = getCardDisplayName(row, isPt);
   const image = row.imageMediumUrl || row.imageUrl;
   const printId = row.printId || row.id;
   const modelId = row.cardModelId || row.id;
-  const isUnplayable = playabilityEntry && playabilityEntry.status !== "apta";
   return (
     <div className="group relative">
       <div
-        className={`relative block aspect-[63/88] w-full overflow-hidden border transition ${
-          isUnplayable
-            ? "border-amber-400/80 shadow-[0_0_8px_rgba(251,191,36,0.25)] group-hover:border-amber-300"
-            : "border-white/15 group-hover:border-primary/50"
-        }`}
+        className="relative block aspect-[63/88] w-full overflow-hidden border border-white/15 transition group-hover:border-primary/50"
       >
         {image ? <img loading="lazy" decoding="async" src={image} alt={cardName} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-slate-950/80 p-2 text-center text-[10px] uppercase tracking-[0.18em] text-slate-500">{cardName}</div>}
         <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{row.quantity}</span>
@@ -270,20 +248,10 @@ function DeckGridTile({ row, playabilityEntry, onIncrement, onDecrement, onOpenG
           <p className="truncate text-[11px] font-medium text-white">{cardName}</p>
         </div>
       </div>
-      <button type="button" onClick={() => onOpenGallery(modelId)} title={tr("Ver todas as artes desta carta", "See all arts of this card")} className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground lg:opacity-0 lg:group-hover:opacity-100">
+      <button type="button" onClick={() => onOpenGallery(modelId)} title={tr("Ver todas as artes desta carta", "See all arts of this card")} className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
         <ImagesIcon className="size-3.5" />
       </button>
-      {row.code ? (
-        <div className="absolute left-1 top-8 z-10">
-          <CardPlayabilityBadge
-            code={row.code}
-            entry={playabilityEntry}
-            size="xs"
-            showLabel={false}
-          />
-        </div>
-      ) : null}
-      <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100">
+      <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
         <button type="button" onClick={() => onDecrement(printId)} title={tr(`Remover 1 cópia de ${cardName}`, `Remove 1 copy of ${cardName}`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-red-500">
           <Minus className="size-3.5" />
         </button>
@@ -315,7 +283,7 @@ function ExComponentTile({ label, row, onReset }: { label: string; row: DeckRow 
           <p className="truncate text-[10px] font-medium text-white">{cardName || tr("Carregando…", "Loading…")}</p>
         </div>
       </div>
-      <button type="button" onClick={onReset} title={tr(`Voltar ${label} pra arte padrão`, `Reset ${label} to the default art`)} className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-[13px] text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground lg:opacity-0 lg:group-hover:opacity-100">↺</button>
+      <button type="button" onClick={onReset} title={tr(`Voltar ${label} pra arte padrão`, `Reset ${label} to the default art`)} className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-[13px] text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">↺</button>
     </div>
   );
 }
@@ -353,10 +321,15 @@ function AltArtModal({
       setModelLabel(getCardDisplayName(data, isPt));
       const modelFields = { cardModelId: modelId, nameEn: data.nameEn, namePt: data.namePt, cardType: data.cardType, color: data.color, cost: data.cost, level: data.level, ap: data.ap, hp: data.hp, trait: data.trait, series: data.series, sourceTitle: data.sourceTitle, keywordTags: data.keywordTags, effectPt: data.effectPt, effectEn: data.effectEn };
       const mapped = (data.prints || []).map((print: any) => mapApiCard({ ...print, ...modelFields }));
-      setPrints(mapped);
+      if (data.cardType !== "RESOURCE") { setPrints(mapped); return; }
+      // cada arte de Resource é uma carta própria (R-001, RP-012…), não uma impressão: a galeria mostra todas
+      setModelLabel(tr("Resources", "Resources"));
+      return api.listCards({ cardType: "RESOURCE", sort: "code_asc" }).then((all) => {
+        if (active) setPrints((all as any[]).map(mapApiCard));
+      });
     }).catch(() => { if (active) setPrints([]); });
     return () => { active = false; };
-  }, [modelId, isPt]);
+  }, [modelId, isPt, tr]);
 
   if (!modelId) return null;
   const limit = prints?.[0] ? getCopyLimit(modelId, prints[0].type) : 4;
@@ -437,7 +410,6 @@ function CardPreviewModal({ card, onClose }: { card: (CardRecord & { quantity?: 
             <div>
               <div className="flex items-center justify-between gap-2">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">{card.code}</p>
-                <CardInspectorPlayabilityBadge code={card.code} />
               </div>
               <h3 className="font-heading text-xl uppercase leading-tight mt-0.5">{displayName}</h3>
               {secondaryName && secondaryName !== displayName ? (
@@ -582,17 +554,18 @@ function StatDetailModal({ title, rows, onClose, onPreviewCard }: { title: { lab
 }
 
 
-export default function DeckbuilderPage() {
+/** `inPortal`: o mesmo deckbuilder dentro do painel do usuário (/portal/deckbuilder), com o layout do painel. */
+export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boolean } = {}) {
+  const builderBase = inPortal ? "/portal/deckbuilder" : "/deckbuilder";
   const { tr } = useSiteLanguage();
   const [, navigate] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { isPt } = useCardLanguage();
-  const [, params] = useRoute<{ id: string }>("/deckbuilder/:id");
+  const [, params] = useRoute<{ id: string }>(`${builderBase}/:id`);
   const deckId = params?.id && params.id !== "new" && params.id !== "novo" ? params.id : null;
 
   const [cards, setCards] = useState<CardRecord[]>([]);
   const { cards: playabilityCards, isReady: playabilityReady } = useAllCardsPlayability();
-  const [filterOnlyPlayable, setFilterOnlyPlayable] = useState(false);
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
   const [isPrimary, setIsPrimary] = useState(false);
@@ -667,40 +640,22 @@ export default function DeckbuilderPage() {
     return legalityData.rules.maxCopiesDefault;
   };
 
-  const loadCards = async (
-    filters: PoolFilters = poolFilters,
-    page: number = poolPage,
-    onlyPlayable: boolean = filterOnlyPlayable,
-  ) => {
+  // só a resposta da última busca vale: sem isso, uma carga antiga (sem filtro) que chegasse depois da busca
+  // sobrescrevia o resultado ("st09" mostrando as 1312 cartas)
+  const poolRequestRef = useRef(0);
+  const loadCards = async (filters: PoolFilters = poolFilters, page: number = poolPage) => {
+    const request = ++poolRequestRef.current;
     setLoadingPool(true);
     try {
-      if (onlyPlayable && playabilityReady) {
-        const result = await api.listCards({ ...filters, sort: "code_asc" });
-        const allMapped = (result as any[]).map(mapApiCard);
-        const filtered = allMapped.filter((card) => {
-          const cardCode = card.code?.trim().toUpperCase();
-          const entry = cardCode ? playabilityCards[cardCode] : null;
-          return entry ? entry.status === "apta" : false;
-        });
-        const total = filtered.length;
-        const totalPages = Math.max(1, Math.ceil(total / poolPageSize));
-        const safePage = Math.min(page, totalPages);
-        const start = (safePage - 1) * poolPageSize;
-        const paged = filtered.slice(start, start + poolPageSize);
-        setCards(paged);
-        cacheCards(paged);
-        setPoolTotal(total);
-        setPoolTotalPages(totalPages);
-      } else {
-        const result = await api.listCardsPage({ ...filters, sort: "code_asc" }, { page, pageSize: poolPageSize });
-        const mapped = result.items.map(mapApiCard);
-        setCards(mapped);
-        cacheCards(mapped);
-        setPoolTotal(result.total);
-        setPoolTotalPages(result.totalPages);
-      }
+      const result = await api.listCardsPage({ ...filters, sort: "code_asc" }, { page, pageSize: poolPageSize });
+      if (request !== poolRequestRef.current) return;
+      const mapped = result.items.map(mapApiCard);
+      setCards(mapped);
+      cacheCards(mapped);
+      setPoolTotal(result.total);
+      setPoolTotalPages(result.totalPages);
     } finally {
-      setLoadingPool(false);
+      if (request === poolRequestRef.current) setLoadingPool(false);
     }
   };
 
@@ -825,7 +780,7 @@ export default function DeckbuilderPage() {
       applyDeck(deck);
     } catch {
       toast.error(tr("Deck não encontrado.", "Deck not found."));
-      navigate("/deckbuilder");
+      navigate(builderBase);
     } finally {
       setLoadingDeck(false);
     }
@@ -857,12 +812,12 @@ export default function DeckbuilderPage() {
   }, [poolQueryDraft]);
 
   const loadPool = useEffectEvent(() => {
-    loadCards(poolFilters, poolPage, filterOnlyPlayable).catch(() => undefined);
+    loadCards(poolFilters, poolPage).catch(() => undefined);
   });
-  // `poolPageSize` e `playabilityReady` também recarregam a pool (a carga lê os dois)
+  // `poolPageSize` também recarrega a pool (a carga lê o tamanho da página)
   useEffect(() => {
     loadPool();
-  }, [poolFilters, poolPage, poolPageSize, filterOnlyPlayable, playabilityReady]);
+  }, [poolFilters, poolPage, poolPageSize]);
 
   const deckRows = useMemo(
     () =>
@@ -1205,7 +1160,6 @@ export default function DeckbuilderPage() {
     setPoolPage(1);
     setPoolQueryDraft("");
     setPoolFilters(defaultPoolFilters);
-    setFilterOnlyPlayable(false);
   };
 
   const increment = (card: CardRecord) => {
@@ -1361,7 +1315,7 @@ export default function DeckbuilderPage() {
         const created = await api.createMyDeck(payload);
         setSelectedDeckId(created.id);
         setSelectedShareId(created.shareId);
-        navigate(`/deckbuilder/${created.id}`, { replace: true });
+        navigate(`${builderBase}/${created.id}`, { replace: true });
       }
       trackEvent("deck_saved", { visibility: visibility.toLowerCase(), new_deck: !selectedDeckId });
       setSaveModalOpen(false);
@@ -1610,8 +1564,11 @@ export default function DeckbuilderPage() {
     setExportImageModalOpen(true);
   };
 
+  const Shell = inPortal ? PortalShell : PublicShell;
   return (
-    <PublicShell breadcrumbs={[{ label: "Decks", href: "/decks" }, { label: "Deckbuilder", href: "/deckbuilder" }, { label: deckId ? deckName || tr("Editando", "Editing") : tr("Novo projeto", "New deck") }]}>
+    <Shell breadcrumbs={inPortal
+      ? [{ label: tr("Minha área", "My area"), href: "/portal" }, { label: tr("Meus decks", "My decks"), href: "/my-decks" }, { label: deckId ? deckName || tr("Editando", "Editing") : tr("Novo projeto", "New deck") }]
+      : [{ label: "Decks", href: "/decks" }, { label: "Deckbuilder", href: "/deckbuilder" }, { label: deckId ? deckName || tr("Editando", "Editing") : tr("Novo projeto", "New deck") }]}>
       {loadingDeck ? (
         <p className="text-sm text-muted-portal">{tr("Carregando deck...", "Loading deck...")}</p>
       ) : (
@@ -1661,12 +1618,6 @@ export default function DeckbuilderPage() {
                 <span className={`inline-flex size-2 rounded-full ${liveLegality.valid ? "bg-emerald-400" : "bg-amber-400"}`} />
                 {liveLegality.valid ? tr("Válido", "Valid") : tr(`${liveLegality.issues.length} pendência(s)`, `${liveLegality.issues.length} issue(s)`)} · {stats.mainDeckCount}/{DECK_MAIN_SIZE} · {stats.resourceDeckCount}/{DECK_RESOURCE_SIZE}
               </div>
-
-              <DeckSimulatorPill
-                isPlayable={deckPlayability.playable}
-                unplayableCount={deckPlayability.unplayableCards.length}
-                unplayableCodes={deckPlayability.unplayableCodes}
-              />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1758,25 +1709,6 @@ export default function DeckbuilderPage() {
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Badge className="rounded-none border border-accent/40 bg-accent/10 text-accent">{poolTotal} {tr("cartas encontradas", "cards found")}</Badge>
               <Badge variant="outline" className="rounded-none border-white/20 text-soft">{poolActiveFilters} {tr("filtros ativos", "active filters")}</Badge>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  const next = !filterOnlyPlayable;
-                  setFilterOnlyPlayable(next);
-                  setPoolPage(1);
-                  loadCards(poolFilters, 1, next);
-                }}
-                className={`rounded-none border text-xs uppercase tracking-wider transition ${
-                  filterOnlyPlayable
-                    ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                    : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
-                title={tr("Filtrar pool para exibir apenas cartas 100% aptas para jogar no simulador", "Show only cards fully ready for the simulator")}
-              >
-                <CheckCircle2 className={`mr-1.5 size-3.5 ${filterOnlyPlayable ? "text-emerald-400" : "text-slate-400"}`} />
-                {filterOnlyPlayable ? tr("Só aptas no simulador", "Simulator-ready only") : tr("Todas as cartas", "All cards")}
-              </Button>
               <Button variant="outline" className="rounded-none border-white/15 bg-white/5 text-white nav-hover-soft hover:text-white light:border-slate-400/90 light:bg-white light:text-slate-950" onClick={resetPoolFilters}>{tr("Limpar filtros", "Clear filters")}</Button>
             </div>
 
@@ -1794,7 +1726,7 @@ export default function DeckbuilderPage() {
                     qtyInDeck={qtyInDeck}
                     limit={limit}
                     section={section}
-                    playabilityEntry={playabilityCards[card.code?.trim().toUpperCase()] || null}
+                   
                     onAdd={increment}
                     onDecrement={decrement}
                     onOpenGallery={setAltArtModelId}
@@ -1823,7 +1755,7 @@ export default function DeckbuilderPage() {
             <CardContent className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h3 className="font-heading text-3xl uppercase heading-portal">{tr("Deck principal", "Main deck")}</h3>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
                     <ImagesIcon className="size-3.5 text-slate-500" />
                     <input type="range" min={4} max={10} value={14 - mainTileColumns} onChange={(e) => setMainTileColumns(14 - Number(e.target.value))} className="w-20 accent-primary" title={tr("Tamanho das imagens", "Image size")} />
@@ -1846,7 +1778,7 @@ export default function DeckbuilderPage() {
               <div className="mt-6 max-h-[440px] overflow-auto pr-1">
                 {!mainDeckRows.length ? <p className="text-sm text-muted-portal">{tr("Seu deck principal ainda está vazio. Use a pool filtrada à esquerda para começar.", "Your main deck is still empty. Use the card list on the left to start.")}</p> : mainViewMode === "grid" || mainSortField !== "default" ? (
                   <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
-                    {sortedMainDeckRows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} playabilityEntry={playabilityCards[row.code?.trim().toUpperCase()] || null} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
+                    {sortedMainDeckRows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
                   </div>
                 ) : (
                   <div className="space-y-5">
@@ -1854,19 +1786,13 @@ export default function DeckbuilderPage() {
                       <div key={group.type}>
                         <p className="mb-2 text-xs uppercase tracking-[0.2em] text-slate-500">{group.label} · {group.rows.reduce((sum, r) => sum + r.quantity, 0)}</p>
                         <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
-                          {group.rows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} playabilityEntry={playabilityCards[row.code?.trim().toUpperCase()] || null} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
+                          {group.rows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-              <DeckSimulatorNotice
-                unplayableCards={deckPlayability.unplayableCards}
-                totalUnplayableCopies={deckPlayability.totalUnplayableCopies}
-                mainDeckCount={stats.mainDeckCount}
-                expectedDeckSize={DECK_MAIN_SIZE}
-              />
               {/* Atalho montar → jogar: só para deck salvo, completo e todo apto no simulador. O Treino usa a versão SALVA. */}
               {deckId && deckPlayability.playable && stats.mainDeckCount === DECK_MAIN_SIZE && stats.resourceDeckCount === DECK_RESOURCE_SIZE ? (
                 <Button
@@ -1901,7 +1827,7 @@ export default function DeckbuilderPage() {
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500">{tr("Só cartas do tipo Resource entram aqui — sem limite de cópia entre si.", "Only Resource cards go here — no copy limit between them.")}</p>
               <div className="mt-4 grid grid-cols-4 gap-2.5 sm:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-9 3xl:grid-cols-10 4xl:grid-cols-12 max-h-[400px] overflow-auto pr-1">
-                {resourceDeckRows.length ? resourceDeckRows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} playabilityEntry={playabilityCards[row.code?.trim().toUpperCase()] || null} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />) : <p className="col-span-full text-sm text-muted-portal">Nenhuma carta de recurso adicionada ainda — filtre por tipo "Resource" na pool.</p>}
+                {resourceDeckRows.length ? resourceDeckRows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />) : <p className="col-span-full text-sm text-muted-portal">Nenhuma carta de recurso adicionada ainda — filtre por tipo "Resource" na pool.</p>}
               </div>
             </CardContent>
           </Card>
@@ -2473,19 +2399,6 @@ export default function DeckbuilderPage() {
               <span>{tr("Definir como meu deck principal ativo", "Set as my main active deck")}</span>
             </label>
 
-            {!deckPlayability.playable ? (
-              <div
-                data-testid="save-modal-simulator-warning"
-                className="border border-amber-500/40 bg-amber-950/30 p-2.5 text-xs text-amber-200/90 leading-relaxed"
-              >
-                <div className="flex items-center gap-1.5 font-bold text-amber-300 uppercase mb-1">
-                  <AlertTriangle className="size-3.5" />
-                  {tr("Atenção: Cartas em revisão no simulador", "Heads up: cards under review in the simulator")}
-                </div>
-                {tr(`Este projeto contém ${deckPlayability.unplayableCards.length} carta(s) ainda em revisão (${deckPlayability.unplayableCodes.join(", ")}). Você pode salvá-lo normalmente, mas ele só poderá entrar em partidas do simulador quando o motor implementar todas as cláusulas pendentes.`, `This deck has ${deckPlayability.unplayableCards.length} card(s) still under review (${deckPlayability.unplayableCodes.join(", ")}). You can save it as usual, but it can only be used in simulator matches once all pending clauses are implemented.`)}
-              </div>
-            ) : null}
-
             <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
               <Button
                 variant="outline"
@@ -2558,6 +2471,6 @@ export default function DeckbuilderPage() {
         onAddCard={handleZeroCopilotAdd}
         onInspectCard={handleZeroCopilotInspect}
       />
-    </PublicShell>
+    </Shell>
   );
 }

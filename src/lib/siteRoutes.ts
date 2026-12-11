@@ -26,7 +26,7 @@ export const SITE_ROUTES: Array<{ path: string; detail?: DetailKind }> = [
   { path: "/my-decks" },
   { path: "/novidades" },
   { path: "/organizador" }, { path: "/organizador/eventos/:id/tv" },
-  { path: "/portal" },
+  { path: "/portal" }, { path: "/portal/deckbuilder" }, { path: "/portal/deckbuilder/:id" }, { path: "/portal/deckbuilder/new" }, { path: "/portal/deckbuilder/novo" },
   { path: "/privacidade" }, { path: "/privacidade/ocultar-perfil" },
   { path: "/profile" },
   { path: "/recuperar-senha" }, { path: "/redefinir-senha" },
