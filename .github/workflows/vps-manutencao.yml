@@ -14,6 +14,8 @@ name: Manutenção da VPS
 #   baseline-aplicar  faz um backup e então troca o histórico de migrations (scripts/prisma-baseline.mjs --yes)
 #   inventario-migracao só leitura: o que precisa ir para uma VPS nova (domínios/DNS, certificados, uploads, Patanet,
 #                     Docker, serviços e agendamentos) — sem valores do .env, só nomes, tamanhos e sim/não
+#   migrar-ensaio     copia bancos, código, imagens, .env, nginx e certificados da VPS atual (só leitura nela) para a
+#                     nova e liga tudo lá com Instagram/Discord desligados (deploy/vps-nova/migrar.sh); repetível
 #   nova-conferir     só leitura, para a VPS nova (vps: nova): confere o que o deploy/vps-nova/bootstrap.sh deixou pronto
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
 #   upgrade-preparar  só leitura: o que o upgrade de versão do Ubuntu vai encontrar
@@ -49,7 +51,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, inventario-migracao, nova-conferir, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, inventario-migracao, nova-conferir, migrar-ensaio, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
       vps:
         description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
@@ -71,7 +73,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-        if: inputs.tarefa == 'nginx-aplicar'
+        if: inputs.tarefa == 'nginx-aplicar' || inputs.tarefa == 'migrar-ensaio'
       - name: Envia a configuração do nginx
         if: inputs.tarefa == 'nginx-aplicar'
         uses: appleboy/scp-action@v1.0.0
@@ -101,7 +103,22 @@ jobs:
           ssh -v -i /tmp/k -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=15 root@"$H" 'echo LOGIN_OK; hostname' 2>&1 \
             | grep -E "LOGIN_OK|srv|Remote protocol|Authenticat|Offering|Server accepts|Permission denied|Connection|banner" | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/IP/g' || true
           rm -f /tmp/k
+      - name: Migração da VPS atual para a nova (ensaio)
+        if: inputs.tarefa == 'migrar-ensaio'
+        env:
+          H_ATUAL: ${{ secrets.VPS_HOST }}
+          U_ATUAL: ${{ secrets.VPS_USER }}
+          P_ATUAL: ${{ secrets.VPS_PORT || 22 }}
+          KEY_ATUAL: ${{ secrets.VPS_SSH_KEY }}
+          H_NOVA: ${{ secrets.NOVA_VPS_HOST }}
+          KEY_NOVA: ${{ secrets.NOVA_VPS_SSH_KEY }}
+          MODO: ensaio
+        run: |
+          [ -n "$H_NOVA" ] && [ -n "$KEY_NOVA" ] || { echo "faltam os secrets NOVA_VPS_HOST / NOVA_VPS_SSH_KEY"; exit 1; }
+          [ "$H_NOVA" != "$H_ATUAL" ] || { echo "NOVA_VPS_HOST é igual ao VPS_HOST: nada feito"; exit 1; }
+          bash deploy/vps-nova/migrar.sh
       - name: ${{ inputs.tarefa }}
+        if: inputs.tarefa != 'migrar-ensaio'
         uses: appleboy/ssh-action@v1.2.5
         env:
           TAREFA: ${{ inputs.tarefa }}
