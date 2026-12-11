@@ -773,10 +773,10 @@ jobs:
             const posts = await prisma.socialMediaPost.findMany({
               where: { status: { in: [...ABERTOS, "PUBLISHED", "PUBLISHING"] } },
               orderBy: { createdAt: "asc" },
-              select: { id: true, type: true, status: true, title: true, cardCode: true, articleId: true, metadata: true, createdAt: true, publishedAt: true, publishError: true, instagramPermalink: true },
+              select: { id: true, type: true, status: true, title: true, cardCode: true, articleId: true, metadata: true, createdAt: true, approvedAt: true, publishedAt: true, publishError: true, instagramPermalink: true, slotKey: true },
             });
             const digestIds = posts.map(digestIdOf).filter(Boolean);
-            const digests = new Map((await prisma.spoilerDigest.findMany({ where: { id: { in: digestIds } }, select: { id: true, cardCodes: true, language: true } })).map((d) => [d.id, d]));
+            const digests = new Map((await prisma.spoilerDigest.findMany({ where: { id: { in: digestIds } }, select: { id: true, status: true, cardCodes: true, language: true, articleId: true, updatesArticleId: true, createdAt: true } })).map((d) => [d.id, d]));
             // chaves que identificam "o mesmo post": artigo, carta no mesmo tipo, carta de spoiler no mesmo idioma
             const chaves = (p) => {
               const k = [];
@@ -820,7 +820,13 @@ jobs:
             for (const p of publicados) for (const q of publicados) {
               if (p.createdAt >= q.createdAt || !mesmo(p, q) || vistos.has(q.id)) continue;
               vistos.add(q.id); n++;
-              console.log(`- ${nome(p)} ${p.instagramPermalink || ""}\n  e ${nome(q)} ${q.instagramPermalink || ""}`);
+              for (const x of [p, q]) {
+                const d = digests.get(digestIdOf(x));
+                const m = (() => { try { return JSON.parse(x.metadata || "{}"); } catch { return {}; } })();
+                console.log(`${x === p ? "-" : " e"} ${nome(x)} ${x.instagramPermalink || ""}`);
+                console.log(`    aprovado ${day(x.approvedAt)} · publicado ${day(x.publishedAt)} · slot ${x.slotKey || "-"} · artigo ${x.articleId || "-"}${m.source ? ` · origem ${m.source}` : ""}`);
+                if (d) console.log(`    resumo ${d.id} [${d.status}] criado ${day(d.createdAt)} · idioma ${d.language || "en"} · cartas ${d.cardCodes.join(",")} · artigo ${d.articleId || "-"} · atualiza ${d.updatesArticleId || "-"}`);
+              }
             }
             if (!n) console.log("nenhum");
             console.log("\npor status:", JSON.stringify(await prisma.socialMediaPost.groupBy({ by: ["status"], _count: true })));
