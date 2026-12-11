@@ -946,11 +946,12 @@ export default function SharedDeckPage() {
       <div className="space-y-6">
         {/* BANNER DO HANGAR OZ COM METADADOS DO DECK */}
         <Card className="panel-cut rounded-none border-primary/30 hero-surface overflow-hidden">
-          <div className="relative min-h-[220px] sm:min-h-[260px] w-full overflow-hidden border-b border-white/10 bg-slate-950">
+          {/* altura fixa: com só min-h a imagem crescia até o tamanho natural; ancorada no topo à direita (Tallgeese em foco) */}
+          <div className="relative h-[220px] sm:h-[260px] w-full overflow-hidden border-b border-white/10 bg-slate-950">
             <img loading="lazy" decoding="async"
               src={deck.coverImage || ozHangarBanner}
               alt={deck.name}
-              className="h-full w-full object-cover object-center brightness-90"
+              className="absolute inset-0 h-full w-full object-cover object-[right_top] brightness-90"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent" />
 
@@ -1122,11 +1123,11 @@ export default function SharedDeckPage() {
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                   <span className="size-2 rounded-full bg-slate-400 dark:bg-slate-500" />
-                  <span>{tr("Opção Tática / Tech (&lt;25%)", "Tech Option (&lt;25%)")}</span>
+                  <span>{tr("Opção Tática / Tech (<25%)", "Tech Option (<25%)")}</span>
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="outline"
@@ -2233,7 +2234,7 @@ export default function SharedDeckPage() {
                     <div className="flex items-center gap-1.5">
                       <span className="size-2 rounded-full bg-slate-400 dark:bg-slate-500" />
                       <span className="text-xs font-mono uppercase text-slate-700 dark:text-slate-300 font-bold">
-                        {tr("Opção Tática / Tech (&lt;25%)", "Tech Option (&lt;25%)")}
+                        {tr("Opção Tática / Tech (<25%)", "Tech Option (<25%)")}
                       </span>
                     </div>
                     <p className="font-heading text-2xl text-slate-900 dark:text-white mt-2">

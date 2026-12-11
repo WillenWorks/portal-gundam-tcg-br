@@ -120,6 +120,12 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { scroll-behavior: smooth; }
+  /* campo de formulário com largura em % não impõe largura mínima: sem isso, um <select> com opção longa
+     ("Mobile Suit Gundam: The Witch from Mercury") alargava a coluna e cortava a página no celular */
+  select, input, textarea { max-width: 100%; }
+  /* grid sem colunas no celular (`grid xl:grid-cols-5`) criava uma coluna implícita "auto", do tamanho do conteúdo
+     mais largo: o deckbuilder ficava com 494px numa tela de 360 e o resto era cortado. Coluna implícita = tela. */
+  .grid { grid-auto-columns: minmax(0, 1fr); }
   body {
     font-family: var(--font-body);
     @apply bg-background text-foreground antialiased;

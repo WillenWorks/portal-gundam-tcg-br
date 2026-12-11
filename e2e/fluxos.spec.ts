@@ -111,7 +111,7 @@ test("com o site em inglês, catálogo e deckbuilder aparecem em inglês", async
   await page.addInitScript(() => localStorage.setItem("portal_gundam_site_lang", "en"));
   await page.goto("/cards");
   await expect(page.getByText("2 cards").first()).toBeVisible();
-  await expect(page.getByPlaceholder("Name, code, trait, effect or series")).toBeVisible();
+  await expect(page.getByPlaceholder("Name, code, trait or series")).toBeVisible();
   await page.goto("/deckbuilder");
   await expect(page.getByRole("heading", { name: /pick your cards/i })).toBeVisible();
   await expect(page.getByRole("heading", { name: /main deck/i })).toBeVisible();

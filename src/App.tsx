@@ -222,6 +222,11 @@ function AppRouter() {
         <Route path="/rules/:id" component={RulingDetailPage} />
         <Route path="/rules" component={RulesPage} />
         <Route path="/my-decks">{() => <RequireAuth><LazyRoute label="Meus Decks"><DeckListPage /></LazyRoute></RequireAuth>}</Route>
+        {/* deckbuilder dentro do painel do usuário (mesma página, layout do painel) */}
+        <Route path="/portal/deckbuilder/novo">{() => <RequireAuth><LazyRoute label="Deckbuilder"><DeckbuilderPage inPortal /></LazyRoute></RequireAuth>}</Route>
+        <Route path="/portal/deckbuilder/new">{() => <RequireAuth><LazyRoute label="Deckbuilder"><DeckbuilderPage inPortal /></LazyRoute></RequireAuth>}</Route>
+        <Route path="/portal/deckbuilder/:id">{() => <RequireAuth><LazyRoute label="Deckbuilder"><DeckbuilderPage inPortal /></LazyRoute></RequireAuth>}</Route>
+        <Route path="/portal/deckbuilder">{() => <RequireAuth><LazyRoute label="Deckbuilder"><DeckbuilderPage inPortal /></LazyRoute></RequireAuth>}</Route>
         <Route path="/deckbuilder/novo">{() => <LazyRoute label="Deckbuilder"><DeckbuilderPage /></LazyRoute>}</Route>
         <Route path="/deckbuilder/new">{() => <LazyRoute label="Deckbuilder"><DeckbuilderPage /></LazyRoute>}</Route>
         <Route path="/deckbuilder/:id">{() => <LazyRoute label="Deckbuilder"><DeckbuilderPage /></LazyRoute>}</Route>

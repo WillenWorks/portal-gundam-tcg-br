@@ -72,7 +72,7 @@ function PoolCardTile({ card, quantity, onAdd, onOpenGallery }: { card: CardReco
           <p className="truncate text-[11px] font-medium text-white">{card.namePt || card.name}</p>
         </div>
       </button>
-      <button type="button" onClick={() => onOpenGallery(card.id)} title="Escolher arte específica" className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground lg:opacity-0 lg:group-hover:opacity-100">
+      <button type="button" onClick={() => onOpenGallery(card.id)} title="Escolher arte específica" className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
         <ImagesIcon className="size-3.5" />
       </button>
     </div>
@@ -94,11 +94,11 @@ function BinderItemTile({ row, onDecrement, onPreview, onCycleTag, draggable }: 
         {image ? <img loading="lazy" decoding="async" src={image} alt={row.namePt || row.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-slate-950/80 p-2 text-center text-[10px] uppercase tracking-[0.18em] text-slate-500">{row.namePt || row.name}</div>}
         <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{row.quantity}</span>
       </button>
-      <button type="button" onClick={() => onPreview(row)} title="Ver imagem grande" className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-white/20 lg:opacity-0 lg:group-hover:opacity-100">
+      <button type="button" onClick={() => onPreview(row)} title="Ver imagem grande" className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-white/20 pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
         <Eye className="size-3.5" />
       </button>
       {draggable ? (
-        <button type="button" {...sortable.attributes} {...sortable.listeners} title="Arrastar pra reordenar" className="absolute bottom-1 left-1 flex size-6 cursor-grab items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition active:cursor-grabbing lg:opacity-0 lg:group-hover:opacity-100">
+        <button type="button" {...sortable.attributes} {...sortable.listeners} title="Arrastar pra reordenar" className="absolute bottom-1 left-1 flex size-6 cursor-grab items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition active:cursor-grabbing pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
           <GripVertical className="size-3.5" />
         </button>
       ) : null}

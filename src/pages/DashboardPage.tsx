@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DECK_MAIN_SIZE, NON_COUNTED_SECTIONS } from "@/lib/deck-legality";
 
 const shortcuts = [
-  { label: "Novo deck", href: "/deckbuilder/new", icon: Swords },
+  { label: "Novo deck", href: "/portal/deckbuilder/new", icon: Swords },
   { label: "Pastas", href: "/binders", icon: BookMarked },
   { label: "Configurações", href: "/profile", icon: Settings },
 ] as const;
@@ -84,7 +84,7 @@ export default function DashboardPage() {
                     {deck.visibility !== "PRIVATE" ? <Badge className="rounded-none border border-accent/40 bg-accent/10 text-accent">share ativo</Badge> : null}
                   </div>
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <Link href={`/deckbuilder/${deck.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] nav-hover-soft dark:text-white light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir no Hangar da OZ</Link>
+                    <Link href={`/portal/deckbuilder/${deck.id}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] nav-hover-soft dark:text-white light:border-slate-400/90 light:bg-white light:text-slate-950">Abrir no Hangar da OZ</Link>
                     {deck.visibility !== "PRIVATE" ? <Link href={`/deck/${deck.shareId}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] nav-hover-soft dark:text-white light:border-slate-400/90 light:bg-white light:text-slate-950">Ver no Arsenal Aberto</Link> : null}
                   </div>
                 </div>

@@ -705,7 +705,7 @@ export default function StatsPage() {
 
 
 
-                <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] dark:text-slate-400 light:text-slate-600">
+                <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.2em] dark:text-slate-400 light:text-slate-600">
 
                   <span>Período:</span>
 

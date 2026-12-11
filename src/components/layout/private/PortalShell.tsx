@@ -1,7 +1,7 @@
 /* Layout privado v8.1 — painel em tela cheia, topo privado sem links públicos e sidebar responsiva. */
 import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { BookMarked, ChevronLeft, ChevronRight, Globe, Home, LogOut, Menu, Moon, Settings, ShieldCheck, Sun, Trophy } from "lucide-react";
+import { BookMarked, ChevronLeft, ChevronRight, Globe, Home, Layers, LogOut, Menu, Moon, Settings, ShieldCheck, Sun, Swords, Trophy } from "lucide-react";
 
 import anaheimLogo from "@/assets/anaheim-logo-transparent.webp";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,6 +28,8 @@ type Crumb = { label: string; href?: string };
 const userNav = [
   { href: "/", label: { pt: "Página Inicial", en: "Home" }, icon: Globe },
   { href: "/portal", label: { pt: "Painel", en: "Dashboard" }, icon: Home },
+  { href: "/my-decks", label: { pt: "Meus decks", en: "My decks" }, icon: Layers },
+  { href: "/portal/deckbuilder/new", label: { pt: "Deckbuilder", en: "Deckbuilder" }, icon: Swords },
   { href: "/binders", label: { pt: "Pastas", en: "Binders" }, icon: BookMarked },
   { href: "/profile", label: { pt: "Configurações", en: "Settings" }, icon: Settings },
 ] as const;
@@ -39,6 +41,8 @@ const hosterNav = [
 const titles: Record<string, Localized> = {
   "/portal": { pt: "Minha área", en: "My area" },
   "/deckbuilder": { pt: "Deckbuilder", en: "Deckbuilder" },
+  "/portal/deckbuilder": { pt: "Deckbuilder", en: "Deckbuilder" },
+  "/my-decks": { pt: "Meus decks", en: "My decks" },
   "/profile": { pt: "Configurações", en: "Settings" },
   "/binders": { pt: "Pastas", en: "Binders" },
   "/organizador": { pt: "Meus eventos", en: "My events" },
@@ -61,7 +65,9 @@ function SidebarLinks({ location, isAdmin, isHoster, onNavigate, collapsed = fal
           {!collapsed ? <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{group.title}</p> : null}
           {group.items.map((item) => {
             const Icon = item.icon;
-            const active = location === item.href || currentPath === item.href || (item.href.includes("?") && location.includes(item.href.split("?")[1] || ""));
+            const active = location === item.href || currentPath === item.href || (item.href.includes("?") && location.includes(item.href.split("?")[1] || ""))
+              // deckbuilder do painel: destacado também editando um deck (/portal/deckbuilder/<id>)
+              || (item.href.startsWith("/portal/deckbuilder") && currentPath.startsWith("/portal/deckbuilder"));
             return (
               <Link
                 key={item.href}
@@ -135,7 +141,8 @@ export function PortalShell({ children, breadcrumbs }: { children: ReactNode; br
   }, [collapsed]);
 
   const currentPath = useMemo(() => location.split("?")[0], [location]);
-  const currentTitle = titles[currentPath] ? tr(titles[currentPath]) : "Portal";
+  const titleKey = titles[currentPath] ? currentPath : currentPath.startsWith("/portal/deckbuilder") ? "/portal/deckbuilder" : "";
+  const currentTitle = titleKey ? tr(titles[titleKey]) : "Portal";
   const trail = breadcrumbs?.length ? breadcrumbs : [{ label: currentTitle }];
   const isAdmin = user?.role === "ADMIN";
   const isHoster = Boolean(user?.isHoster);

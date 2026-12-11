@@ -18,7 +18,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [auditoria, impressoes, faq, relacoes, torneios, digilab, digilab-br, tudo]
+        options: [auditoria, impressoes, traits, faq, relacoes, torneios, digilab, digilab-br, tudo]
         default: auditoria
       aplicar:
         description: "Gravar no banco de produção (senão só simula)"
@@ -206,6 +206,7 @@ jobs:
             run() { echo; echo "=== $*"; node --env-file=.env "$@"; }
             quer() { [ "$TAREFA" = "$1" ] || [ "$TAREFA" = "tudo" ]; }
             if quer impressoes; then run prisma/fix-seed-prints.mjs $FLAG; fi
+            if quer traits; then run prisma/fix-card-traits.mjs $FLAG; fi
             if quer faq; then
               run prisma/import-rulings.mjs $FLAG
               if [ -f "$P/faq.json" ]; then run prisma/import-card-faq.mjs --file="$P/faq.json" $FLAG; else run prisma/import-card-faq.mjs $FLAG; fi

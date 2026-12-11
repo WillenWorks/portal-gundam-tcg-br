@@ -1491,7 +1491,12 @@ export const api = {
   verifyEmail: (token: string) => mutate<{ ok: true; message: string }>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }, ["/auth/me"]),
   resendVerificationEmail: () => request<{ ok: true; message: string }>("/auth/verify-email/resend", { method: "POST" }),
   requestVerificationEmail: (email: string) => request<{ ok: true; message: string }>("/auth/verify-email/request", { method: "POST", body: JSON.stringify({ email }) }),
-  updateMe: (payload: { displayName?: string; bio?: string; avatarUrl?: string; preferredCardLanguage?: "PT_BR" | "EN"; preferredSiteLanguage?: "pt-BR" | "en"; preferredTheme?: string }) => mutate<AuthUser>("/auth/me", { method: "PUT", body: JSON.stringify(payload) }, ["/auth/me", "/users/", "/decks/me", "/binders/me"]),
+  // trocar o @usuário devolve um token novo (ele vai no token); o resto devolve só o usuário
+  updateMe: async (payload: { displayName?: string; username?: string; bio?: string; avatarUrl?: string; preferredCardLanguage?: "PT_BR" | "EN"; preferredSiteLanguage?: "pt-BR" | "en"; preferredTheme?: string }) => {
+    const { token, ...user } = await mutate<AuthUser & { token?: string }>("/auth/me", { method: "PUT", body: JSON.stringify(payload) }, ["/auth/me", "/users/", "/decks/me", "/binders/me"]);
+    if (token) storeAuth(token, user as AuthUser);
+    return user as AuthUser;
+  },
   // a troca de senha encerra as outras sessões; este aparelho recebe um token novo e segue conectado
   updatePassword: async (payload: { currentPassword?: string; newPassword: string }) => {
     const result = await mutate<{ ok: true; token?: string }>("/auth/password", { method: "PUT", body: JSON.stringify(payload) }, ["/auth/me"]);
