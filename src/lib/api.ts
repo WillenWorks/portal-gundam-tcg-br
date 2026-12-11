@@ -1529,6 +1529,9 @@ export const api = {
       `/admin/mesa/${encodeURIComponent(id)}/complement`, { method: "POST", body: JSON.stringify({ draft }) }),
   approveInstructorPost: (id: string, body: { text: string; draft: string; title?: string; caption?: string }) =>
     mutate<{ ok: boolean; publishing?: boolean }>(`/admin/mesa/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify(body) }, ["/admin/inbox", "/admin/mesa", "/admin/social", "/posts"]),
+  /** Descarta o rascunho: nada vai para o Instagram e o horário não gera outro post. Recupera-se no filtro "Descartados" da aba Social. */
+  discardInstructorPost: (id: string) =>
+    mutate<{ ok: boolean }>(`/admin/social/posts/${encodeURIComponent(id)}/reject`, { method: "POST", body: JSON.stringify({ reason: "Descartado na mesa do instrutor" }) }, ["/admin/inbox", "/admin/mesa", "/admin/social"]),
   requestPlayerHide: (body: { slug: string; contact?: string; message?: string; recaptchaToken?: string | null }) =>
     request<{ ok: true }>("/privacy/player-hide", { method: "POST", body: JSON.stringify(body) }),
   listPlayerPrivacyRequests: (status: "pending" | "done" | "rejected" | "all" = "pending") =>
