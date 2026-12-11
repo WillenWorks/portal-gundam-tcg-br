@@ -26,6 +26,8 @@ name: Manutenção da VPS
 #   social-limpar-conferir só leitura: lista os posts do Instagram em aberto que a limpeza descartaria (com falha
 #                     ao publicar ou duplicados de outro post) e duplicados já publicados (só aviso)
 #   social-limpar     descarta (status REJECTED, reversível na aba Social) os posts listados por social-limpar-conferir
+#   capas-site-conferir só leitura: artigos do site nascidos de posts do Instagram que ainda usam o slide 4:5 como capa
+#   capas-site        troca essas capas pela capa larga 16:9 (scripts/capas-site-artigos.ts); capa trocada à mão fica
 #   spoilers-conferir só leitura: o que o bot enxerga no canal de spoilers (tipo/anexos/embeds, sem texto), capturas e propostas no banco, log [spoilers]
 #   social-conferir   só leitura: variáveis do agente do Instagram (sim/não), navegador do Playwright, espaço
 #   social-navegador  instala o Chromium do Playwright (arte dos posts) e testa se abre
@@ -49,7 +51,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -617,6 +619,19 @@ jobs:
               [ -n "$OK" ] && echo "API respondeu" || { echo "API não respondeu"; exit 1; }
             }
 
+            capas_site() { # $1 = conferir | aplicar
+              [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
+              secao "capas dos artigos que vieram do Instagram"
+              ARG=""; [ "$1" = aplicar ] && ARG="--aplicar"
+              (cd "$APP" && timeout 600 npx --no-install tsx scripts/capas-site-artigos.ts $ARG) || { echo "a troca falhou (veja a mensagem acima)"; exit 1; }
+              [ "$1" = aplicar ] || return 0
+              secao "reiniciando a API (limpa o HTML guardado)"
+              pm2 reload gundam-portal >/dev/null
+              OK=""
+              for i in $(seq 1 30); do curl -sf -o /dev/null -m 5 http://127.0.0.1:8787/api/health && { OK=1; break; }; sleep 3; done
+              [ -n "$OK" ] && echo "API respondeu" || { echo "API não respondeu"; exit 1; }
+            }
+
             discord_conferir() {
               [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
               secao "Discord visto pelo bot (só nomes e sim/não)"
@@ -909,6 +924,8 @@ jobs:
               pendencias-conferir) pendencias_conferir ;;
               social-limpar-conferir) social_limpar conferir ;;
               social-limpar) social_limpar aplicar ;;
+              capas-site-conferir) capas_site conferir ;;
+              capas-site) capas_site aplicar ;;
               canais-apoio) canais_apoio ;;
               discord-configurar) discord_configurar ;;
               discord-conferir) discord_conferir ;;
