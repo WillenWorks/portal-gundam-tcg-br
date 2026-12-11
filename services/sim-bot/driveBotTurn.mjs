@@ -11,14 +11,15 @@ import { makeCardVocab } from "../../src/modules/simulator/engine/bot/cardVocab.
 import { validateValueNet } from "../../src/modules/simulator/engine/bot/valueNet.ts";
 import { FEATURE_SIZE } from "../../src/modules/simulator/engine/bot/features.ts";
 import { ZERO_NET_SETS, matchFitsSets } from "../../src/modules/simulator/engine/bot/zeroNet.ts";
+import { zeroBeliefFor } from "../../src/modules/simulator/engine/bot/zeroBelief.ts";
 import {
   ALL_EFFECT_SPECS,
   defaultPredicateResolver,
   defaultTargetFilterResolver,
 } from "../../src/modules/simulator/content/index.ts";
 
-/** pesos da rede do Zero System (onda GD01); `SIM_ZERO_NET=off` volta ao MCTS sem deploy de código */
-const ZERO_NET_FILE = path.join(import.meta.dirname, "models", "zero-gd01.json");
+/** pesos da rede do Zero System (formatos em ZERO_NET_SETS); `SIM_ZERO_NET=off` volta ao MCTS sem deploy de código */
+const ZERO_NET_FILE = path.join(import.meta.dirname, "models", "zero-net.json");
 let zeroNetCache;
 
 /** carrega 1× por processo (rede + vocabulário de cartas); `null` se desligada, ausente ou inválida */
@@ -173,7 +174,8 @@ export async function driveBotTurn({ initialState, seat, level, persona = "adapt
     // a rede só joga partidas do formato em que foi treinada (todas as cartas dos dois lados nos sets da onda)
     if (productLevel === "zero_system" && matchFitsSets(initialState, ZERO_NET_SETS)) {
       const zeroNet = loadZeroNet();
-      if (zeroNet) levelOpts.zeroNet = zeroNet;
+      // crença: cartas escondidas sorteadas das listas do meta; `SIM_ZERO_BELIEF=off` volta às genéricas sem deploy
+      if (zeroNet) levelOpts.zeroNet = process.env.SIM_ZERO_BELIEF === "off" ? zeroNet : { ...zeroNet, belief: zeroBeliefFor(initialState, seat) };
     }
     policy = policyForLevel(productLevel, levelOpts);
   }
