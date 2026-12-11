@@ -78,7 +78,16 @@ export async function getInstagramToken(prisma: PrismaClient, config: InstagramC
 
 /* ---------- chamadas à API ---------- */
 
-export class InstagramApiError extends Error {}
+export class InstagramApiError extends Error {
+  /** código de erro da Graph API, quando veio (ex.: 9007 = mídia ainda não pronta para publicar) */
+  constructor(message: string, readonly code?: number) {
+    super(message);
+  }
+}
+
+/** 9007 ("Media ID is not available"): o contêiner diz FINISHED mas a publicação ainda não aceita; tentar de novo o mesmo contêiner é seguro. */
+const MEDIA_NOT_READY = 9007;
+const PUBLISH_RETRIES = 3;
 
 type FetchLike = typeof fetch;
 
@@ -86,7 +95,7 @@ type FetchLike = typeof fetch;
 async function graphError(res: Response, step: string): Promise<InstagramApiError> {
   const body = (await res.json().catch(() => null)) as { error?: { message?: string; code?: number } } | null;
   const msg = String(body?.error?.message || `HTTP ${res.status}`).replace(/access_token=[^&\s]+/gi, "access_token=[removido]").slice(0, 300);
-  return new InstagramApiError(`Instagram (${step}): ${msg}${body?.error?.code ? ` [código ${body.error.code}]` : ""}`);
+  return new InstagramApiError(`Instagram (${step}): ${msg}${body?.error?.code ? ` [código ${body.error.code}]` : ""}`, typeof body?.error?.code === "number" ? body.error.code : undefined);
 }
 
 async function graphPost(fetchFn: FetchLike, url: string, params: Record<string, string>, step: string) {
@@ -149,7 +158,18 @@ async function waitContainer(ctx: PublishContext, containerId: string): Promise<
 }
 
 async function publishContainer(ctx: PublishContext, containerId: string): Promise<PublishResult> {
-  const published = await graphPost(ctx.fetchFn, `${ctx.base}/${ctx.config.userId}/media_publish`, { creation_id: containerId, access_token: ctx.token }, "publicar");
+  // 9007 logo depois do FINISHED derrubava os resumos de spoiler (carrossel + stories em paralelo). Repete com o MESMO
+  // contêiner: um contêiner só vira um post, então a nova tentativa não duplica (conferido no feed em 11/12/2026).
+  let published: Record<string, unknown>;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      published = await graphPost(ctx.fetchFn, `${ctx.base}/${ctx.config.userId}/media_publish`, { creation_id: containerId, access_token: ctx.token }, "publicar");
+      break;
+    } catch (err) {
+      if (!(err instanceof InstagramApiError) || err.code !== MEDIA_NOT_READY || attempt >= PUBLISH_RETRIES) throw err;
+      await sleep(ctx.pollDelayMs * 2);
+    }
+  }
   const mediaId = String(published.id || "");
   if (!/^\d+$/.test(mediaId)) throw new InstagramApiError("Instagram não devolveu o id do post publicado.");
 

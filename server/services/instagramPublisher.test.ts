@@ -99,6 +99,49 @@ describe("instagramPublisher", () => {
     expect(err.message).not.toContain("SEGREDO123");
   });
 
+  it("9007 na publicação: tenta de novo com o mesmo contêiner (não cria outro) e publica", async () => {
+    let publishCalls = 0;
+    let containers = 0;
+    const creationIds: string[] = [];
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/media")) {
+        containers += 1;
+        return jsonResponse({ id: "111" });
+      }
+      if (url.includes("/111?")) return jsonResponse({ status_code: "FINISHED" });
+      if (url.endsWith("/media_publish")) {
+        publishCalls += 1;
+        creationIds.push(new URLSearchParams(String(init?.body)).get("creation_id") ?? "");
+        return publishCalls < 3 ? jsonResponse({ error: { message: "Media ID is not available", code: 9007 } }, 400) : jsonResponse({ id: "222" });
+      }
+      if (url.includes("/222?")) return jsonResponse({ permalink: "https://www.instagram.com/p/abc/" });
+      return jsonResponse({}, 404);
+    }) as unknown as typeof fetch;
+    const result = await publishInstagramImage(prismaWithoutStoredToken(), { imageUrl: "https://a.com/x.jpg", caption: "x" }, { config, fetchFn, pollDelayMs: 0 });
+    expect(result.mediaId).toBe("222");
+    expect(creationIds).toEqual(["111", "111", "111"]);
+    expect(containers).toBe(1);
+  });
+
+  it("9007 que não passa: desiste depois de 4 tentativas com o erro original; outros erros não repetem", async () => {
+    let publishCalls = 0;
+    const make = (code: number) =>
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/media")) return jsonResponse({ id: "111" });
+        if (url.includes("/111?")) return jsonResponse({ status_code: "FINISHED" });
+        if (url.endsWith("/media_publish")) {
+          publishCalls += 1;
+          return jsonResponse({ error: { message: "falhou", code } }, 400);
+        }
+        return jsonResponse({}, 404);
+      }) as unknown as typeof fetch;
+    await expect(publishInstagramImage(prismaWithoutStoredToken(), { imageUrl: "https://a.com/x.jpg", caption: "x" }, { config, fetchFn: make(9007), pollDelayMs: 0 })).rejects.toThrow(/código 9007/);
+    expect(publishCalls).toBe(4);
+    publishCalls = 0;
+    await expect(publishInstagramImage(prismaWithoutStoredToken(), { imageUrl: "https://a.com/x.jpg", caption: "x" }, { config, fetchFn: make(100), pollDelayMs: 0 })).rejects.toThrow(/código 100/);
+    expect(publishCalls).toBe(1);
+  });
+
   it("contêiner com erro interrompe a publicação", async () => {
     const fetchFn = vi.fn(async (url: string) => (url.endsWith("/media") ? jsonResponse({ id: "111" }) : jsonResponse({ status_code: "ERROR" }))) as unknown as typeof fetch;
     await expect(publishInstagramImage(prismaWithoutStoredToken(), { imageUrl: "https://a.com/x.jpg", caption: "x" }, { config, fetchFn, pollDelayMs: 0 })).rejects.toThrow(/ERROR/);
