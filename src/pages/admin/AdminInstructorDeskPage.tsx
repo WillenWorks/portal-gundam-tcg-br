@@ -53,7 +53,7 @@ function DeskItem({ post, onDone }: { post: InstructorDeskPost; onDone: () => vo
   const [draft, setDraft] = useState(post.instructorDraft ?? "");
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [final, setFinal] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"ai" | "approve" | null>(null);
+  const [busy, setBusy] = useState<"ai" | "approve" | "discard" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const slides = post.mediaUrls.length ? post.mediaUrls : post.imageUrl ? [post.imageUrl] : [];
   const blocked = suggestion ? suggestion.problems.numbers.length + suggestion.problems.links.length > 0 : false;
@@ -86,6 +86,22 @@ function DeskItem({ post, onDone }: { post: InstructorDeskPost; onDone: () => vo
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao aprovar.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function discard() {
+    if (!window.confirm(`Descartar "${post.title || "este rascunho"}"?\n\nNada é enviado ao Instagram e ele sai da mesa. Se mudar de ideia, ele fica no filtro "Descartados" da aba Social do painel.`)) return;
+    setBusy("discard");
+    setError(null);
+    try {
+      await api.discardInstructorPost(post.id);
+      toast.success("Descartado: não vai ser publicado.");
+      refreshAdminInbox();
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao descartar.");
     } finally {
       setBusy(null);
     }
@@ -180,6 +196,9 @@ function DeskItem({ post, onDone }: { post: InstructorDeskPost; onDone: () => vo
         <Button size="sm" variant={suggestion ? "outline" : "default"} className="rounded-none text-xs uppercase" disabled={busy !== null || (post.needsInstructor && !draft.trim())} onClick={() => approve(draft)}>
           {busy === "approve" ? "Aprovando…" : post.needsInstructor || draft.trim() ? "Aprovar com o meu texto" : "Aprovar sem dicas"}
         </Button>
+        <Button size="sm" variant="ghost" className="ml-auto rounded-none text-xs uppercase text-red-300 hover:bg-red-500/10 hover:text-red-200" disabled={busy !== null} onClick={discard}>
+          {busy === "discard" ? "Descartando…" : "Descartar (não postar)"}
+        </Button>
       </div>
     </li>
   );
@@ -254,7 +273,7 @@ export default function AdminInstructorDeskPage() {
             Posts de análise (Manual do Piloto, Academia, spoiler analisado) só saem com as suas dicas de jogadas, aprovadas aqui.
             A IA só corrige, organiza e liga a fontes do próprio post; número ou link que não estava nas suas dicas nem nos dados
             bloqueia a aprovação. Ao aprovar, o carrossel ganha o slide “Dicas do instrutor” e o site ganha o artigo completo com a
-            sua nota em destaque. Posts só de dados saem sozinhos no horário se ninguém descartar.
+            sua nota em destaque. Posts só de dados saem sozinhos no horário se ninguém descartar. “Descartar” tira o rascunho da fila sem enviar nada.
           </p>
         </div>
 
