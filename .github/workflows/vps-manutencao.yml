@@ -14,6 +14,7 @@ name: Manutenção da VPS
 #   baseline-aplicar  faz um backup e então troca o histórico de migrations (scripts/prisma-baseline.mjs --yes)
 #   inventario-migracao só leitura: o que precisa ir para uma VPS nova (domínios/DNS, certificados, uploads, Patanet,
 #                     Docker, serviços e agendamentos) — sem valores do .env, só nomes, tamanhos e sim/não
+#   nova-conferir     só leitura, para a VPS nova (vps: nova): confere o que o deploy/vps-nova/bootstrap.sh deixou pronto
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
 #   upgrade-preparar  só leitura: o que o upgrade de versão do Ubuntu vai encontrar
 #   upgrade-executar  em segundo plano (systemd-run, unidade temporária): com atualizações pendentes, instala e
@@ -48,8 +49,13 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, inventario-migracao, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, inventario-migracao, nova-conferir, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
+      vps:
+        description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
+        type: choice
+        options: [atual, nova]
+        default: atual
 
 # nunca junto com um deploy ou outra manutenção
 concurrency:
@@ -89,10 +95,10 @@ jobs:
           # o segredo do OAuth do Discord só chega à VPS na tarefa que o grava
           DISCORD_SEGREDO: ${{ inputs.tarefa == 'discord-configurar' && secrets.DISCORD_CLIENT_SECRET || '' }}
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
+          host: ${{ inputs.vps == 'nova' && secrets.NOVA_VPS_HOST || secrets.VPS_HOST }}
+          username: ${{ inputs.vps == 'nova' && 'root' || secrets.VPS_USER }}
+          key: ${{ inputs.vps == 'nova' && secrets.NOVA_VPS_SSH_KEY || secrets.VPS_SSH_KEY }}
+          port: ${{ inputs.vps == 'nova' && 22 || secrets.VPS_PORT || 22 }}
           envs: TAREFA,BACKUP_DRIVE_TOKEN,BACKUP_PASSPHRASE,DISCORD_SEGREDO
           command_timeout: 35m
           # sem script_stop: ele quebra funções e `case` multilinha (o script já usa `set -e`)
@@ -293,6 +299,40 @@ jobs:
               crontab -l 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{prog=$6; for(i=6;i<=NF;i++) if($i ~ /\//){prog=$i; break}; print $1,$2,$3,$4,$5, prog}'
               ls -1 /etc/cron.d 2>/dev/null | sed 's/^/cron.d: /'
               systemctl list-timers --no-legend --plain 2>/dev/null | awk '{print $(NF-1)}' | tr '\n' ' '; echo
+            }
+
+            nova_conferir() {
+              ok() { if eval "$2" >/dev/null 2>&1; then echo "  ✅ $1"; else echo "  ❌ $1"; fi; }
+              secao "sistema"
+              . /etc/os-release && echo "$PRETTY_NAME · kernel $(uname -r) · $(nproc) vCPU"
+              free -m | sed -n '1,3p'; df -h / | tail -1
+              [ -f /var/run/reboot-required ] && echo "REINÍCIO PENDENTE" || echo "sem reinício pendente"
+              secao "segurança"
+              ok "SSH sem senha" "sshd -T | grep -qx 'passwordauthentication no'"
+              ok "root só com chave" "sshd -T | grep -qx 'permitrootlogin without-password'"
+              ok "firewall ligado" "ufw status | grep -q 'Status: active'"
+              echo "  regras: $(ufw status | awk 'NR>4 && $2=="ALLOW" {print $1}' | sort -u | tr '\n' ' ')"
+              ok "fail2ban ativo" "systemctl is-active --quiet fail2ban"
+              ok "atualizações automáticas" "grep -q 'Unattended-Upgrade \"1\"' /etc/apt/apt.conf.d/20auto-upgrades"
+              ok "cópia da chave privada do GitHub apagada" "[ ! -f /root/.ssh/github_actions ]"
+              echo "  chaves autorizadas no root: $(grep -cE '^(ssh-|ecdsa-)' /root/.ssh/authorized_keys)"
+              echo "  portas públicas abertas por processo: $(ss -Htlnp | awk '$4 !~ /^(127\.|\[::1\])/ {split($6,a,"\""); print a[2]}' | sort -u | tr '\n' ' ')"
+              secao "swap e kernel"
+              ok "swap ativo" "swapon --show | grep -q /swapfile"
+              echo "  swappiness=$(sysctl -n vm.swappiness) · congestionamento=$(sysctl -n net.ipv4.tcp_congestion_control)"
+              secao "PostgreSQL"
+              pg_lsclusters
+              ok "só em localhost" "! ss -Htln | grep -qE '^\S+\s+\S+\s+\S+\s+(0\.0\.0\.0|\*|\[::\]):5432'"
+              echo "  shared_buffers=$(runuser -u postgres -- psql -Atc 'show shared_buffers')"
+              secao "Docker"
+              docker --version && docker compose version
+              ok "portas de container presas ao localhost" "grep -q '\"ip\": \"127.0.0.1\"' /etc/docker/daemon.json"
+              ok "rede 'web' criada" "docker network inspect web"
+              secao "Node / pm2 / nginx"
+              echo "node $(node -v) · pnpm $(pnpm -v) · pm2 $(pm2 -v)"
+              ok "pm2 sobe no boot" "systemctl is-enabled --quiet pm2-root"
+              nginx -v 2>&1; nginx -t 2>&1 | tail -1
+              certbot --version 2>&1
             }
 
             seguranca_conferir() {
@@ -840,6 +880,7 @@ jobs:
               discord-conferir) discord_conferir ;;
               diagnostico) diagnostico ;;
               inventario-migracao) inventario_migracao ;;
+              nova-conferir) nova_conferir ;;
               seguranca-conferir) seguranca_conferir ;;
               upgrade-preparar) upgrade_preparar ;;
               upgrade-executar) upgrade_executar ;;
