@@ -87,7 +87,9 @@ echo "APIs da VPS atual paradas: $(date -u +%H:%M:%S) UTC"
 EOF
   CONGELADA=1
   # tudo que pode ter mudado desde a cópia acima: imagens novas e .env
-  atual "cd / && tar -cf - root/portal-gundam-tcg-br/public/uploads root/portal-gundam-tcg-br/.env root/patanet-deploy/current/api/.env" \
+  # caminho real do .env da Patanet: `current` é um link para a versão publicada (tar não extrai através de link)
+  PENV=$(atual 'readlink -f /root/patanet-deploy/current/api/.env')
+  atual "cd / && tar -cf - root/portal-gundam-tcg-br/public/uploads root/portal-gundam-tcg-br/.env ${PENV#/}" \
     | nova 'tar -C / -xpf -'
   echo "imagens e .env sincronizados de novo → imagens na nova: $(nova 'find /root/portal-gundam-tcg-br/public/uploads -type f | wc -l')"
   atual 'cat /root/.pm2/dump.pm2.antes-da-virada' | nova 'cat > /root/migracao/dump.pm2'
