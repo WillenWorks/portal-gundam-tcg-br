@@ -2,26 +2,34 @@ import type { EffectSpec, PredicateResolver, TargetFilterResolver } from "../eff
 import type { SelfPlayPolicy } from "../selfPlay";
 import type { CardDef, GameState } from "../types";
 import type { CardVocabFn } from "./features";
+import type { DeckBelief } from "./beliefs";
 import { valuePolicy } from "./valuePolicy";
 import type { ValueNet } from "./valueNet";
 
 /**
- * Rede de valor do Zero System no produto (onda de treino GD01, ZERO-SYSTEM-TREINO.md). A rede foi medida com
- * decks dos formatos GD01 e GD02: ela entra quando TODAS as cartas da partida (dos dois lados) são desses sets.
- * Fora disso o Zero System joga como antes (MCTS do difícil). Cada onda nova amplia a lista depois do portão.
+ * Rede de valor do Zero System no produto (ZERO-SYSTEM-TREINO.md). A rede foi treinada no GD01 e medida com os decks
+ * de torneio dos formatos GD01, GD02 e GD06: ela entra quando TODAS as cartas da partida (dos dois lados) são de sets
+ * que apareceram nesses pools. Fora disso (hoje: ST10 e coleções novas) o Zero System joga como antes (MCTS do difícil).
  */
-export const ZERO_NET_SETS: ReadonlySet<string> = new Set(["GD01", "GD02", "ST01", "ST02", "ST03", "ST04", "ST05", "ST06"]);
+export const ZERO_NET_SETS: ReadonlySet<string> = new Set([
+  "GD01", "GD02", "GD03", "GD04", "GD05", "GD06", "EB01",
+  "ST01", "ST02", "ST03", "ST04", "ST05", "ST06", "ST07", "ST08", "ST09", "ST11", "ST12", "ST13", "ST14",
+]);
 
 /**
- * config da campeã medida no portão: × Normal 63,7% (GD01) e 63,4% (GD02); × Difícil 60,1% (GD01) e 62,8% (GD02).
- * Âncora Normal, busca de 2 jogadas em toda decisão.
+ * config medida no portão (âncora Normal, busca de 2 jogadas em toda decisão). Com a crença (`belief`), cada candidata
+ * é jogada em 4 estados com as cartas escondidas sorteadas das listas do meta: × Normal 66,8% (GD01/GD02) e 68,8%
+ * (GD06); × Difícil 64,3% (GD06). Sem ela: 64,4%, 65,9% e 59,9%.
  */
 const ZERO_NET_MARGIN = 0.08;
 const ZERO_NET_PLAN = { candidates: 4, margin: 0.1, anyDecision: true, veto: "block" as const };
+const ZERO_NET_SAMPLES = 4;
 
 export interface ZeroNet {
   net: ValueNet;
   vocab: CardVocabFn;
+  /** listas conhecidas (a do bot e as do meta, `zeroBelief.ts`); sem ela as cartas escondidas são genéricas */
+  belief?: DeckBelief;
 }
 
 /** set de um código de carta ("GD01-024" → "GD01", "ST01-RESOURCE" → "ST01") */
@@ -64,7 +72,7 @@ export function zeroNetPolicy(options: {
     predicateResolver: options.predicateResolver,
     targetFilterResolver: options.targetFilterResolver,
     margin: ZERO_NET_MARGIN,
-    plan: ZERO_NET_PLAN,
+    plan: options.zeroNet.belief ? { ...ZERO_NET_PLAN, samples: ZERO_NET_SAMPLES, belief: options.zeroNet.belief } : ZERO_NET_PLAN,
     anchorPolicy: options.anchor,
     mulliganByAnchor: true,
   });
