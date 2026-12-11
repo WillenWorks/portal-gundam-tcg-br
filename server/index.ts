@@ -14,7 +14,7 @@ import { OAuth2Client } from "google-auth-library";
 import { PUBLIC_USER_SELECT } from "./publicUser.ts";
 import { normalizePostTags } from "../src/lib/postTags.ts";
 import { safeImageSrc } from "../src/lib/safeImageSrc.ts";
-import { sortNewestFirstByCode } from "./cardsNewestOrder.ts";
+import { sortLatestSetFirst, sortNewestFirstByCode, type SetReleaseDates } from "./cardsNewestOrder.ts";
 import { resolvePublicAppUrl as resolvePublicAppUrlFrom } from "./publicAppUrl.ts";
 import { apiRateLimitOptions } from "./apiRateLimit.ts";
 import { IMAGE_EXTENSION_BY_TYPE, sniffImageType, type SniffedImageType } from "./imageSniff.ts";
@@ -478,9 +478,18 @@ app.use(gzipJson());
 const CARDS_LIST_CACHE_MS = 30_000;
 const CARDS_LIST_CACHE_MAX = 20;
 const cardsListCache = new Map<string, { at: number; body: unknown }>();
+// datas de lançamento por coleção para a ordem "última coleção" (muda só quando uma coleção é cadastrada)
+let setReleaseCache: { at: number; dates: SetReleaseDates } | null = null;
+async function setReleaseDates(): Promise<SetReleaseDates> {
+  if (setReleaseCache && Date.now() - setReleaseCache.at < 10 * 60_000) return setReleaseCache.dates;
+  const sets = await prisma.cardSet.findMany({ where: { isActive: true }, select: { code: true, releaseDate: true } });
+  const dates: SetReleaseDates = new Map(sets.map((set) => [set.code, set.releaseDate]));
+  setReleaseCache = { at: Date.now(), dates };
+  return dates;
+}
 app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD" && /^\/api\/(cards|sets|taxonomies|admin|import)/.test(req.path)) {
-    res.once("finish", () => { if (res.statusCode < 400) cardsListCache.clear(); });
+    res.once("finish", () => { if (res.statusCode < 400) { cardsListCache.clear(); setReleaseCache = null; } });
   }
   next();
 });
@@ -1542,7 +1551,22 @@ app.get("/api/auth/me", authRequired, async (req: RequestWithUser, res) => {
 app.put("/api/auth/me", authRequired, async (req: RequestWithUser, res) => {
   const current = await requireActiveUser(req, res);
   if (!current) return;
-  const { displayName, bio, avatarUrl, preferredCardLanguage, preferredSiteLanguage, preferredTheme } = req.body as { displayName?: string; bio?: string; avatarUrl?: string; preferredCardLanguage?: string; preferredSiteLanguage?: string; preferredTheme?: string };
+  const { displayName, username, bio, avatarUrl, preferredCardLanguage, preferredSiteLanguage, preferredTheme } = req.body as { displayName?: string; username?: string; bio?: string; avatarUrl?: string; preferredCardLanguage?: string; preferredSiteLanguage?: string; preferredTheme?: string };
+  const cleanDisplayName = displayName === undefined ? undefined : displayName.trim();
+  if (cleanDisplayName !== undefined && (cleanDisplayName.length < 3 || cleanDisplayName.length > 60)) {
+    return res.status(400).json({ error: "O nome de exibição deve ter entre 3 e 60 caracteres." });
+  }
+  // @usuário: quem entrou pelo Google recebeu um gerado do nome da conta Google e não tinha como trocar
+  const cleanUsername = username === undefined ? undefined : username.trim().toLowerCase().replace(/^@/, "");
+  const usernameChanged = cleanUsername !== undefined && cleanUsername !== current.username;
+  if (usernameChanged) {
+    if (!/^[a-z0-9_-]{3,30}$/.test(cleanUsername)) {
+      return res.status(400).json({ error: "O nome de usuário deve ter entre 3 e 30 caracteres e conter apenas letras, números, hífens ou sublinhados." });
+    }
+    if (await prisma.user.findUnique({ where: { username: cleanUsername } })) {
+      return res.status(409).json({ error: "Esse nome de usuário já está em uso." });
+    }
+  }
   if (preferredCardLanguage !== undefined && preferredCardLanguage !== CardLanguage.PT_BR && preferredCardLanguage !== CardLanguage.EN) {
     return res.status(400).json({ error: "Idioma das cartas inválido." });
   }
@@ -1552,7 +1576,8 @@ app.put("/api/auth/me", authRequired, async (req: RequestWithUser, res) => {
   const user = await prisma.user.update({
     where: { id: req.user!.userId },
     data: {
-      displayName: displayName ?? current.displayName,
+      displayName: cleanDisplayName ?? current.displayName,
+      ...(usernameChanged ? { username: cleanUsername } : {}),
       bio: bio ?? current.bio,
       avatarUrl: avatarUrl ?? current.avatarUrl,
       preferredCardLanguage: (preferredCardLanguage as CardLanguage | undefined) ?? current.preferredCardLanguage,
@@ -1560,6 +1585,11 @@ app.put("/api/auth/me", authRequired, async (req: RequestWithUser, res) => {
       preferredTheme: preferredTheme ?? current.preferredTheme,
     },
   });
+  // o token carrega o @usuário (nome na fila do simulador): troca junto para não ficar o antigo até o próximo login
+  if (usernameChanged) {
+    const token = signToken({ userId: user.id, role: user.role, email: user.email, username: user.username, isHoster: user.isHoster, tv: user.tokenVersion });
+    return res.json({ ...serializeUser(user), token });
+  }
   res.json(serializeUser(user));
 });
 
@@ -2356,15 +2386,15 @@ app.get("/api/cards", async (req, res) => {
   };
   const hasPrintFilter = Boolean(rarities.length || setCode);
 
-  // Busca por texto em duas camadas — nome bate primeiro, série preenche o resto da
-  // página. Trait/efeito/piloto ficam de fora de propósito (só teriam sentido pros
-  // filtros dedicados de trait/keyword, que já existem separados) — buscar "Wing" deve
-  // trazer as cartas com "Wing" no nome, não qualquer carta cujo efeito cite a palavra.
+  // Busca por texto em duas camadas — nome bate primeiro, trait e série preenchem o resto
+  // da página (buscar "Marine" traz Zaku Mariner pelo nome e depois as cartas (Marine)).
+  // Efeito/piloto ficam de fora de propósito — buscar "Wing" deve trazer as cartas com
+  // "Wing" no nome, não qualquer carta cujo efeito cite a palavra.
   const qNameCondition: Prisma.CardModelWhereInput | undefined = q
     ? { OR: [{ code: { contains: q, mode: "insensitive" } }, { nameEn: { contains: q, mode: "insensitive" } }, { namePt: { contains: q, mode: "insensitive" } }] }
     : undefined;
   const qSeriesCondition: Prisma.CardModelWhereInput | undefined = q
-    ? { OR: [{ series: { contains: q, mode: "insensitive" } }, { sourceTitle: { contains: q, mode: "insensitive" } }] }
+    ? { OR: [{ trait: { contains: q, mode: "insensitive" } }, { traits: { has: q } }, { series: { contains: q, mode: "insensitive" } }, { sourceTitle: { contains: q, mode: "insensitive" } }] }
     : undefined;
   const qBroadCondition: Prisma.CardModelWhereInput | undefined = q ? { OR: [qNameCondition!, qSeriesCondition!] } : undefined;
 
@@ -2375,7 +2405,8 @@ app.get("/api/cards", async (req, res) => {
     colors.length ? { color: { in: colors } } : {},
     cardType ? (cardType === "COMMAND" || cardType === "COMMAND_PILOT" ? { cardType: { in: [CardType.COMMAND, CardType.COMMAND_PILOT] } } : { cardType: cardType as CardType }) : {},
     media ? { OR: [{ sourceTitle: media }, { series: media }] } : {},
-    traits.length ? { OR: traits.flatMap((t) => [{ traits: { has: t } }, { trait: { contains: t, mode: "insensitive" as const } }]) } : {},
+    // trait exata: "contains" no texto fazia "Zeon" trazer Neo Zeon e "UN" trazer qualquer carta com "un" (Gundam…)
+    traits.length ? { traits: { hasSome: traits } } : {},
     keyword ? { keywordTags: { has: keyword } } : {},
     status ? { legalityStatus: status } : {},
     ap !== undefined ? { ap } : {},
@@ -2436,6 +2467,23 @@ app.get("/api/cards", async (req, res) => {
     return { ...modelFields, ...print, id: model.id, printId: print?.id ?? null, printCount: _count?.prints ?? 0 };
   };
 
+  if (pagination.enabled && sort === "set_desc") {
+    // a coleção sai do prefixo do código e a data de lançamento da tabela de coleções: ordem montada aqui. Com busca,
+    // quem bate no nome continua na frente e o resto (trait/série) vem depois, cada grupo na mesma ordem.
+    const [dates, nameRows, allRows] = await Promise.all([
+      setReleaseDates(),
+      q ? prisma.cardModel.findMany({ where: whereNameMatch, select: { id: true, code: true } }) : Promise.resolve([]),
+      prisma.cardModel.findMany({ where, select: { id: true, code: true } }),
+    ]);
+    const nameIds = new Set(nameRows.map((row) => row.id));
+    const ordered = [...sortLatestSetFirst(nameRows, dates), ...sortLatestSetFirst(allRows.filter((row) => !nameIds.has(row.id)), dates)];
+    const pageIds = ordered.slice(pagination.skip, pagination.skip + pagination.take).map((row) => row.id);
+    const found = await prisma.cardModel.findMany({ where: { id: { in: pageIds } }, include: printInclude });
+    const byId = new Map(found.map((model) => [model.id, model]));
+    const items = pageIds.flatMap((id) => byId.get(id) ?? []);
+    return res.json({ items: items.map(flattenModel), page: pagination.page, pageSize: pagination.pageSize, total: ordered.length, totalPages: Math.max(1, Math.ceil(ordered.length / pagination.pageSize)) });
+  }
+
   if (pagination.enabled) {
     // Com busca textual ativa, nome bate primeiro (over-fetch até skip+take e corta),
     // série preenche o resto da página — sem isso, buscar "Wing" trazia qualquer carta
@@ -2483,7 +2531,8 @@ app.get("/api/cards", async (req, res) => {
   const cached = cardsListCache.get(cacheKey);
   if (cached && Date.now() - cached.at < CARDS_LIST_CACHE_MS) return res.json(cached.body);
   const models = await prisma.cardModel.findMany({ where, include: printInclude, orderBy });
-  const body = (sort === "created_desc" ? sortNewestFirstByCode(models) : models).map(flattenModel);
+  const sorted = sort === "created_desc" ? sortNewestFirstByCode(models) : sort === "set_desc" ? sortLatestSetFirst(models, await setReleaseDates()) : models;
+  const body = sorted.map(flattenModel);
   if (cardsListCache.size >= CARDS_LIST_CACHE_MAX) cardsListCache.delete(cardsListCache.keys().next().value as string);
   cardsListCache.set(cacheKey, { at: Date.now(), body });
   res.json(body);
@@ -2501,14 +2550,13 @@ app.get("/api/cards/filters", async (_req, res) => {
   // — não precisa mais de distinct manual pra evitar contar reimpressão como pendência
   // separada, como era necessário antes da migração pra CardModel.
   const countMissingByCode = async (cardType: CardType | CardType[]) => prisma.cardModel.count({ where: missingRelationWhere(cardType) });
-  const [colorsRaw, typesRaw, raritiesRaw, statusesRaw, mediaRows, traitRows, traitTaxonomies, mediaTaxonomies, sets, keywordRows, pilotsMissing, unitsMissing, commandsMissing] = await Promise.all([
+  const [colorsRaw, typesRaw, raritiesRaw, statusesRaw, mediaRows, traitRows, mediaTaxonomies, sets, keywordRows, pilotsMissing, unitsMissing, commandsMissing] = await Promise.all([
     prisma.card.findMany({ where: activeCards, select: { color: true }, distinct: ["color"], orderBy: { color: "asc" } }),
     prisma.card.findMany({ where: activeCards, select: { cardType: true }, distinct: ["cardType"], orderBy: { cardType: "asc" } }),
     prisma.card.findMany({ where: { ...activeCards, rarity: { not: null } }, select: { rarity: true }, distinct: ["rarity"], orderBy: { rarity: "asc" } }),
     prisma.card.findMany({ where: { ...activeCards, legalityStatus: { not: null } }, select: { legalityStatus: true }, distinct: ["legalityStatus"], orderBy: { legalityStatus: "asc" } }),
     prisma.card.findMany({ where: activeCards, select: { sourceTitle: true, series: true } }),
     prisma.card.findMany({ where: activeCards, select: { traits: true } }),
-    prisma.taxonomyEntry.findMany({ where: { isActive: true, kind: TaxonomyKind.TRAIT }, select: { name: true }, orderBy: { name: "asc" } }),
     prisma.taxonomyEntry.findMany({ where: { isActive: true, kind: TaxonomyKind.SOURCE_TITLE }, select: { name: true }, orderBy: { name: "asc" } }),
     prisma.cardSet.findMany({ where: { isActive: true }, select: { code: true, namePt: true, nameEn: true, releaseDate: true }, orderBy: { code: "asc" } }),
     prisma.card.findMany({ where: activeCards, select: { keywordTags: true } }),
@@ -2528,7 +2576,9 @@ app.get("/api/cards/filters", async (_req, res) => {
     statuses: statusesRaw.map((item) => item.legalityStatus).filter(Boolean),
     media,
     series: media,
-    traits: Array.from(new Set([...traitTaxonomies.map((item) => item.name), ...traitRows.flatMap((item) => item.traits)])).sort(),
+    // só trait que existe em carta ativa: nome de taxonomia sem carta ("Celestial Being", a carta usa "CB") e o "-" de
+    // carta sem trait viravam opção que não trazia nada
+    traits: Array.from(new Set(traitRows.flatMap((item) => item.traits))).filter((trait) => trait.trim() && trait.trim() !== "-").sort(),
     keywords: Array.from(keywordSet).sort(),
     sets,
     missingRelationCounts: { PILOT: pilotsMissing, UNIT: unitsMissing, COMMAND: commandsMissing },

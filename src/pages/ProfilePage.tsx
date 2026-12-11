@@ -90,6 +90,7 @@ export default function ProfilePage() {
   const { faction, setFaction } = useFaction();
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
   const [preferredCardLanguage, setPreferredCardLanguage] = useState<"PT_BR" | "EN">("PT_BR");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -261,15 +262,20 @@ export default function ProfilePage() {
 
   useEffect(() => {
     setDisplayName(user?.displayName ?? "");
+    setUsername(user?.username ?? "");
     setBio(user?.bio ?? "");
     setPreferredCardLanguage(user?.preferredCardLanguage === "EN" ? "EN" : "PT_BR");
   }, [user]);
 
   const saveProfile = async () => {
-    const updated = await api.updateMe({ displayName, bio, preferredCardLanguage, preferredTheme: theme });
-    setCurrentUser(updated);
-    await refreshMe();
-    toast.success(tr("Dados atualizados.", "Saved."));
+    try {
+      const updated = await api.updateMe({ displayName, username, bio, preferredCardLanguage, preferredTheme: theme });
+      setCurrentUser(updated);
+      await refreshMe();
+      toast.success(tr("Dados atualizados.", "Saved."));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr("Não foi possível salvar.", "Couldn't save."));
+    }
   };
 
   const savePassword = async () => {
@@ -826,7 +832,7 @@ export default function ProfilePage() {
                   <h2 className="font-heading text-4xl uppercase">{tr("Sua conta", "Your account")}</h2>
                   {user?.isSupporter ? <SupporterBadge tier={user.supporterTier} /> : null}
                 </div>
-                <p className="mt-2 text-sm leading-6 text-slate-400 dark:text-slate-400 light:text-slate-600">{tr("Nome, avatar e senha de acesso. O que já vem do seu login social (Google) não pode ser editado por aqui.", "Name, avatar and password. What comes from your social sign-in (Google) can't be edited here.")}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-400 dark:text-slate-400 light:text-slate-600">{tr("Nome, usuário, avatar e senha de acesso. Mesmo entrando com Google, você pode trocar o nome e o usuário que aparecem no site.", "Name, username, avatar and password. Even if you sign in with Google, you can change the name and username shown on the site.")}</p>
               </div>
 
               <div className="flex items-center gap-4">
@@ -843,7 +849,18 @@ export default function ProfilePage() {
                 <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
               </div>
 
-              <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={tr("Nome de exibição", "Display name")} className="rounded-none" />
+              <label className="block space-y-1.5">
+                <span className="text-xs text-slate-500">{tr("Nome de exibição", "Display name")}</span>
+                <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={tr("Nome de exibição", "Display name")} maxLength={60} className="rounded-none" />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs text-slate-500">{tr("Usuário (endereço do seu perfil público)", "Username (your public profile address)")}</span>
+                <div className="flex items-center">
+                  <span className="flex h-9 items-center border border-r-0 border-white/15 bg-white/5 px-2.5 text-sm text-slate-400">@</span>
+                  <Input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))} placeholder="seu-usuario" maxLength={30} className="rounded-none" />
+                </div>
+                <span className="block text-xs text-slate-500">{tr("3 a 30 caracteres: letras, números, hífen ou sublinhado. O link antigo do perfil deixa de funcionar.", "3 to 30 characters: letters, numbers, hyphen or underscore. The old profile link stops working.")}</span>
+              </label>
               <Textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder={tr("Bio pública", "Public bio")} className="min-h-24 rounded-none" />
               <Button className="rounded-none bg-primary text-primary-foreground hover:bg-primary/90" onClick={saveProfile}><Save className="mr-2 size-4" />{tr("Salvar dados", "Save")}</Button>
 
