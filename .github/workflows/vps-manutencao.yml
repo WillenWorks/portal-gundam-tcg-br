@@ -91,11 +91,15 @@ jobs:
         env:
           K: ${{ secrets.NOVA_VPS_SSH_KEY }}
           H: ${{ secrets.NOVA_VPS_HOST }}
+          HA: ${{ secrets.VPS_HOST }}
         run: |
           umask 077; printf '%s\n' "$K" | tr -d '\r' > /tmp/k
           echo "linhas no secret: $(grep -c '' /tmp/k) · começa com BEGIN: $(head -1 /tmp/k | grep -q 'BEGIN OPENSSH PRIVATE KEY' && echo sim || echo não) · termina com END: $(grep -v '^$' /tmp/k | tail -1 | grep -q 'END OPENSSH PRIVATE KEY' && echo sim || echo não)"
           echo "chave do secret: $(ssh-keygen -y -f /tmp/k 2>&1 | ssh-keygen -lf - 2>&1)"
-          echo "chave do servidor: $(ssh-keyscan -t ed25519 -T 10 "$H" 2>/dev/null | ssh-keygen -lf - 2>&1)"
+          echo "host: $(printf %s "$H" | wc -c) caracteres · é o IP da VPS nova (189.24.18.58): $([ "$H" = "189.24.18.58" ] && echo sim || echo não) · igual ao VPS_HOST (a antiga): $([ "$H" = "$HA" ] && echo sim || echo não)"
+          echo "chave do servidor: $(ssh-keyscan -t ed25519 -T 10 "$H" 2>&1 | grep -v '^#' | ssh-keygen -lf - 2>&1)"
+          ssh -v -i /tmp/k -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=15 root@"$H" 'echo LOGIN_OK; hostname' 2>&1 \
+            | grep -E "LOGIN_OK|srv|Remote protocol|Authenticat|Offering|Server accepts|Permission denied|Connection|banner" | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/IP/g' || true
           rm -f /tmp/k
       - name: ${{ inputs.tarefa }}
         uses: appleboy/ssh-action@v1.2.5
