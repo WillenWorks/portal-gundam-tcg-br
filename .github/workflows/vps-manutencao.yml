@@ -781,7 +781,7 @@ jobs:
             const chaves = (p) => {
               const k = [];
               if (p.articleId) k.push(`artigo:${p.articleId}`);
-              if (p.cardCode) k.push(`${p.type}:${p.cardCode.toUpperCase()}`);
+              if (p.cardCode && p.type !== "SPOILER_DIGEST") k.push(`${p.type}:${p.cardCode.toUpperCase()}`); // resumo: vale a carta + idioma (abaixo)
               const d = digests.get(digestIdOf(p));
               if (d) for (const c of d.cardCodes) k.push(`spoiler:${c.toUpperCase()}:${d.language || "en"}`);
               return k;
@@ -833,6 +833,49 @@ jobs:
             await prisma.$disconnect();
             JS
               ( cd "$APP" && timeout 120 node "$S" "$1" 2>&1 | sed -E 's#/root[^ ]*#[caminho]#g' ) || echo "limpeza falhou"
+              rm -f "$S"
+              [ "$1" = conferir ] || return 0
+              # compara o feed real do Instagram com o banco: post no ar sem registro = "falha" que na verdade saiu
+              S="$APP/.social-feed.mts"
+              cat > "$S" <<'TS'
+            import "dotenv/config";
+            import { PrismaClient } from "@prisma/client";
+            import { getInstagramToken, readInstagramConfig } from "./server/services/instagramPublisher.ts";
+            const prisma = new PrismaClient();
+            const day = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "-");
+            const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 140).toLowerCase();
+            console.log("\n=================== feed do Instagram × banco (últimos 60 posts do feed)");
+            const config = readInstagramConfig();
+            if (!config) { console.log("Instagram não configurado"); process.exit(0); }
+            const { token } = await getInstagramToken(prisma, config);
+            const media = [];
+            let url = `https://graph.instagram.com/${config.version}/${config.userId}/media?${new URLSearchParams({ fields: "id,timestamp,permalink,caption,media_type", limit: "60", access_token: token })}`;
+            const res = await fetch(url, { redirect: "error" });
+            if (!res.ok) { console.log(`a API do Instagram respondeu HTTP ${res.status}`); process.exit(0); }
+            media.push(...(((await res.json()).data) || []));
+            const posts = await prisma.socialMediaPost.findMany({ select: { id: true, type: true, status: true, title: true, caption: true, instagramPostId: true, createdAt: true, publishError: true, rejectedReason: true } });
+            const known = new Set(posts.map((p) => p.instagramPostId).filter(Boolean));
+            const desde = media.length ? media[media.length - 1].timestamp : "-";
+            console.log(`${media.length} posts no feed (desde ${day(desde)}); ${media.filter((m) => known.has(m.id)).length} batem com o banco`);
+            console.log("\nno feed sem registro no banco (possível publicação marcada como falha):");
+            let n = 0;
+            for (const m of media.filter((m) => !known.has(m.id))) {
+              n++;
+              const par = posts.filter((p) => !p.instagramPostId && norm(p.caption) && norm(p.caption) === norm(m.caption));
+              console.log(`- ${day(m.timestamp)} ${m.media_type} ${m.permalink}`);
+              console.log(`    legenda: ${String(m.caption || "").replace(/\s+/g, " ").slice(0, 90)}`);
+              for (const p of par) console.log(`    = post do banco ${p.id} [${p.status}] ${p.title || p.type} criado ${day(p.createdAt)} · ${(p.publishError || p.rejectedReason || "").replace(/\s+/g, " ").slice(0, 120)}`);
+            }
+            if (!n) console.log("nenhum");
+            console.log("\nmesma legenda mais de uma vez no feed:");
+            const porLegenda = new Map();
+            for (const m of media) { const k = norm(m.caption); if (k) porLegenda.set(k, [...(porLegenda.get(k) || []), m]); }
+            n = 0;
+            for (const lista of porLegenda.values()) if (lista.length > 1) { n++; console.log(`- ${lista.map((m) => `${day(m.timestamp)} ${m.permalink}`).join("  |  ")}`); }
+            if (!n) console.log("nenhuma");
+            await prisma.$disconnect();
+            TS
+              ( cd "$APP" && timeout 120 npx --no-install tsx "$S" 2>&1 | sed -E 's#/root[^ ]*#[caminho]#g; s#access_token=[^&[:space:]]+#access_token=[removido]#g' ) || echo "conferência do feed falhou"
               rm -f "$S"
             }
 
