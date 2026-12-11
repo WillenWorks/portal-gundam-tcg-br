@@ -12,6 +12,8 @@ name: Manutenção da VPS
 #   backup            pg_dumpall dos bancos + nginx/letsencrypt + .env dos apps + pm2 save, em /root/backups
 #   baseline-conferir confere se o banco bate com o prisma/schema.prisma (não altera nada)
 #   baseline-aplicar  faz um backup e então troca o histórico de migrations (scripts/prisma-baseline.mjs --yes)
+#   inventario-migracao só leitura: o que precisa ir para uma VPS nova (domínios/DNS, certificados, uploads, Patanet,
+#                     Docker, serviços e agendamentos) — sem valores do .env, só nomes, tamanhos e sim/não
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
 #   upgrade-preparar  só leitura: o que o upgrade de versão do Ubuntu vai encontrar
 #   upgrade-executar  em segundo plano (systemd-run, unidade temporária): com atualizações pendentes, instala e
@@ -46,7 +48,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, inventario-migracao, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -240,6 +242,57 @@ jobs:
               ls -lh "$D" "$D/patanet" | grep -v '^total'
               # mantém os 5 backups mais recentes
               ls -1d /root/backups/*/ | head -n -5 | xargs -r rm -rf
+            }
+
+            inventario_migracao() {
+              secao "nginx: domínios e destinos por site"
+              for f in /etc/nginx/sites-enabled/*; do
+                echo "--- $(basename "$f")"
+                grep -hE '^\s*(server_name|root|proxy_pass|alias)\b' "$f" | sed -E 's/^\s+//' | sort -u
+              done
+              secao "certificados (Let's Encrypt)"
+              certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" | sed -E 's/^\s+//' || ls -1 /etc/letsencrypt/live
+              secao "DNS dos domínios (Cloudflare na frente? A aponta para esta VPS?)"
+              MEUS_IPS=" $(hostname -I) "
+              for d in $(grep -hoE 'server_name[^;]+' /etc/nginx/sites-enabled/* | sed 's/server_name//' | tr ' ' '\n' | grep '\.' | sort -u); do
+                A=$(getent ahostsv4 "$d" | awk '{print $1}' | sort -u | tr '\n' ' ')
+                case "$MEUS_IPS" in *" ${A%% *} "*) DESTINO="esta VPS (DNS direto)";; *) DESTINO="outro IP (proxy/CDN?)";; esac
+                NS=""; command -v dig >/dev/null && NS=$(dig +short NS "$(echo "$d" | sed 's/^www\.//')" | tr '\n' ' ')
+                echo "$d → A: $A[$DESTINO] NS: ${NS:-(dig ausente)}"
+              done
+              secao "AnaheimHub: imagens enviadas"
+              SD=$(grep -E '^STORAGE_DRIVER=' "$APP/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)
+              echo "STORAGE_DRIVER=${SD:-(não definido → local)}"
+              UD=$(grep -E '^LOCAL_UPLOAD_DIR=' "$APP/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)
+              UP=$(cd "$APP" && realpath -m "${UD:-public/uploads}")
+              echo "pasta de uploads: $UP $( [ -L "$UP" ] && echo '(link)')"
+              [ -d "$UP" ] && echo "tamanho: $(du -sh "$UP" | cut -f1) · arquivos: $(find "$UP" -type f | wc -l)"
+              echo "SUPABASE_URL definido: $(grep -qE '^SUPABASE_URL=\"?https' "$APP/.env" && echo sim || echo não)"
+              secao "AnaheimHub: tamanhos"
+              du -sh "$APP" /root/anaheimhub-releases /root/backups 2>/dev/null || true
+              ls -la "$APP" | grep -E ' -> ' | awk '{print $9, $10, $11}'
+              secao "Patanet: processo da API (pm2 nestjs-app)"
+              pm2 describe nestjs-app 2>/dev/null | grep -E "script path|exec cwd|node.js version|uptime" | sed 's/│/|/g'
+              PCWD=$(pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s).find(x=>x.name==="nestjs-app");console.log(p?p.pm2_env.pm_cwd:"")})')
+              ls -d /root/patanet* /root/api /root/sync-patanet*.sh 2>/dev/null | while read -r d; do echo "$(du -sh "$d" 2>/dev/null | cut -f1)  $d"; done
+              PE="$PCWD/.env"
+              if [ -f "$PE" ]; then
+                echo ".env da API: $PE"
+                echo "banco: $(grep -E '^DATABASE_URL=' "$PE" | sed -E 's#.*@([^/:]+)(:[0-9]+)?/([^?"]+).*#host=\1 db=\3#')"
+                echo "storage de objetos (AWS_ENDPOINT): $(grep -E '^AWS_ENDPOINT=' "$PE" | cut -d= -f2- | tr -d '"' | sed -E 's#^(https?://[^/]+).*#\1#') · bucket definido: $(grep -qE '^AWS_BUCKET_NAME=.' "$PE" && echo sim || echo não)"
+                echo "variáveis definidas: $(grep -oE '^[A-Z_]+=' "$PE" | tr -d '=' | tr '\n' ' ')"
+              else echo ".env da API não encontrado em $PCWD"; fi
+              secao "Docker, MinIO e o serviço de visão"
+              command -v docker >/dev/null && docker ps -a --format '{{.Names}} · {{.Image}} · {{.Status}}' || echo "docker: não instalado"
+              pgrep -af "minio|uvicorn|gunicorn|python" | cut -c1-140 || echo "nenhum processo minio/python"
+              secao "serviços em execução (fora os do sistema base)"
+              systemctl list-units --type=service --state=running --no-legend --plain | awk '{print $1}' | grep -vE '^(systemd-|dbus|cron|getty|serial-getty|ssh|rsyslog|polkit|udisks|unattended|user@|networkd|multipathd|qemu-guest|snapd|ModemManager|packagekit|irqbalance)' | tr '\n' ' '; echo
+              secao "processos escutando (nome do processo → só localhost ou público)"
+              ss -Htlnp | awk '{split($6,a,"\""); loc=($4 ~ /^(127\.|\[::1\]|\[::ffff:127)/)?"localhost":"público"; print a[2]" → "loc}' | sort -u
+              secao "agendamentos (só horário e programa, sem argumentos)"
+              crontab -l 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{prog=$6; for(i=6;i<=NF;i++) if($i ~ /\//){prog=$i; break}; print $1,$2,$3,$4,$5, prog}'
+              ls -1 /etc/cron.d 2>/dev/null | sed 's/^/cron.d: /'
+              systemctl list-timers --no-legend --plain 2>/dev/null | awk '{print $(NF-1)}' | tr '\n' ' '; echo
             }
 
             seguranca_conferir() {
@@ -786,6 +839,7 @@ jobs:
               discord-configurar) discord_configurar ;;
               discord-conferir) discord_conferir ;;
               diagnostico) diagnostico ;;
+              inventario-migracao) inventario_migracao ;;
               seguranca-conferir) seguranca_conferir ;;
               upgrade-preparar) upgrade_preparar ;;
               upgrade-executar) upgrade_executar ;;
