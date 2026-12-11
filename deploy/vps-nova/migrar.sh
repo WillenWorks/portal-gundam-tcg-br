@@ -27,14 +27,20 @@ fim() {
   ssh-agent -k >/dev/null 2>&1 || true
 }
 trap fim EXIT
-for k in "$KEY_ATUAL" "$KEY_NOVA"; do printf '%s\n' "$k" | tr -d '\r' | ssh-add - >/dev/null 2>&1; done
+for nome in KEY_ATUAL KEY_NOVA; do
+  printf '%s\n' "${!nome}" | tr -d '\r' | ssh-add - >/dev/null 2>/tmp/ssh-add.err \
+    || { echo "❌ não consegui carregar a chave $nome: $(cat /tmp/ssh-add.err)"; exit 1; }
+done
+echo "chaves carregadas: $(ssh-add -l | wc -l)"
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 ssh-keyscan -T 15 -p "${P_ATUAL:-22}" "$H_ATUAL" >> ~/.ssh/known_hosts 2>/dev/null
 ssh-keyscan -T 15 "$H_NOVA" >> ~/.ssh/known_hosts 2>/dev/null
 O=(-o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
 atual() { ssh "${O[@]}" -p "${P_ATUAL:-22}" "${U_ATUAL}@${H_ATUAL}" "$@"; }
 nova()  { ssh "${O[@]}" "root@${H_NOVA}" "$@"; }
-atual true && nova true && echo "acesso às duas VPS: ok (modo: $MODO)"
+atual true || { echo "❌ sem acesso à VPS atual"; exit 1; }
+nova true || { echo "❌ sem acesso à VPS nova"; exit 1; }
+echo "acesso às duas VPS: ok (modo: $MODO)"
 
 secao "1. Inventário da VPS atual (só leitura)"
 atual 'bash -s' <<'EOF'
