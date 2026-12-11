@@ -1473,7 +1473,20 @@ export async function draftDeckFeature(prisma: PrismaClient, input: GeneratePost
     fileStem: `deck-${deck.archetype.slug}`.slice(0, 24),
     slides: [deckCoverHtml(deck, "1/3"), deckListHtml(deck, "2/3"), deckKeyCardsHtml(deck, "3/3")],
     altTexts,
-    metadata: { archetypeSlug: deck.archetype.slug, archetype: deck.archetype.name, entryId: deck.entry.id, window: deck.window, altTexts, ...meta },
+    metadata: {
+      archetypeSlug: deck.archetype.slug,
+      archetype: deck.archetype.name,
+      entryId: deck.entry.id,
+      window: deck.window,
+      altTexts,
+      // capa larga do artigo do site (socialArticle.ts): as cartas da capa do carrossel
+      coverCards: (deck.keyCards.length ? deck.keyCards : deck.cards)
+        .filter((c) => c.imageUrl)
+        .slice(0, 4)
+        .map((c) => ({ name: c.name, imageUrl: c.imageUrl })),
+      coverSubtitle: `${percent(deck.topRate)} no top 25% · ${deck.wins} ${deck.wins === 1 ? "título" : "títulos"} · ${deck.lists} listas`,
+      ...meta,
+    },
   };
 }
 

@@ -389,6 +389,109 @@ export function readyArtSlideHtml(imageUrl: string): string {
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><style>* { margin: 0; padding: 0; } body { width: ${SLIDE_WIDTH}px; height: ${SLIDE_HEIGHT}px; overflow: hidden; background: #020617; } img { width: 100%; height: 100%; object-fit: cover; display: block; }</style></head><body>${src ? `<img src="${escapeHtml(src)}" alt="" />` : ""}</body></html>`;
 }
 
+// ---------- capa larga (16:9) do artigo do site ----------
+
+export const WIDE_COVER_WIDTH = 1600;
+export const WIDE_COVER_HEIGHT = 900;
+
+export type WideCoverCard = { name: string; imageUrl: string };
+
+export type WideCoverInput = {
+  /** nome da série, ex.: "Manual do Piloto" */
+  series: string;
+  title: string;
+  /** linha de números embaixo do título, ex.: "58% das listas · 2,8 cópias em média" */
+  subtitle?: string | null;
+  accent?: string;
+  /** cartas em leque à direita (até 4, só https) */
+  cards?: WideCoverCard[];
+  /** sem cartas: a arte do post (4:5) entra inteira à direita; aceita https ou data URI */
+  fallbackImage?: string | null;
+};
+
+const FAN: Record<number, Array<{ x: number; y: number; r: number }>> = {
+  1: [{ x: 0, y: 0, r: -4 }],
+  2: [
+    { x: -110, y: 10, r: -7 },
+    { x: 110, y: -10, r: 6 },
+  ],
+  3: [
+    { x: -170, y: 28, r: -10 },
+    { x: 0, y: -10, r: 0 },
+    { x: 170, y: 28, r: 10 },
+  ],
+  4: [
+    { x: -205, y: 40, r: -12 },
+    { x: -70, y: 0, r: -4 },
+    { x: 70, y: 0, r: 4 },
+    { x: 205, y: 40, r: 12 },
+  ],
+};
+
+/**
+ * Capa 1600x900 do artigo que acompanha um post do Instagram: o slide 4:5 do carrossel fica alto demais na página
+ * aberta e no destaque da home, que são largos. Título e série à esquerda, cartas do post em leque à direita sobre o
+ * fundo desfocado da primeira; sem carta, a arte do post entra inteira no lugar do leque.
+ */
+export function articleWideCoverHtml(input: WideCoverInput): string {
+  const accent = input.accent || "#38bdf8";
+  const cards = (input.cards ?? []).map((c) => ({ ...c, imageUrl: safeImageUrl(c.imageUrl) })).filter((c) => c.imageUrl).slice(0, 4);
+  const fallback = !cards.length && input.fallbackImage ? (isInlineImage(input.fallbackImage) ? input.fallbackImage : safeImageUrl(input.fallbackImage)) : "";
+  const bgImage = cards[0]?.imageUrl || fallback;
+  const cardW = cards.length === 1 ? 420 : cards.length === 2 ? 340 : cards.length === 3 ? 290 : 260;
+  const fan = FAN[cards.length] ?? [];
+  const visual = cards.length
+    ? `<div class="fan">${cards
+        .map((c, i) => {
+          const f = fan[i];
+          return `<img class="card" src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.name)}" style="width:${cardW}px;transform:translate(calc(-50% + ${f.x}px), calc(-50% + ${f.y}px)) rotate(${f.r}deg);z-index:${i < cards.length / 2 ? i + 1 : cards.length - i + 1};" />`;
+        })
+        .join("")}</div>`
+    : fallback
+      ? `<div class="fan"><img class="art" src="${escapeHtml(fallback)}" alt="" /></div>`
+      : "";
+  const title = input.title.trim();
+  const titleSize = title.length > 70 ? 60 : title.length > 40 ? 70 : 84;
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { width: ${WIDE_COVER_WIDTH}px; height: ${WIDE_COVER_HEIGHT}px; overflow: hidden; position: relative; color: #f8fafc; background: radial-gradient(circle at 75% 40%, #0f172a 0%, #020617 70%); }
+  .bg { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(46px) brightness(0.38) saturate(1.2); }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px); background-size: 40px 40px; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(2,6,23,0.96) 0%, rgba(2,6,23,0.88) 42%, rgba(2,6,23,0.25) 72%, rgba(2,6,23,0.1) 100%); }
+  .text { position: absolute; left: 80px; top: 72px; bottom: 72px; width: 780px; display: flex; flex-direction: column; z-index: 5; }
+  .brand { font-size: 28px; font-weight: 900; letter-spacing: 0.18em; color: #38bdf8; }
+  .series { align-self: flex-start; margin-top: auto; border: 2px solid ${accent}; color: ${accent}; background: rgba(2,6,23,0.6); padding: 10px 22px; font-size: 22px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; border-radius: 4px; }
+  .title { margin-top: 26px; font-size: ${titleSize}px; font-weight: 900; line-height: 1.05; letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 4px 24px rgba(0,0,0,0.6); }
+  .bar { width: 120px; height: 6px; background: ${accent}; margin-top: 30px; border-radius: 3px; }
+  .subtitle { margin-top: 22px; font-size: 30px; font-weight: 700; color: #cbd5e1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .foot { margin-top: auto; display: flex; align-items: center; gap: 20px; font-size: 16px; color: #64748b; }
+  .foot b { background: #38bdf8; color: #020617; font-size: 18px; font-weight: 800; padding: 8px 18px; border-radius: 6px; letter-spacing: 0.05em; }
+  .fan { position: absolute; left: 840px; right: 20px; top: 0; bottom: 0; z-index: 4; }
+  .card { position: absolute; left: 50%; top: 50%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 16px; border: 2px solid rgba(255,255,255,0.22); box-shadow: 0 40px 70px -14px rgba(0,0,0,0.9); }
+  .art { position: absolute; left: 50%; top: 50%; height: 740px; max-width: 560px; transform: translate(-50%, -50%) rotate(2deg); object-fit: contain; border-radius: 14px; border: 2px solid rgba(255,255,255,0.18); box-shadow: 0 40px 70px -14px rgba(0,0,0,0.9); }
+</style>
+</head>
+<body>
+  ${bgImage ? `<div class="bg" style="background-image:url('${escapeHtml(bgImage)}')"></div>` : ""}
+  <div class="grid"></div>
+  <div class="shade"></div>
+  ${visual}
+  <div class="text">
+    <div class="brand">ANAHEIM HUB</div>
+    <div class="series">${escapeHtml(input.series)}</div>
+    <div class="title">${escapeHtml(title)}</div>
+    <div class="bar"></div>
+    ${input.subtitle ? `<div class="subtitle">${escapeHtml(input.subtitle)}</div>` : ""}
+    <div class="foot"><b>anaheimhub.com</b><span>Projeto de fãs, sem vínculo com a Bandai.</span></div>
+  </div>
+</body>
+</html>`;
+}
+
 export function articleCoverHtml(article: ArticleSlide): string {
   const cover = safeImageUrl(article.coverUrl);
   return slideDocument({
@@ -1580,7 +1683,7 @@ export async function renderArticleStory(
  * Renderiza cada HTML no JPEG correspondente (o único formato de imagem que a API do Instagram aceita), num navegador
  * só. Devolve, para cada slide, se o arquivo foi gerado; um slide que falha não derruba os outros.
  */
-export async function renderSlides(htmls: string[], outputPaths: string[]): Promise<boolean[]> {
+export async function renderSlides(htmls: string[], outputPaths: string[], size = { width: SLIDE_WIDTH, height: SLIDE_HEIGHT }): Promise<boolean[]> {
   if (!htmls.length) return [];
   for (const out of outputPaths) fs.mkdirSync(path.dirname(out), { recursive: true });
   // carregado só aqui: o navegador pesa e só é usado ao gerar um post
@@ -1592,7 +1695,7 @@ export async function renderSlides(htmls: string[], outputPaths: string[]): Prom
     args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
   });
   try {
-    const page = await browser.newPage({ viewport: { width: SLIDE_WIDTH, height: SLIDE_HEIGHT } });
+    const page = await browser.newPage({ viewport: size });
     const done: boolean[] = [];
     for (let i = 0; i < htmls.length; i += 1) {
       try {

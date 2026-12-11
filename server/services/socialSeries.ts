@@ -158,7 +158,16 @@ export async function draftPilotManual(prisma: PrismaClient, input: GeneratePost
       }),
     ],
     altTexts: [`Manual do Piloto: ${card.name} (${card.code}) no Gundam Card Game — Anaheim Hub`, `Ficha de uso da carta ${card.name} nos torneios — Anaheim Hub`],
-    metadata: { facts, sources, usage, community, ...meta },
+    metadata: {
+      facts,
+      sources,
+      usage,
+      community,
+      // capa larga do artigo do site (socialArticle.ts)
+      coverCards: card.imageUrl ? [{ name: card.name, imageUrl: card.imageUrl }] : [],
+      coverSubtitle: `Em ${share} das listas dos torneios · ${String(usage.avgCopies).replace(".", ",")} cópias por lista`,
+      ...meta,
+    },
   };
 }
 
