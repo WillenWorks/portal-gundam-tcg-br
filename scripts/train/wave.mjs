@@ -117,10 +117,27 @@ function valuePol(E, net, explore, margin, plan, anchor) {
 /** `--mulligan-anchor`: mulligan pela âncora (a rede não avalia bem uma mão nova sorteada) */
 const MULLIGAN_BY_ANCHOR = process.argv.includes("--mulligan-anchor");
 
-/** `--plan=K [--plan-all] [--plan-margin=x]` → opções da busca de 2 jogadas da policy de valor */
+/** `--plan=K [--plan-all] [--plan-margin=x] [--plan-samples=N --plan-belief]` → opções da busca de 2 jogadas da policy de valor */
 function planOpts(args) {
   if (!args.plan) return undefined;
-  return { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true", veto: args["plan-veto"] === undefined || args["plan-veto"] === "false" ? false : args["plan-veto"] === "true" ? true : args["plan-veto"] };
+  return { candidates: Number(args.plan), margin: args["plan-margin"] === undefined ? undefined : Number(args["plan-margin"]), anyDecision: String(args["plan-all"]) === "true", veto: args["plan-veto"] === undefined || args["plan-veto"] === "false" ? false : args["plan-veto"] === "true" ? true : args["plan-veto"], samples: args["plan-samples"] === undefined ? undefined : Number(args["plan-samples"]) };
+}
+
+/**
+ * `--plan-belief`: crença sobre as cartas escondidas (`beliefs.ts`). O bot conhece a própria lista; o oponente pode
+ * estar com qualquer lista do mesmo formato no pool MENOS a dele de verdade (medição honesta: o bot reconhece o
+ * arquétipo por listas parecidas, nunca pela lista exata).
+ */
+const listCache = new Map();
+function mainOf(decks, i) {
+  if (!listCache.has(i)) listCache.set(i, decks[i].build().main);
+  return listCache.get(i);
+}
+function beliefFor(decks, own, opp) {
+  const fmt = (id) => String(id).split(":")[0];
+  const opponentLists = [];
+  for (let i = 0; i < decks.length; i++) if (i !== opp && fmt(decks[i].id) === fmt(decks[opp].id)) opponentLists.push(mainOf(decks, i));
+  return { ownMain: mainOf(decks, own), opponentLists };
 }
 
 /** heurística normal com ruído (ε de jogada aleatória) — dá variedade ao dataset da 1ª onda */
@@ -280,7 +297,9 @@ async function gate(args) {
   for (const [idx, g] of plan.entries()) {
     const valueSeat = idx % 2 ? "B" : "A";
     // `--plan=K` liga a busca de 2 jogadas (K candidatas na Main Phase, avaliadas no fim do turno seguinte do oponente)
-    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), planOpts(args), args.anchor);
+    const plan = planOpts(args);
+    if (plan && args["plan-belief"]) plan.belief = beliefFor(decks, valueSeat === "A" ? g.a : g.b, valueSeat === "A" ? g.b : g.a);
+    const pv = valuePol(E, net, 0, args.margin === undefined ? undefined : Number(args.margin), plan, args.anchor);
     // adversário: heurística normal pura (default, histórico do diário) ou `--opp=<nível do app>` (normal = heurística +
     // lookahead de efeitos + planejador; dificil = MCTS), sem teto de tempo pra não depender da carga da máquina
     const ph = args.opp

@@ -8,6 +8,7 @@ import { viewStateFor } from "../viewState";
 import { applyForEval, deriveRng, determinize } from "./evaluation";
 import { FEATURE_SIZE, extractFeatures, type CardVocabFn } from "./features";
 import { chooseAction as heuristicChoose } from "./heuristicPolicy";
+import { sampleDeterminization, type DeckBelief } from "./beliefs";
 import { planTurn } from "./turnPlanner";
 import { predictValue, validateValueNet, type ValueNet } from "./valueNet";
 
@@ -50,6 +51,10 @@ export interface ValuePolicyOptions {
      * desligado.
      */
     veto?: boolean | "block" | "block-pass";
+    /** estados sorteados por candidata (média), com as cartas escondidas tiradas de `belief` — default 1 */
+    samples?: number;
+    /** listas conhecidas: a do bot e as do meta que o oponente pode estar jogando (`beliefs.ts`) */
+    belief?: DeckBelief;
   };
   /**
    * mulligan pela âncora: a rede avaliaria uma única mão nova sorteada num deck determinizado (07/12; portão r9:
@@ -120,6 +125,8 @@ export function chooseByValue(view: ViewGameState, legal: LegalAction[], rng: Rn
       seed: Math.floor(rng() * 2 ** 31),
       evaluate: (state, s) => netValue(opts, state, s),
       anyDecision: opts.plan.anyDecision,
+      samples: opts.plan.samples,
+      sampleStart: opts.plan.belief ? (r) => sampleDeterminization(view, opts.plan!.belief!, r) : undefined,
     });
     if (plan) {
       const anchorPlan = plan.ranked.find((r) => r.action === anchor);

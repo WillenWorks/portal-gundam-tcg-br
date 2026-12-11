@@ -2,7 +2,7 @@ import { TOKEN_EX_RESOURCE_CODE, effectiveCost, type GameState, type PlayerId } 
 import type { LegalAction } from "../legalActions";
 import { actionOwner, enumerateLegalActions } from "../legalActions";
 import type { SelfPlayPolicy } from "../selfPlay";
-import { createRng } from "../rng";
+import { createRng, type Rng } from "../rng";
 import type { ViewGameState } from "../viewState";
 import { viewStateFor } from "../viewState";
 import { applyForEval, determinize, evaluatePosition, type EvalDeps, type EvalWeights } from "./evaluation";
@@ -51,6 +51,12 @@ export interface TurnPlannerOptions extends EvalDeps {
    * (ex.: segurar um Command de 【Action】 e usá-lo no ataque dele). Horizonte: fim do turno seguinte ao atual.
    */
   anyDecision?: boolean;
+  /**
+   * Cartas escondidas sorteadas (`beliefs.ts`) no lugar das genéricas: cada candidata é jogada em `samples` estados
+   * sorteados e vale a média. Sem `sampleStart`, um estado só (`determinize`).
+   */
+  samples?: number;
+  sampleStart?: (rng: Rng) => GameState;
 }
 
 export interface RankedAction {
@@ -142,7 +148,11 @@ export function planTurn(view: ViewGameState, legal: LegalAction[], opts: TurnPl
   const seed = opts.seed ?? 1;
   // continuação barata e fixa: heurística sem lookahead (o planejador nunca roda dentro de si mesmo)
   const continuation = heuristicPolicy({ level: "normal" });
-  const start = determinize(view);
+  const nSamples = opts.sampleStart ? Math.max(1, opts.samples ?? 1) : 1;
+  // os mesmos estados sorteados pra toda candidata: o que muda entre elas é SÓ a jogada
+  const starts = opts.sampleStart
+    ? Array.from({ length: nSamples }, (_, s) => opts.sampleStart!(createRng(((seed * 7919) ^ (s + 1) * 104729) >>> 0 || 1)))
+    : [determinize(view)];
 
   const preferred = opts.preferred;
   const candidates = preferred ? [preferred, ...legal.filter((a) => !sameAction(a, preferred))] : legal;
@@ -151,10 +161,17 @@ export function planTurn(view: ViewGameState, legal: LegalAction[], opts: TurnPl
   for (const action of candidates) {
     try {
       checkBudget();
-      const after = applyForEval(action, start, seat, opts);
-      if (!after) continue;
-      // mesma semente em toda candidata: o que muda entre elas é SÓ a jogada
-      ranked.push({ action, value: rollout(after, seat, stopAfterTurn, continuation, opts, seed, checkBudget) });
+      let sum = 0;
+      let n = 0;
+      for (const [s, start] of starts.entries()) {
+        const after = applyForEval(action, start, seat, opts);
+        if (!after) continue;
+        // mesma semente em toda candidata (por amostra)
+        sum += rollout(after, seat, stopAfterTurn, continuation, opts, seed + s, checkBudget);
+        n++;
+      }
+      if (n === 0) continue;
+      ranked.push({ action, value: sum / n });
     } catch (err) {
       if (!(err instanceof BudgetExceeded)) throw err;
       skipped = candidates.length - ranked.length;
