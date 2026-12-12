@@ -12,6 +12,14 @@ name: Manutenção da VPS
 #   backup            pg_dumpall dos bancos + nginx/letsencrypt + .env dos apps + pm2 save, em /root/backups
 #   baseline-conferir confere se o banco bate com o prisma/schema.prisma (não altera nada)
 #   baseline-aplicar  faz um backup e então troca o histórico de migrations (scripts/prisma-baseline.mjs --yes)
+#   inventario-migracao só leitura: o que precisa ir para uma VPS nova (domínios/DNS, certificados, uploads, Patanet,
+#                     Docker, serviços e agendamentos) — sem valores do .env, só nomes, tamanhos e sim/não
+#   migrar-ensaio     copia bancos, código, imagens, .env, nginx e certificados da VPS atual (só leitura nela) para a
+#                     nova e liga tudo lá com Instagram/Discord desligados (deploy/vps-nova/migrar.sh); repetível
+#   migrar-virada     a virada de verdade: mesma cópia, com ~1-2 min de site parado; testes ok → aposenta a VPS atual,
+#                     testes falharam → religa a VPS atual. Depois: DNS + secrets VPS_HOST/VPS_SSH_KEY
+#   nova-conferir     só leitura, para a VPS nova (vps: nova): confere o que o deploy/vps-nova/bootstrap.sh deixou pronto
+#   dns-conferir      só leitura: para onde os domínios apontam no DNS oficial (autoritativo) e no Google/Cloudflare
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
 #   upgrade-preparar  só leitura: o que o upgrade de versão do Ubuntu vai encontrar
 #   upgrade-executar  em segundo plano (systemd-run, unidade temporária): com atualizações pendentes, instala e
@@ -51,8 +59,13 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
+      vps:
+        description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
+        type: choice
+        options: [atual, nova]
+        default: atual
 
 # nunca junto com um deploy ou outra manutenção
 concurrency:
@@ -68,7 +81,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-        if: inputs.tarefa == 'nginx-aplicar'
+        if: inputs.tarefa == 'nginx-aplicar' || startsWith(inputs.tarefa, 'migrar-')
       - name: Envia a configuração do nginx
         if: inputs.tarefa == 'nginx-aplicar'
         uses: appleboy/scp-action@v1.0.0
@@ -81,7 +94,39 @@ jobs:
           target: /root/nginx-novo
           strip_components: 2
           overwrite: true
+      # VPS nova: mostra só as impressões digitais (não são segredo) da chave do secret e do servidor, para conferir
+      # com `ssh-keygen -lf /root/.ssh/github_actions.pub` e `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` na VPS
+      - name: Conferir chave da VPS nova
+        if: inputs.vps == 'nova'
+        env:
+          K: ${{ secrets.NOVA_VPS_SSH_KEY }}
+          H: ${{ secrets.NOVA_VPS_HOST }}
+          HA: ${{ secrets.VPS_HOST }}
+        run: |
+          umask 077; printf '%s\n' "$K" | tr -d '\r' > /tmp/k
+          echo "linhas no secret: $(grep -c '' /tmp/k) · começa com BEGIN: $(head -1 /tmp/k | grep -q 'BEGIN OPENSSH PRIVATE KEY' && echo sim || echo não) · termina com END: $(grep -v '^$' /tmp/k | tail -1 | grep -q 'END OPENSSH PRIVATE KEY' && echo sim || echo não)"
+          echo "chave do secret: $(ssh-keygen -y -f /tmp/k 2>&1 | ssh-keygen -lf - 2>&1)"
+          echo "host: $(printf %s "$H" | wc -c) caracteres · é o IP da VPS nova (189.24.18.58): $([ "$H" = "189.24.18.58" ] && echo sim || echo não) · igual ao VPS_HOST (a antiga): $([ "$H" = "$HA" ] && echo sim || echo não)"
+          echo "chave do servidor: $(ssh-keyscan -t ed25519 -T 10 "$H" 2>&1 | grep -v '^#' | ssh-keygen -lf - 2>&1)"
+          ssh -v -i /tmp/k -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=15 root@"$H" 'echo LOGIN_OK; hostname' 2>&1 \
+            | grep -E "LOGIN_OK|srv|Remote protocol|Authenticat|Offering|Server accepts|Permission denied|Connection|banner" | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/IP/g' || true
+          rm -f /tmp/k
+      - name: Migração da VPS atual para a nova (${{ inputs.tarefa }})
+        if: startsWith(inputs.tarefa, 'migrar-')
+        env:
+          H_ATUAL: ${{ secrets.VPS_HOST }}
+          U_ATUAL: ${{ secrets.VPS_USER }}
+          P_ATUAL: ${{ secrets.VPS_PORT || 22 }}
+          KEY_ATUAL: ${{ secrets.VPS_SSH_KEY }}
+          H_NOVA: ${{ secrets.NOVA_VPS_HOST }}
+          KEY_NOVA: ${{ secrets.NOVA_VPS_SSH_KEY }}
+          MODO: ${{ inputs.tarefa == 'migrar-virada' && 'virada' || 'ensaio' }}
+        run: |
+          [ -n "$H_NOVA" ] && [ -n "$KEY_NOVA" ] || { echo "faltam os secrets NOVA_VPS_HOST / NOVA_VPS_SSH_KEY"; exit 1; }
+          [ "$H_NOVA" != "$H_ATUAL" ] || { echo "NOVA_VPS_HOST é igual ao VPS_HOST: nada feito"; exit 1; }
+          bash deploy/vps-nova/migrar.sh
       - name: ${{ inputs.tarefa }}
+        if: "!startsWith(inputs.tarefa, 'migrar-')"
         uses: appleboy/ssh-action@v1.2.5
         env:
           TAREFA: ${{ inputs.tarefa }}
@@ -92,10 +137,11 @@ jobs:
           # o segredo do OAuth do Discord só chega à VPS na tarefa que o grava
           DISCORD_SEGREDO: ${{ inputs.tarefa == 'discord-configurar' && secrets.DISCORD_CLIENT_SECRET || '' }}
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
+          # secret vazio NÃO pode cair no da VPS atual (o `||` do GitHub trata vazio como falso)
+          host: ${{ inputs.vps == 'nova' && (secrets.NOVA_VPS_HOST || 'falta-o-secret-NOVA_VPS_HOST') || secrets.VPS_HOST }}
+          username: ${{ inputs.vps == 'nova' && 'root' || secrets.VPS_USER }}
+          key: ${{ inputs.vps == 'nova' && (secrets.NOVA_VPS_SSH_KEY || 'falta-o-secret-NOVA_VPS_SSH_KEY') || secrets.VPS_SSH_KEY }}
+          port: ${{ inputs.vps == 'nova' && 22 || secrets.VPS_PORT || 22 }}
           envs: TAREFA,BACKUP_DRIVE_TOKEN,BACKUP_PASSPHRASE,DISCORD_SEGREDO
           command_timeout: 35m
           # sem script_stop: ele quebra funções e `case` multilinha (o script já usa `set -e`)
@@ -245,6 +291,104 @@ jobs:
               ls -lh "$D" "$D/patanet" | grep -v '^total'
               # mantém os 5 backups mais recentes
               ls -1d /root/backups/*/ | head -n -5 | xargs -r rm -rf
+            }
+
+            inventario_migracao() {
+              secao "nginx: domínios e destinos por site"
+              for f in /etc/nginx/sites-enabled/*; do
+                echo "--- $(basename "$f")"
+                grep -hE '^\s*(server_name|root|proxy_pass|alias)\b' "$f" | sed -E 's/^\s+//' | sort -u
+              done
+              secao "certificados (Let's Encrypt)"
+              certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" | sed -E 's/^\s+//' || ls -1 /etc/letsencrypt/live
+              secao "DNS dos domínios (Cloudflare na frente? A aponta para esta VPS?)"
+              MEUS_IPS=" $(hostname -I) "
+              for d in $(grep -hoE 'server_name[^;]+' /etc/nginx/sites-enabled/* | sed 's/server_name//' | tr ' ' '\n' | grep '\.' | sort -u); do
+                A=$(getent ahostsv4 "$d" | awk '{print $1}' | sort -u | tr '\n' ' ')
+                case "$MEUS_IPS" in *" ${A%% *} "*) DESTINO="esta VPS (DNS direto)";; *) DESTINO="outro IP (proxy/CDN?)";; esac
+                NS=""; command -v dig >/dev/null && NS=$(dig +short NS "$(echo "$d" | sed 's/^www\.//')" | tr '\n' ' ')
+                echo "$d → A: $A[$DESTINO] NS: ${NS:-(dig ausente)}"
+              done
+              secao "AnaheimHub: imagens enviadas"
+              SD=$(grep -E '^STORAGE_DRIVER=' "$APP/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)
+              echo "STORAGE_DRIVER=${SD:-(não definido → local)}"
+              UD=$(grep -E '^LOCAL_UPLOAD_DIR=' "$APP/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)
+              UP=$(cd "$APP" && realpath -m "${UD:-public/uploads}")
+              echo "pasta de uploads: $UP $( [ -L "$UP" ] && echo '(link)')"
+              [ -d "$UP" ] && echo "tamanho: $(du -sh "$UP" | cut -f1) · arquivos: $(find "$UP" -type f | wc -l)"
+              echo "SUPABASE_URL definido: $(grep -qE '^SUPABASE_URL=\"?https' "$APP/.env" && echo sim || echo não)"
+              secao "AnaheimHub: tamanhos"
+              du -sh "$APP" /root/anaheimhub-releases /root/backups 2>/dev/null || true
+              ls -la "$APP" | grep -E ' -> ' | awk '{print $9, $10, $11}'
+              secao "Patanet: processo da API (pm2 nestjs-app)"
+              pm2 describe nestjs-app 2>/dev/null | grep -E "script path|exec cwd|node.js version|uptime" | sed 's/│/|/g'
+              PCWD=$(pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s).find(x=>x.name==="nestjs-app");console.log(p?p.pm2_env.pm_cwd:"")})')
+              ls -d /root/patanet* /root/api /root/sync-patanet*.sh 2>/dev/null | while read -r d; do echo "$(du -sh "$d" 2>/dev/null | cut -f1)  $d"; done
+              PE="$PCWD/.env"
+              if [ -f "$PE" ]; then
+                echo ".env da API: $PE"
+                echo "banco: $(grep -E '^DATABASE_URL=' "$PE" | sed -E 's#.*@([^/:]+)(:[0-9]+)?/([^?"]+).*#host=\1 db=\3#')"
+                echo "storage de objetos (AWS_ENDPOINT): $(grep -E '^AWS_ENDPOINT=' "$PE" | cut -d= -f2- | tr -d '"' | sed -E 's#^(https?://[^/]+).*#\1#') · bucket definido: $(grep -qE '^AWS_BUCKET_NAME=.' "$PE" && echo sim || echo não)"
+                echo "variáveis definidas: $(grep -oE '^[A-Z_]+=' "$PE" | tr -d '=' | tr '\n' ' ')"
+              else echo ".env da API não encontrado em $PCWD"; fi
+              secao "Docker, MinIO e o serviço de visão"
+              command -v docker >/dev/null && docker ps -a --format '{{.Names}} · {{.Image}} · {{.Status}}' || echo "docker: não instalado"
+              pgrep -af "minio|uvicorn|gunicorn|python" | cut -c1-140 || echo "nenhum processo minio/python"
+              secao "serviços em execução (fora os do sistema base)"
+              systemctl list-units --type=service --state=running --no-legend --plain | awk '{print $1}' | grep -vE '^(systemd-|dbus|cron|getty|serial-getty|ssh|rsyslog|polkit|udisks|unattended|user@|networkd|multipathd|qemu-guest|snapd|ModemManager|packagekit|irqbalance)' | tr '\n' ' '; echo
+              secao "processos escutando (nome do processo → só localhost ou público)"
+              ss -Htlnp | awk '{split($6,a,"\""); loc=($4 ~ /^(127\.|\[::1\]|\[::ffff:127)/)?"localhost":"público"; print a[2]" → "loc}' | sort -u
+              secao "agendamentos (só horário e programa, sem argumentos)"
+              crontab -l 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{prog=$6; for(i=6;i<=NF;i++) if($i ~ /\//){prog=$i; break}; print $1,$2,$3,$4,$5, prog}'
+              ls -1 /etc/cron.d 2>/dev/null | sed 's/^/cron.d: /'
+              systemctl list-timers --no-legend --plain 2>/dev/null | awk '{print $(NF-1)}' | tr '\n' ' '; echo
+            }
+
+            nova_conferir() {
+              ok() { if eval "$2" >/dev/null 2>&1; then echo "  ✅ $1"; else echo "  ❌ $1"; fi; }
+              secao "sistema"
+              . /etc/os-release && echo "$PRETTY_NAME · kernel $(uname -r) · $(nproc) vCPU"
+              free -m | sed -n '1,3p'; df -h / | tail -1
+              [ -f /var/run/reboot-required ] && echo "REINÍCIO PENDENTE" || echo "sem reinício pendente"
+              secao "segurança"
+              ok "SSH sem senha" "sshd -T | grep -qx 'passwordauthentication no'"
+              ok "root só com chave" "sshd -T | grep -qxE 'permitrootlogin (without-password|prohibit-password)'"
+              ok "firewall ligado" "ufw status | grep -q 'Status: active'"
+              echo "  regras: $(ufw status | awk 'NR>4 && $2=="ALLOW" {print $1}' | sort -u | tr '\n' ' ')"
+              ok "fail2ban ativo" "systemctl is-active --quiet fail2ban"
+              ok "atualizações automáticas" "grep -q 'Unattended-Upgrade \"1\"' /etc/apt/apt.conf.d/20auto-upgrades"
+              ok "cópia da chave privada do GitHub apagada" "[ ! -f /root/.ssh/github_actions ]"
+              echo "  chaves autorizadas no root: $(grep -cE '^(ssh-|ecdsa-)' /root/.ssh/authorized_keys)"
+              echo "  portas públicas abertas por processo: $(ss -Htlnp | awk '$4 !~ /^(127\.|\[::1\])/ {split($6,a,"\""); print a[2]}' | sort -u | tr '\n' ' ')"
+              secao "swap e kernel"
+              ok "swap ativo" "swapon --show | grep -q /swapfile"
+              echo "  swappiness=$(sysctl -n vm.swappiness) · congestionamento=$(sysctl -n net.ipv4.tcp_congestion_control)"
+              secao "PostgreSQL"
+              pg_lsclusters
+              ok "só em localhost" "! ss -Htln | grep -qE '^\S+\s+\S+\s+\S+\s+(0\.0\.0\.0|\*|\[::\]):5432'"
+              echo "  shared_buffers=$(runuser -u postgres -- psql -Atc 'show shared_buffers')"
+              secao "Docker"
+              docker --version && docker compose version
+              ok "portas de container presas ao localhost" "grep -q '\"ip\": \"127.0.0.1\"' /etc/docker/daemon.json"
+              ok "rede 'web' criada" "docker network inspect web"
+              secao "Node / pm2 / nginx"
+              echo "node $(node -v) · pnpm $(pnpm -v) · pm2 $(pm2 -v)"
+              ok "pm2 sobe no boot" "systemctl is-enabled --quiet pm2-root"
+              nginx -v 2>&1; nginx -t 2>&1 | tail -1
+              certbot --version 2>&1
+            }
+
+            dns_conferir() {
+              secao "DNS: autoritativo e resolvedores públicos (A, TTL)"
+              command -v dig >/dev/null || { apt-get install -y -qq dnsutils >/dev/null; }
+              echo "IP desta VPS: $(hostname -I | awk '{print $1}')"
+              for d in anaheimhub.com www.anaheimhub.com api.patanet.app.br www.api.patanet.app.br app.patanet.app.br www.app.patanet.app.br; do
+                Z=$(echo "$d" | awk -F. '{print $(NF-1)"."$NF}'); [ "${d%.app.br}" != "$d" ] && Z=patanet.app.br
+                NS=$(dig +short NS "$Z" | head -1)
+                echo "--- $d"
+                echo "  oficial ($NS): $(dig +noall +answer "$d" @"$NS" | awk '{print $4" "$5" ttl="$2}' | tr '\n' ' ')"
+                echo "  Google 8.8.8.8: $(dig +short "$d" @8.8.8.8 | tr '\n' ' ') · Cloudflare 1.1.1.1: $(dig +short "$d" @1.1.1.1 | tr '\n' ' ')"
+              done
             }
 
             seguranca_conferir() {
@@ -930,6 +1074,9 @@ jobs:
               discord-configurar) discord_configurar ;;
               discord-conferir) discord_conferir ;;
               diagnostico) diagnostico ;;
+              dns-conferir) dns_conferir ;;
+              inventario-migracao) inventario_migracao ;;
+              nova-conferir) nova_conferir ;;
               seguranca-conferir) seguranca_conferir ;;
               upgrade-preparar) upgrade_preparar ;;
               upgrade-executar) upgrade_executar ;;
