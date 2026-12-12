@@ -174,6 +174,11 @@ export interface MatchRecord {
   /** Counter do Zero System (spec bot-zero-system-forte): o deck do bot foi escolhido contra o do jogador. */
   botCounter?: ZeroCounterSummary;
   /**
+   * Partida livre de teste (treino contra o bot): os decks não precisam ter 50+10 cartas.
+   * Não vai pro log de partidas (`matchLogSink`), que alimenta estatística e treino do bot.
+   */
+  freeDeck?: boolean;
+  /**
    * spec simulador-cadencia-de-mesa — quando a cena das últimas transmissões termina na tela (epoch ms). O bot só
    * pensa depois dela e o prazo de decisão começa a contar nela. Só em memória (`null`/ausente = nada a esperar).
    */
@@ -274,6 +279,8 @@ export interface MatchView {
   botCounter?: ZeroCounterSummary;
   /** lista do deck do bot quando houve counter — SÓ com `gameOver` (não vira informação durante o jogo) */
   botDeckList?: BotDeckEntry[];
+  /** partida livre de teste (decks sem conferência de 50+10 cartas) */
+  freeDeck?: boolean;
   /** jogadas legais DESTE assento agrupadas por carta (`legalMenuFor`) — a tela desenha botões/alvos a partir daqui */
   legalMenu: LegalMenu;
   /** posição absoluta do estado desta visão no log do motor (`eventLog.length`) */
@@ -315,6 +322,7 @@ export function matchViewFor(match: MatchRecord, seat: PlayerId, eventsFrom?: nu
     sideboardDeck: match.sideboardDecks?.[seat],
     botCounter: match.botCounter,
     botDeckList: match.botCounter && match.state.gameOver ? botDeckEntries(match) : undefined,
+    freeDeck: match.freeDeck || undefined,
     legalMenu: legalMenuFor(match.state, seat, ALL_EFFECT_SPECS, { predicateResolver: defaultPredicateResolver, targetFilterResolver: defaultTargetFilterResolver }),
     eventSeq: match.state.eventLog.length,
     ...(eventsSince ? { eventsSince, eventsFromSeq: eventsFrom } : {}),
@@ -400,6 +408,7 @@ export interface StoredMatch {
   deckLists?: Partial<Record<PlayerId, DeckList>>;
   skipMulligan?: boolean;
   botCounter?: ZeroCounterSummary;
+  freeDeck?: boolean;
 }
 
 export interface MatchPersistence {
@@ -436,6 +445,7 @@ function toStored(match: MatchRecord): StoredMatch {
     deckLists: match.deckLists,
     skipMulligan: match.skipMulligan,
     botCounter: match.botCounter,
+    freeDeck: match.freeDeck,
   };
 }
 
@@ -491,6 +501,7 @@ export async function loadMatch(matchId: string): Promise<MatchRecord | undefine
     deckLists: stored.deckLists,
     skipMulligan: stored.skipMulligan,
     botCounter: stored.botCounter,
+    freeDeck: stored.freeDeck,
   };
   matches.set(match.id, match);
   if (match.matchStatus === "SIDEBOARDING") {
@@ -517,6 +528,8 @@ export interface CreateMatchOptions {
   format?: MatchFormat;
   sideboardDeckA?: DeckListWithSideboard;
   sideboardDeckB?: DeckListWithSideboard;
+  /** partida livre de teste: não exige 50 cartas no main nem 10 no resource deck */
+  freeDeck?: boolean;
 }
 
 /**
@@ -528,9 +541,10 @@ export interface CreateMatchOptions {
 export function createMatch(opts: CreateMatchOptions): MatchRecord {
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const firstPlayer = opts.firstPlayer ?? "A";
+  const validateDeckSize = !opts.freeDeck;
   const state = opts.skipMulligan
-    ? advanceToMainPhase(createGame(opts.deckA, opts.deckB, { seed, firstPlayer }))
-    : createGame(opts.deckA, opts.deckB, { seed, firstPlayer, interactiveMulligan: true });
+    ? advanceToMainPhase(createGame(opts.deckA, opts.deckB, { seed, firstPlayer, validateDeckSize }))
+    : createGame(opts.deckA, opts.deckB, { seed, firstPlayer, interactiveMulligan: true, validateDeckSize });
 
   const now = Date.now();
   const format = opts.format ?? "bo1";
@@ -559,6 +573,7 @@ export function createMatch(opts: CreateMatchOptions): MatchRecord {
     sideboardDeadlineAt: null,
     deckLists: { A: opts.deckA, B: opts.deckB },
     skipMulligan: opts.skipMulligan,
+    freeDeck: opts.freeDeck || undefined,
   };
   matches.set(match.id, match);
   return match;
@@ -1483,9 +1498,10 @@ export function startNextBo3Game(match: MatchRecord, chooserFirstPlayer?: Player
   }
 
   const seed = Math.floor(Math.random() * 2 ** 31);
+  const validateDeckSize = !match.freeDeck;
   const newState = match.skipMulligan
-    ? advanceToMainPhase(createGame(deckA, deckB, { seed, firstPlayer }))
-    : createGame(deckA, deckB, { seed, firstPlayer, interactiveMulligan: true });
+    ? advanceToMainPhase(createGame(deckA, deckB, { seed, firstPlayer, validateDeckSize }))
+    : createGame(deckA, deckB, { seed, firstPlayer, interactiveMulligan: true, validateDeckSize });
 
   match.state = newState;
   // jogo novo do Bo3: a abertura toca de novo nas duas telas
@@ -1539,7 +1555,7 @@ function logGameOverOnce(match: MatchRecord): void {
       `loser=${loserLabel} reason=${over.reason} turn=${match.state.turnNumber}`,
   );
 
-  if (matchLogSink && !match.loggedAt) {
+  if (matchLogSink && !match.loggedAt && !match.freeDeck) {
     match.loggedAt = Date.now();
     const draft: MatchLogDraft = {
       matchId: match.id,

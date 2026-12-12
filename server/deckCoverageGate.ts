@@ -7,7 +7,7 @@ import type { EffectSpec } from "../src/modules/simulator/engine/effectSpec.ts";
 import { ALL_EFFECT_SPECS, DEFERRED_CLAUSES } from "../src/modules/simulator/content/index.ts";
 import type { DeferredClause } from "../src/modules/simulator/content/deferred.ts";
 import { auditCard, isPlayable, legacyCoverageStatus } from "../src/modules/simulator/content/coverage/clauseAudit.ts";
-import { buildDeckListFromUserDeck, UserDeckSimulatorError, type UserDeckInput } from "../src/modules/simulator/content/userDeckBuilder.ts";
+import { buildDeckListFromUserDeck, UserDeckSimulatorError, type UserDeckInput, type BuildUserDeckOptions } from "../src/modules/simulator/content/userDeckBuilder.ts";
 
 /**
  * Gate de segurança server-side (docs/debates 2026-09-13 — achado da auditoria
@@ -133,10 +133,10 @@ export interface UserDeckCoverage {
  * 2026-09-14, pedido do Willen — "permita que o usuário use o seu próprio
  * deck... impeça decks com cartas não mapeadas").
  */
-export function checkUserDeckSimulatorCoverage(deck: UserDeckInput): UserDeckCoverage {
+export function checkUserDeckSimulatorCoverage(deck: UserDeckInput, options: BuildUserDeckOptions = {}): UserDeckCoverage {
   let list: DeckList;
   try {
-    list = buildDeckListFromUserDeck(deck);
+    list = buildDeckListFromUserDeck(deck, options);
   } catch (err) {
     if (err instanceof UserDeckSimulatorError) {
       return { valid: false, unplayableCards: err.unsupportedCodes ?? [], reason: err.message };

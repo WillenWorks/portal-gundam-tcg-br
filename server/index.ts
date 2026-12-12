@@ -5492,11 +5492,15 @@ app.get("/api/simulator/my-decks", authRequired, async (req: RequestWithUser, re
   res.json(
     decks.map((deck) => {
       const coverage = checkUserDeckSimulatorCoverage(deck);
+      // Partida livre contra o bot: só a cobertura de cartas importa, não a contagem 50+10.
+      const freeCoverage = coverage.valid ? coverage : checkUserDeckSimulatorCoverage(deck, { allowAnySize: true });
       return {
         id: deck.id,
         name: deck.name,
         format: deck.format,
         simulatorValid: coverage.valid,
+        freeTestValid: freeCoverage.valid,
+        mainCount: freeCoverage.list?.main.length ?? null,
         unplayableCards: coverage.unplayableCards,
         reason: coverage.reason ?? null,
       };
@@ -5526,7 +5530,10 @@ app.post("/api/simulator/training/new", authRequired, async (req: RequestWithUse
     botDeckId?: unknown;
     level?: unknown;
     persona?: unknown;
+    freeDeck?: unknown;
   };
+  // Partida livre de teste: decks do jogador sem conferência de 50+10 cartas (a cobertura de motor continua valendo).
+  const freeDeck = body.freeDeck === true;
 
   const rawPlayerId = String(body.playerDeckId || body.deckId || "").trim();
   const rawBotId = String(body.botDeckId || rawPlayerId).trim();
@@ -5586,7 +5593,7 @@ app.post("/api/simulator/training/new", authRequired, async (req: RequestWithUse
           `Deck "${id}" não encontrado no seu perfil nem entre os starters (${[...Object.keys(VALIDATED_DECKS), ...Object.keys(GD01_TEST_DECKS), ...Object.keys(META_DECKS_GD02_ERA), ...Object.keys(GD03_TEST_DECKS), ...Object.keys(GD04_TEST_DECKS), ...Object.keys(ST09_DECKS), ...Object.keys(GD05_DECKS), ...Object.keys(ST10_TEST_DECKS), ...Object.keys(EB01_TEST_DECKS), ...Object.keys(ST11_TO_14_DECKS), ...Object.keys(GD06_TEST_DECKS), ...Object.keys(TEST_VER_DECKS)].sort().join(", ")}).`,
         );
       }
-      const list = buildDeckListFromUserDeck(dbDeck);
+      const list = buildDeckListFromUserDeck(dbDeck, { allowAnySize: freeDeck });
       return { key: dbDeck.name, list };
     };
 
@@ -5627,6 +5634,7 @@ app.post("/api/simulator/training/new", authRequired, async (req: RequestWithUse
       persona: body.persona,
       botCounter: counter?.summary,
       human: { userId: req.user!.userId, displayName: req.user!.username },
+      freeDeck,
     });
     // a lista do counter NÃO vai aqui — só no fim da partida (`botDeckList` da view)
     res.status(201).json({

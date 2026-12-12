@@ -315,15 +315,23 @@ export function tournamentDetail(ix: VedaIndex, id: string): VedaTournamentDetai
   const t = ix.byId.get(id);
   if (!t) return null;
   const entries = ix.entriesByTournament.get(t.id) ?? [];
-  const standings: VedaStanding[] = entries.map((e) => ({
-    entryId: e.id,
-    placement: e.placement,
-    placementLabel: placementLabel(e.placement),
-    player: playerRef(e.playerName),
-    archetype: ix.archetypeOf(e),
-    record: recordOf(e),
-    hasDecklist: !!e.deckSnapshotId,
-  }));
+  const standings: VedaStanding[] = entries.map((e, index) => {
+    const standing: VedaStanding = {
+      entryId: e.id,
+      placement: e.placement,
+      placementLabel: placementLabel(e.placement),
+      player: playerRef(e.playerName),
+      archetype: ix.archetypeOf(e),
+      record: recordOf(e),
+      hasDecklist: !!e.deckSnapshotId,
+    };
+    // Miniaturas só para as 8 primeiras posições (as que o report mostra), pra resposta não crescer.
+    if (index < KEY_CARDS_TOP && e.deckSnapshotId) {
+      const keyCards = pickKeyCards(ix.deck(e) ?? []);
+      if (keyCards.length) standing.keyCards = keyCards;
+    }
+    return standing;
+  });
   const meta = new Map<string, VedaMetaSlice>();
   for (const s of standings) {
     if (!s.archetype) continue;
@@ -338,6 +346,22 @@ export function tournamentDetail(ix: VedaIndex, id: string): VedaTournamentDetai
 }
 
 const TYPE_ORDER = ["UNIT", "PILOT", "COMMAND", "BASE", "RESOURCE", "TOKEN"];
+const KEY_CARDS_TOP = 8;
+const KEY_CARDS_COUNT = 3;
+
+/**
+ * Cartas que representam uma lista no report do torneio: as Units com mais cópias e,
+ * no empate, as de nível mais alto (as "finalizadoras" do deck). Sem Units, usa as
+ * demais cartas pelo mesmo critério.
+ */
+export function pickKeyCards(deck: Array<{ card: RawCard; quantity: number }>, count = KEY_CARDS_COUNT): VedaDeckCard[] {
+  const units = deck.filter(({ card }) => card.cardType === "UNIT");
+  const pool = units.length ? units : deck.filter(({ card }) => card.cardType !== "RESOURCE");
+  return [...pool]
+    .sort((a, b) => b.quantity - a.quantity || (b.card.level ?? 0) - (a.card.level ?? 0) || a.card.code.localeCompare(b.card.code))
+    .slice(0, count)
+    .map(({ card, quantity }) => deckCard(card, quantity));
+}
 
 function deckCard(card: RawCard, quantity: number): VedaDeckCard {
   return { cardModelId: card.cardModelId, code: card.code, name: card.nameEn, namePt: card.namePt, cardType: card.cardType, color: card.color, level: card.level, cost: card.cost, quantity, imageUrl: card.imageUrl };

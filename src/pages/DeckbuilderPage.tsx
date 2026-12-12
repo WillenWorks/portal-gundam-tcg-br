@@ -78,6 +78,9 @@ type PoolMeta = {
 };
 
 const defaultPoolFilters: PoolFilters = { q: "", color: "", cardType: "", series: "", trait: "" };
+const POOL_TILE_MIN = 90;
+const POOL_TILE_MAX = 240;
+const POOL_TILE_DEFAULT = 130;
 
 // Mesma lista das 7 keywords de efeito extraidas no backend (ver
 // prisma/extract-keyword-effects.mjs) -- mantidas em sincronia manual, sao poucas e
@@ -176,7 +179,7 @@ function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onO
   const modelId = card.cardModelId || card.id;
   const handleClick = () => (exSection ? onSwapExComponent(exSection, printId) : onAdd(card));
   return (
-    <div className="group relative">
+    <div className="group relative" onContextMenu={(e) => { e.preventDefault(); onPreview(card); }}>
       <button
         type="button"
         onClick={handleClick}
@@ -215,7 +218,7 @@ function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onO
           <button type="button" onClick={() => onDecrement(printId)} disabled={qtyInDeck <= 0} title={tr("Remover 1 cópia", "Remove 1 copy")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-red-500 disabled:pointer-events-none disabled:opacity-30">
             <Minus className="size-3.5" />
           </button>
-          <button type="button" onClick={() => onPreview(card)} title={tr("Ver imagem grande", "View large image")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-white/20">
+          <button type="button" onClick={() => onPreview(card)} title={tr("Ver imagem grande (ou clique com o botão direito na carta)", "View large image (or right-click the card)")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-white/20">
             <Eye className="size-3.5" />
           </button>
           <button type="button" onClick={() => onAdd(card)} disabled={atLimit} title={tr("Adicionar 1 cópia", "Add 1 copy")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-primary hover:text-primary-foreground disabled:pointer-events-none disabled:opacity-30">
@@ -223,6 +226,26 @@ function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onO
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Curva compacta (custo ou nível) pra aba Montar — barras simples, sem eixo, com o
+ *  número em cima. A versão completa (recharts) continua na aba Estatísticas. */
+function MiniCurve({ title, data }: { title: string; data: Array<{ label: string; quantity: number }> }) {
+  const max = Math.max(1, ...data.map((d) => d.quantity));
+  return (
+    <div className="min-w-0">
+      <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-slate-500">{title}</p>
+      <div className="flex h-16 items-end gap-1">
+        {data.map((d) => (
+          <div key={d.label} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5" title={`${title} ${d.label}: ${d.quantity}`}>
+            <span className="text-[9px] leading-none text-slate-400">{d.quantity || ""}</span>
+            <div className="w-full bg-primary/70" style={{ height: `${(d.quantity / max) * 40}px`, minHeight: d.quantity ? 2 : 0 }} />
+            <span className="text-[9px] leading-none text-slate-500">{d.label}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -238,7 +261,7 @@ function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview 
   const printId = row.printId || row.id;
   const modelId = row.cardModelId || row.id;
   return (
-    <div className="group relative">
+    <div className="group relative" onContextMenu={(e) => { e.preventDefault(); onPreview(row); }}>
       <div
         className="relative block aspect-[63/88] w-full overflow-hidden border border-white/15 transition group-hover:border-primary/50"
       >
@@ -255,7 +278,7 @@ function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview 
         <button type="button" onClick={() => onDecrement(printId)} title={tr(`Remover 1 cópia de ${cardName}`, `Remove 1 copy of ${cardName}`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-red-500">
           <Minus className="size-3.5" />
         </button>
-        <button type="button" onClick={() => onPreview(row)} title={tr("Ver imagem grande", "View large image")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-white/20">
+        <button type="button" onClick={() => onPreview(row)} title={tr("Ver imagem grande (ou clique com o botão direito na carta)", "View large image (or right-click the card)")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-white/20">
           <Eye className="size-3.5" />
         </button>
         <button type="button" onClick={() => onIncrement(row)} title={tr(`Adicionar mais uma cópia de ${cardName}`, `Add another copy of ${cardName}`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-primary hover:text-primary-foreground">
@@ -392,9 +415,15 @@ function CardPreviewModal({ card, onClose }: { card: (CardRecord & { quantity?: 
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-xl max-h-[90vh] overflow-y-auto border-white/10 bg-slate-950 text-white p-5">
+      <DialogContent
+        aria-describedby={undefined}
+        // Sem foco automático no primeiro elemento: ele caía na 1ª keyword e abria o tooltip
+        // por cima da carta (também ao voltar pra janela com alt-tab). O foco fica no próprio modal.
+        onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }}
+        className="sm:max-w-2xl lg:max-w-4xl max-h-[92vh] overflow-y-auto border-white/10 bg-slate-950 text-white p-5"
+      >
         <DialogTitle className="sr-only">{tr(`Carta ampliada: ${displayName}`, `Enlarged card: ${displayName}`)}</DialogTitle>
-        <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+        <div className="grid gap-5 sm:grid-cols-[260px_1fr] lg:grid-cols-[360px_1fr]">
           <div className="space-y-2">
             <div className="aspect-[63/88] w-full overflow-hidden border border-white/10 bg-slate-950/70">
               {image ? <img loading="lazy" decoding="async" src={image} alt={displayName} className="h-full w-full object-cover" /> : null}
@@ -430,6 +459,12 @@ function CardPreviewModal({ card, onClose }: { card: (CardRecord & { quantity?: 
               <p className="text-xs text-slate-400">
                 {card.trait ? <span><span className="text-slate-500">Trait:</span> {card.trait} </span> : null}
                 {card.series ? <span><span className="text-slate-500">{tr("Mídia:", "Media:")}</span> {card.series}</span> : null}
+              </p>
+            ) : null}
+
+            {card.linkText ? (
+              <p className="text-xs text-slate-300">
+                <span className="text-slate-500">{tr("Link/requisito:", "Link/requirement:")}</span> {card.linkText}
               </p>
             ) : null}
 
@@ -605,6 +640,13 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
   const [loadingDeck, setLoadingDeck] = useState(Boolean(deckId));
   const [poolPage, setPoolPage] = useState(1);
   const [poolPageSize, setPoolPageSize] = useState(24);
+  // Largura mínima de cada carta na pool (px) — a grade encaixa quantas couberem.
+  // Fica salvo no navegador, como uma preferência de tela.
+  const [poolTileWidth, setPoolTileWidth] = useState(() => {
+    const saved = typeof window !== "undefined" ? Number(window.localStorage.getItem("deckbuilder:poolTileWidth")) : NaN;
+    return Number.isFinite(saved) && saved >= POOL_TILE_MIN && saved <= POOL_TILE_MAX ? saved : POOL_TILE_DEFAULT;
+  });
+  useEffect(() => { window.localStorage.setItem("deckbuilder:poolTileWidth", String(poolTileWidth)); }, [poolTileWidth]);
   const [poolTotal, setPoolTotal] = useState(0);
   const [poolTotalPages, setPoolTotalPages] = useState(1);
   // Cache separado da pool paginada, indexado por printId — guarda TODA carta já vista
@@ -915,6 +957,17 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
     const map = new Map<number, number>();
     mainDeckRows.forEach((row) => map.set(row.cost, (map.get(row.cost) ?? 0) + row.quantity));
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map(([cost, quantity]) => ({ cost: String(cost), quantity }));
+  }, [mainDeckRows]);
+
+  // Curva de custo compacta da aba Montar: 0 a 6 fixos e 7+ agrupado, pra não mudar de
+  // largura a cada carta adicionada.
+  const miniCostCurve = useMemo(() => {
+    const buckets = ["0", "1", "2", "3", "4", "5", "6", "7+"].map((label) => ({ label, quantity: 0 }));
+    mainDeckRows.forEach((row) => {
+      const cost = typeof row.cost === "number" && Number.isFinite(row.cost) ? row.cost : 0;
+      buckets[Math.min(Math.max(Math.floor(cost), 0), 7)].quantity += row.quantity;
+    });
+    return buckets;
   }, [mainDeckRows]);
 
   // Chance de abrir com pelo menos 1 carta de custo baixo (≤2) na mão inicial de 5,
@@ -1709,10 +1762,14 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Badge className="rounded-none border border-accent/40 bg-accent/10 text-accent">{poolTotal} {tr("cartas encontradas", "cards found")}</Badge>
               <Badge variant="outline" className="rounded-none border-white/20 text-soft">{poolActiveFilters} {tr("filtros ativos", "active filters")}</Badge>
+              <label className="flex items-center gap-2 text-xs text-slate-500" title={tr("Tamanho das cartas", "Card size")}>
+                <ImagesIcon className="size-3.5" />
+                <input type="range" min={POOL_TILE_MIN} max={POOL_TILE_MAX} step={10} value={poolTileWidth} onChange={(e) => setPoolTileWidth(Number(e.target.value))} className="w-24 accent-primary" aria-label={tr("Tamanho das cartas", "Card size")} />
+              </label>
               <Button variant="outline" className="rounded-none border-white/15 bg-white/5 text-white nav-hover-soft hover:text-white light:border-slate-400/90 light:bg-white light:text-slate-950" onClick={resetPoolFilters}>{tr("Limpar filtros", "Clear filters")}</Button>
             </div>
 
-            <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 3xl:grid-cols-8 4xl:grid-cols-9">
+            <div className="mt-6 grid gap-2.5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${poolTileWidth}px, 100%), 1fr))` }}>
               {loadingPool ? <p className="col-span-full text-sm text-muted-portal">{tr("Carregando pool filtrada...", "Loading cards...")}</p> : null}
               {!loadingPool && !cards.length ? <p className="col-span-full text-sm text-muted-portal">{tr("Nenhuma carta encontrada nessa combinação de filtros.", "No cards match these filters.")}</p> : null}
               {cards.map((card) => {
@@ -1770,13 +1827,19 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                   </select>
                   <div className="flex border border-white/15">
                     <button type="button" onClick={() => setMainViewMode("grid")} className={`px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition ${mainViewMode === "grid" ? "bg-primary text-primary-foreground" : "bg-white/5 text-soft hover:bg-white/10"}`}>{tr("Grade única", "Single grid")}</button>
-                    <button type="button" onClick={() => setMainViewMode("type")} disabled={mainSortField !== "default"} title={mainSortField !== "default" ? tr("Desative a ordenação (\"Ordem de adição\") pra usar agrupamento por tipo", "Turn off sorting (\"Order added\") to group by type") : undefined} className={`px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition disabled:cursor-not-allowed disabled:opacity-40 ${mainViewMode === "type" ? "bg-primary text-primary-foreground" : "bg-white/5 text-soft hover:bg-white/10"}`}>{tr("Por tipo", "By type")}</button>
+                    <button type="button" onClick={() => setMainViewMode("type")} className={`px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition ${mainViewMode === "type" ? "bg-primary text-primary-foreground" : "bg-white/5 text-soft hover:bg-white/10"}`}>{tr("Por tipo", "By type")}</button>
                   </div>
                   <Badge className={`rounded-none border ${stats.mainDeckCount === DECK_MAIN_SIZE ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" : "border-amber-400/40 bg-amber-400/10 text-amber-300"}`}>{stats.mainDeckCount}/{DECK_MAIN_SIZE}</Badge>
                 </div>
               </div>
-              <div className="mt-6 max-h-[440px] overflow-auto pr-1">
-                {!mainDeckRows.length ? <p className="text-sm text-muted-portal">{tr("Seu deck principal ainda está vazio. Use a pool filtrada à esquerda para começar.", "Your main deck is still empty. Use the card list on the left to start.")}</p> : mainViewMode === "grid" || mainSortField !== "default" ? (
+              {mainDeckRows.length ? (
+                <div className="mt-4 grid grid-cols-2 gap-4 border border-white/10 bg-white/[0.03] p-3">
+                  <MiniCurve title={tr("Custo", "Cost")} data={miniCostCurve} />
+                  <MiniCurve title={tr("Nível (Units)", "Level (Units)")} data={levelData.map((d) => ({ label: d.level, quantity: d.quantity }))} />
+                </div>
+              ) : null}
+              <div className="mt-4 max-h-[440px] overflow-auto pr-1">
+                {!mainDeckRows.length ? <p className="text-sm text-muted-portal">{tr("Seu deck principal ainda está vazio. Use a pool filtrada à esquerda para começar.", "Your main deck is still empty. Use the card list on the left to start.")}</p> : mainViewMode === "grid" ? (
                   <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
                     {sortedMainDeckRows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
                   </div>
