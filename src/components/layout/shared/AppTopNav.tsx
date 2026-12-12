@@ -1,5 +1,5 @@
 /* Layout shared v8.3 — topo público adaptativo e responsivo A2: sem estouro em 1366px, menu "Mais" dinâmico, dropdown acessível e drawer mobile. */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ChevronDown, CircleHelp, HeartHandshake, LogIn, LogOut, Menu, Moon, PanelsTopLeft, ShieldCheck, Sun, Swords, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
@@ -60,6 +60,37 @@ function isActiveRoute(currentPath: string, href: string) {
   return currentPath === href || currentPath.startsWith(`${href}/`);
 }
 
+/**
+ * Abre/fecha um menu do topo pelo hover sem piscar. O conteúdo do menu é desenhado num
+ * portal, fora do botão, com um vão entre os dois: fechar na hora em que o mouse sai do
+ * botão fazia o menu sumir e voltar enquanto o mouse atravessava o vão. Aqui o fechamento
+ * espera um instante e é cancelado se o mouse entrar no botão ou no menu.
+ */
+function useHoverMenu(closeDelayMs = 150) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+  const show = useCallback(() => {
+    cancelClose();
+    setOpen(true);
+  }, [cancelClose]);
+  const scheduleClose = useCallback(() => {
+    cancelClose();
+    timer.current = setTimeout(() => setOpen(false), closeDelayMs);
+  }, [cancelClose, closeDelayMs]);
+  const setOpenNow = useCallback((next: boolean) => {
+    cancelClose();
+    setOpen(next);
+  }, [cancelClose]);
+  useEffect(() => cancelClose, [cancelClose]);
+  return { open, setOpen: setOpenNow, hoverProps: { onMouseEnter: show, onMouseLeave: scheduleClose } };
+}
+
 function NavDropdown({
   item,
   active,
@@ -69,7 +100,7 @@ function NavDropdown({
   active: boolean;
   currentPath: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, hoverProps } = useHoverMenu();
   const { isEn, tr } = useSiteLanguage();
   const children = item.children;
   if (!children) return null;
@@ -77,10 +108,9 @@ function NavDropdown({
   return (
     <div
       className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      {...hoverProps}
     >
-      <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -95,6 +125,7 @@ function NavDropdown({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
+          {...hoverProps}
           align="start"
           sideOffset={6}
           className="min-w-[190px] rounded-none border border-white/10 bg-slate-950/98 py-1.5 shadow-2xl backdrop-blur-xl text-white light:border-slate-300/80 light:bg-white light:text-slate-900 z-50"
@@ -133,7 +164,7 @@ function MoreDropdown({
 }: {
   currentPath: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, hoverProps } = useHoverMenu();
   const { tr } = useSiteLanguage();
 
   const isMoreActive = useMemo(() => {
@@ -150,10 +181,9 @@ function MoreDropdown({
   return (
     <div
       className="relative 2xl:hidden"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      {...hoverProps}
     >
-      <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -168,6 +198,7 @@ function MoreDropdown({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
+          {...hoverProps}
           align="start"
           sideOffset={6}
           className="min-w-[190px] rounded-none border border-white/10 bg-slate-950/98 py-1.5 shadow-2xl backdrop-blur-xl text-white light:border-slate-300/80 light:bg-white light:text-slate-900 z-50"

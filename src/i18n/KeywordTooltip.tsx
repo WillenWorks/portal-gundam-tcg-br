@@ -48,6 +48,11 @@ export function KeywordTooltip({
         {children ? (
           <span
             tabIndex={0}
+            // Foco só abre a dica quando vem do teclado (Tab). Foco automático de modal ou o
+            // navegador devolvendo o foco ao voltar pra janela (alt-tab) abriam a dica sozinha.
+            onFocus={(e) => {
+              if (!e.currentTarget.matches(":focus-visible")) e.preventDefault();
+            }}
             className={cn("inline-flex cursor-help items-center gap-0.5 border-b border-dotted border-primary/50", className)}
           >
             {children}
