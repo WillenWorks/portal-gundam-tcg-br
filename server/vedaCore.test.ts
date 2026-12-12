@@ -17,6 +17,7 @@ import {
   summary,
   tournamentCard,
   tournamentDetail,
+  pickKeyCards,
   VedaIndex,
   type RawCard,
   type RawEntry,
@@ -129,6 +130,22 @@ describe("vedaCore — respostas", () => {
     expect(d.meta).toHaveLength(3);
     expect(d.meta[0].share).toBeCloseTo(1 / 3);
     expect(tournamentDetail(ix, "nao-existe")).toBeNull();
+    // só quem tem decklist recebe miniaturas
+    expect(d.standings[0].keyCards?.length).toBeGreaterThan(0);
+    expect(d.standings[1].keyCards).toBeUndefined();
+  });
+
+  it("cartas-chave: Units com mais cópias, depois maior nível; sem Units usa o resto (menos Resource)", () => {
+    const card = (code: string, cardType: string, level: number | null) => ({ cardModelId: code, code, nameEn: code, namePt: null, cardType, color: "Blue", level, cost: 1, imageUrl: null });
+    const deck = [
+      { card: card("U-LV2", "UNIT", 2), quantity: 4 },
+      { card: card("U-LV6", "UNIT", 6), quantity: 4 },
+      { card: card("U-LV7", "UNIT", 7), quantity: 2 },
+      { card: card("U-LV1", "UNIT", 1), quantity: 3 },
+      { card: card("P-1", "PILOT", null), quantity: 4 },
+    ];
+    expect(pickKeyCards(deck).map((c) => c.code)).toEqual(["U-LV6", "U-LV2", "U-LV1"]);
+    expect(pickKeyCards([{ card: card("R", "RESOURCE", null), quantity: 10 }, { card: card("C", "COMMAND", 2), quantity: 2 }]).map((c) => c.code)).toEqual(["C"]);
   });
 
   it("decklist agrupada por tipo, com curva e código para o deckbuilder", () => {

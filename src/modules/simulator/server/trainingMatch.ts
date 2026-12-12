@@ -73,6 +73,8 @@ export interface CreateTrainingMatchInput {
    * seed cru pra essa decisão correlacionaria as duas coisas.
    */
   firstPlayer?: PlayerId;
+  /** partida livre de teste: os decks não precisam ter 50+10 cartas (ver `MatchRecord.freeDeck`) */
+  freeDeck?: boolean;
 }
 
 /**
@@ -124,6 +126,7 @@ export function createTrainingMatch(input: CreateTrainingMatchInput): { matchId:
     firstPlayer: input.firstPlayer ?? (Math.random() < 0.5 ? "A" : "B"),
     seed: input.seed,
     mode: "training",
+    freeDeck: input.freeDeck,
   });
   const keyA = isValidatedDeck(upperPlayer) ? upperPlayer : rawPlayerId;
   const keyB = isValidatedDeck(upperBot) ? upperBot : rawBotId;

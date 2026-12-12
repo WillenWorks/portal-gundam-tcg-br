@@ -38,6 +38,10 @@ interface OpeningHandModalProps {
 export function OpeningHandModal({ open, onClose, cards }: OpeningHandModalProps) {
   const { tr } = useSiteLanguage();
   const [hand, setHand] = useState<OpeningHandCard[]>([]);
+  // Teste de mão livre: o deck inteiro é embaralhado uma vez; a mão inicial são as 5
+  // primeiras e "Comprar 1" pega a próxima do topo, sem repetir cartas.
+  const [library, setLibrary] = useState<OpeningHandCard[]>([]);
+  const [drawn, setDrawn] = useState<OpeningHandCard[]>([]);
   const [revealCount, setRevealCount] = useState(0);
   const [round, setRound] = useState(0);
 
@@ -48,8 +52,18 @@ export function OpeningHandModal({ open, onClose, cards }: OpeningHandModalProps
   const population = useMemo(() => buildDeckPopulation(mainRows), [mainRows]);
 
   const draw = () => {
-    setHand(shuffleDraw(population, Math.min(5, population.length)));
+    const shuffled = shuffleDraw(population, population.length);
+    const opening = Math.min(5, shuffled.length);
+    setHand(shuffled.slice(0, opening));
+    setLibrary(shuffled.slice(opening));
+    setDrawn([]);
     setRound((r) => r + 1);
+  };
+
+  const drawOne = () => {
+    if (!library.length) return;
+    setDrawn((current) => [...current, library[0]]);
+    setLibrary((current) => current.slice(1));
   };
 
   useEffect(() => {
@@ -80,12 +94,12 @@ export function OpeningHandModal({ open, onClose, cards }: OpeningHandModalProps
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-3xl border-white/10 bg-slate-950 text-white shadow-2xl">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-3xl max-h-[92vh] overflow-y-auto border-white/10 bg-slate-950 text-white shadow-2xl">
         <div className="border-b border-white/10 pb-3">
           <p className="text-xs font-mono uppercase tracking-[0.2em] text-primary">{tr("Diretriz Tática OZ · Simulação de Curva", "Curve Simulation")}</p>
           <DialogTitle className="font-heading text-2xl uppercase tracking-wider text-white">{tr("Simulador de Mão Inicial (Draw)", "Opening Hand Simulator")}</DialogTitle>
           <p className="mt-1 text-xs leading-5 text-slate-400">
-            5 cartas sorteadas da população do deck principal (amostra sem reposição). Sortear novamente simula tanto uma nova partida quanto o Mulligan oficial da regra do Gundam Card Game.
+            {tr("5 cartas sorteadas do deck principal embaralhado. \"Comprar 1 carta\" puxa a próxima do topo, para testar os primeiros turnos; \"Nova mão\" embaralha tudo de novo (nova partida ou Mulligan).", "5 cards drawn from the shuffled main deck. \"Draw 1 card\" takes the next card from the top to test the first turns; \"New hand\" reshuffles everything (new game or Mulligan).")}
           </p>
         </div>
 
@@ -133,6 +147,34 @@ export function OpeningHandModal({ open, onClose, cards }: OpeningHandModalProps
               })}
             </div>
 
+            {drawn.length ? (
+              <div className="border-t border-white/10 pb-4 pt-3">
+                <p className="mb-2 text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                  {tr(`Compradas depois da mão inicial · ${drawn.length}`, `Drawn after the opening hand · ${drawn.length}`)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {drawn.map((card, index) => {
+                    const image = card.imageMediumUrl || card.imageUrl;
+                    return (
+                      <motion.div
+                        key={`${round}-extra-${index}`}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="relative h-[126px] w-[90px] shrink-0 overflow-hidden rounded-md border border-white/15 bg-slate-950/80"
+                        title={card.namePt || card.name || undefined}
+                      >
+                        {image ? <img loading="lazy" decoding="async" src={image} alt={card.namePt || card.name || tr("Carta", "Card")} className="h-full w-full object-cover" /> : (
+                          <span className="flex h-full items-center justify-center p-1 text-center text-[10px] text-slate-400">{card.namePt || card.name}</span>
+                        )}
+                        <span className="absolute left-1 top-1 rounded-none border border-white/20 bg-slate-950/80 px-1 py-0.5 text-[9px] font-mono text-slate-300">+{index + 1}</span>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
               <div className="text-xs text-slate-300">
                 {done && verdict ? (
@@ -152,9 +194,13 @@ export function OpeningHandModal({ open, onClose, cards }: OpeningHandModalProps
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-slate-500">{tr(`${library.length} no deck`, `${library.length} left in deck`)}</span>
+                <Button variant="outline" className="border-white/20 text-xs uppercase tracking-wider" onClick={drawOne} disabled={!done || !library.length}>
+                  {tr("Comprar 1 carta", "Draw 1 card")}
+                </Button>
                 <Button variant="outline" className="border-white/20 text-xs uppercase tracking-wider" onClick={draw}>
-                  {tr("Comprar Novamente (Mulligan)", "Draw Again (Mulligan)")}
+                  {tr("Nova mão (Mulligan)", "New hand (Mulligan)")}
                 </Button>
                 <Button variant="ghost" className="text-xs uppercase tracking-wider text-slate-400 hover:text-white" onClick={onClose}>
                   {tr("Fechar", "Close")}
