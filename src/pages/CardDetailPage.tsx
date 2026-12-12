@@ -30,7 +30,6 @@ import { useCardLanguage, cardText, KeywordTooltip, getTranslationPendingBadge }
 
 import type { CardLanguage } from "@/i18n/types";
 
-import { CardPlayabilityBadge } from "@/components/catalog/CardPlayabilityBadge";
 
 import { CardTournamentUsageSection } from "@/components/veda/CardTournamentUsageSection";
 import { PilotReportPanel } from "@/components/community/PilotReportPanel";
@@ -361,10 +360,6 @@ export default function CardDetailPage() {
               {card.legalityStatus === "preview" ? (
                 <Badge variant="outline" className="rounded-none border-sky-400/40 bg-sky-400/10 text-sky-300" title="Carta revelada em spoiler: o texto pode mudar até a lista oficial.">Prévia</Badge>
               ) : card.legalityStatus ? <Badge variant="outline" className="rounded-none border-emerald-400/40 bg-emerald-400/10 text-emerald-300">{card.legalityStatus}</Badge> : null}
-
-              {/* Selo A3: Status de jogabilidade no simulador */}
-
-              <CardPlayabilityBadge code={selectedPrint?.code || card.code} size="sm" asLink />
 
               {prints.length > 1 ? <Badge variant="outline" className="rounded-none border-white/20 text-slate-400">{prints.length} artes</Badge> : null}
 

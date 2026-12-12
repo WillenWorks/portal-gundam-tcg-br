@@ -1,7 +1,7 @@
 /* Catálogo público de cartas — filtros compostos via /api/cards, estado sincronizado com a URL, paginado. */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Copy, HelpCircle, CheckCircle2, SlidersHorizontal } from "lucide-react";
+import { Copy, HelpCircle, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import { PublicShell } from "@/components/layout/PublicShell";
@@ -10,8 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ParallaxHeroBanner } from "@/components/catalog/ParallaxHeroBanner";
-import { CardPlayabilityBadge } from "@/components/catalog/CardPlayabilityBadge";
-import { SetPlayabilityProgress } from "@/components/catalog/SetPlayabilityProgress";
 import { api, type CardFilters } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CARD_TYPE_OPTIONS, GAME_COLOR_HEX } from "@/lib/gundam-catalog";
@@ -39,6 +37,9 @@ const DEFAULT_RARITY_STYLE = "border-white/20 bg-white/5 text-slate-300";
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 9999] as const;
 const DEFAULT_PAGE_SIZE = 20;
 
+// padrão: a coleção mais nova primeiro, número da carta decrescente (GD07-130 … GD07-001, depois a anterior)
+const DEFAULT_SORT = "set_desc";
+
 const defaultFilters: CardFilters = {
   q: "",
   color: "",
@@ -49,7 +50,7 @@ const defaultFilters: CardFilters = {
   setCode: "",
   rarity: "",
   playability: "",
-  sort: "code_asc",
+  sort: DEFAULT_SORT,
 };
 
 // Lê os filtros da query da URL (?color=Blue) -- é ali que qualquer link com filtro embutido
@@ -66,8 +67,8 @@ function readFiltersFromLocation(): { filters: CardFilters; page: number; pageSi
       keyword: params.get("keyword") ?? "",
       setCode: params.get("setCode") ?? "",
       rarity: normalizeRarityLabel(params.get("rarity") ?? "") || (params.get("rarity") ?? ""),
-      playability: params.get("playability") ?? "",
-      sort: params.get("sort") ?? "code_asc",
+      playability: "", // filtro do simulador saiu da tela; link antigo com ?playability= não filtra escondido
+      sort: params.get("sort") ?? DEFAULT_SORT,
     },
     page: Number(params.get("page")) || 1,
     pageSize: Number(params.get("pageSize")) || DEFAULT_PAGE_SIZE,
@@ -188,7 +189,7 @@ export default function CardsPage() {
               <Input
                 value={filters.q ?? ""}
                 onChange={(event) => setFilter("q", event.target.value)}
-                placeholder={tr("Nome, código, trait, efeito ou série", "Name, code, trait, effect or series")}
+                placeholder={tr("Nome, código, trait ou série", "Name, code, trait or series")}
                 className="field-shell h-11 flex-1 text-sm light:border-slate-300/80 light:bg-white light:text-slate-900"
               />
               <button
@@ -202,19 +203,6 @@ export default function CardsPage() {
                 {mobileFiltersOpen ? tr("Esconder filtros", "Hide filters") : `${tr("Filtros", "Filters")}${activeFilters > 0 ? ` (${activeFilters})` : ""}`}
               </button>
               <div className={cn("flex-wrap items-center gap-2 sm:flex", mobileFiltersOpen ? "flex" : "hidden")}>
-                <button
-                  type="button"
-                  onClick={() => setFilter("playability", filters.playability === "apta" ? "" : "apta")}
-                  className={`inline-flex h-11 items-center rounded-none border px-4 text-xs uppercase tracking-[0.18em] transition-colors ${
-                    filters.playability === "apta"
-                      ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 font-bold"
-                      : "border-white/15 bg-white/5 nav-hover-soft dark:text-white light:border-slate-400/90 light:bg-white light:text-slate-950"
-                  }`}
-                  title={tr("Filtrar apenas cartas 100% implementadas no simulador", "Show only cards fully implemented in the simulator")}
-                >
-                  <CheckCircle2 className="mr-2 size-4 text-emerald-400" />
-                  {filters.playability === "apta" ? tr("Só aptas (ativo)", "Ready only (on)") : tr("Só aptas", "Ready only")}
-                </button>
                 <button type="button" onClick={copySearchLink} className="inline-flex h-11 items-center rounded-none border border-white/15 bg-white/5 px-4 text-xs uppercase tracking-[0.18em] nav-hover-soft dark:text-white light:border-slate-400/90 light:bg-white light:text-slate-950"><Copy className="mr-2 size-4" />{tr("Copiar busca", "Copy search")}</button>
                 <button type="button" onClick={resetFilters} className="inline-flex h-11 items-center rounded-none border border-white/15 bg-white/5 px-4 text-xs uppercase tracking-[0.18em] nav-hover-soft dark:text-white light:border-slate-400/90 light:bg-white light:text-slate-950">{tr("Limpar filtros", "Clear filters")}</button>
                 <Badge variant="outline" className="h-11 rounded-none border-white/20 px-3 text-slate-300 dark:text-slate-300 light:border-slate-300/80 light:text-slate-700">{activeFilters > 0 ? tr(`${activeFilters} filtros ativos`, `${activeFilters} active filters`) : tr("sem filtros extras", "no extra filters")}</Badge>
@@ -241,17 +229,11 @@ export default function CardsPage() {
             </div>
 
             {/* Barra de Parâmetros de Lore, Simulador & Ordenação */}
-            <div className={cn("gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-6", mobileFiltersOpen ? "grid" : "hidden")}>
+            <div className={cn("gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-5", mobileFiltersOpen ? "grid" : "hidden")}>
               <select value={filters.series ?? ""} onChange={(event) => setFilter("series", event.target.value)} className="h-10 rounded-none border border-white/15 bg-slate-950/70 px-3 text-sm text-white light:border-slate-300/80 light:bg-white light:text-slate-900"><option value="">{tr("Todas as séries", "All series")}</option>{meta.series.map((item) => <option key={item} value={item}>{item}</option>)}</select>
               <MultiSelectFilter label="Traits" options={meta.traits} value={filters.trait ?? ""} onChange={(v) => setFilter("trait", v)} />
               <select value={filters.keyword ?? ""} onChange={(event) => setFilter("keyword", event.target.value)} className="h-10 rounded-none border border-white/15 bg-slate-950/70 px-3 text-sm text-white light:border-slate-300/80 light:bg-white light:text-slate-900"><option value="">{tr("Todas as keywords", "All keywords")}</option>{meta.keywords.map((item) => <option key={item} value={item}>{item}</option>)}</select>
-              <select value={filters.playability ?? ""} onChange={(event) => setFilter("playability", event.target.value)} className="h-10 rounded-none border border-white/15 bg-slate-950/70 px-3 text-sm text-white light:border-slate-300/80 light:bg-white light:text-slate-900">
-                <option value="">{tr("Status no simulador", "Simulator status")}</option>
-                <option value="apta">{tr("Apenas aptas (100%)", "Ready only (100%)")}</option>
-                <option value="revisao">{tr("Em revisão no motor", "Under review")}</option>
-                <option value="fora">{tr("Fora do simulador", "Not in simulator")}</option>
-              </select>
-              <select value={filters.sort ?? "code_asc"} onChange={(event) => setFilter("sort", event.target.value)} className="h-10 rounded-none border border-white/15 bg-slate-950/70 px-3 text-sm text-white light:border-slate-300/80 light:bg-white light:text-slate-900"><option value="code_asc">{tr("Ordenar por código", "Sort by code")}</option><option value="created_desc">{tr("Últimas cadastradas", "Newest")}</option><option value="name_asc">{tr("Ordenar por nome", "Sort by name")}</option><option value="cost_asc">{tr("Menor custo", "Lowest cost")}</option><option value="cost_desc">{tr("Maior custo", "Highest cost")}</option></select>
+              <select value={filters.sort ?? DEFAULT_SORT} onChange={(event) => setFilter("sort", event.target.value)} className="h-10 rounded-none border border-white/15 bg-slate-950/70 px-3 text-sm text-white light:border-slate-300/80 light:bg-white light:text-slate-900"><option value="set_desc">{tr("Última coleção", "Latest set")}</option><option value="code_asc">{tr("Ordenar por código", "Sort by code")}</option><option value="created_desc">{tr("Últimas cadastradas", "Newest")}</option><option value="name_asc">{tr("Ordenar por nome", "Sort by name")}</option><option value="cost_asc">{tr("Menor custo", "Lowest cost")}</option><option value="cost_desc">{tr("Maior custo", "Highest cost")}</option></select>
               <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
                 <span className="shrink-0">{tr("Por página", "Per page")}</span>
                 <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-10 w-full rounded-none border border-white/15 bg-slate-950/70 px-2 text-sm text-white light:border-slate-300/80 light:bg-white light:text-slate-900">
@@ -261,9 +243,6 @@ export default function CardsPage() {
             </div>
           </CardContent>
         </Card>
-
-        {/* Painel com progresso de implementação por set no motor */}
-        <SetPlayabilityProgress />
 
         {loading ? <p className="text-sm text-slate-400 dark:text-slate-400 light:text-slate-600">{tr("Carregando catálogo...", "Loading catalog...")}</p> : null}
         {loadError && !loading ? (
@@ -278,7 +257,7 @@ export default function CardsPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 3xl:grid-cols-8 4xl:grid-cols-10">
           {cards.map((card) => {
             const cardName = isPt ? (card.namePt || card.nameEn) : (card.nameEn || card.namePt);
-            const traitText = (card.traits || []).join(", ") || card.trait || "";
+            const cardTraits: string[] = (card.traits?.length ? card.traits : String(card.trait || "").split("|")).map((t: string) => t.trim()).filter((t: string) => t && t !== "-");
             const seriesText = card.series || card.sourceTitle || "";
             const rarityLabel = card.rarity ? normalizeRarityLabel(card.rarity) : "";
             return (
@@ -289,10 +268,6 @@ export default function CardsPage() {
                   ) : (
                     <div className="flex h-full items-center justify-center text-center text-[10px] uppercase tracking-[0.2em] text-slate-600">{tr("Sem arte", "No art")}</div>
                   )}
-                  {/* Selo A3: Status no simulador no canto superior esquerdo */}
-                  <div className="absolute left-1 top-1 z-10 flex flex-col items-start gap-1">
-                    <CardPlayabilityBadge code={card.code} size="xs" />
-                  </div>
                   <div className="absolute right-1 top-1 flex flex-col items-end gap-1">
                     {rarityLabel ? <span className={`rounded-none border px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-[0.06em] backdrop-blur-sm ${RARITY_BADGE_STYLE[rarityLabel] ?? DEFAULT_RARITY_STYLE}`}>{rarityLabel}</span> : null}
                     {card.color ? (
@@ -304,14 +279,31 @@ export default function CardsPage() {
                 <div className="mt-1.5 space-y-0.5 px-0.5">
                   <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate-500">{card.code}</p>
                   <p className="line-clamp-2 min-h-[2.2em] text-[13px] font-semibold leading-tight text-white dark:text-white light:text-slate-900">{cardName}</p>
-                  {traitText || seriesText ? (
+                  {cardTraits.length ? (
+                    // cada trait filtra por ela mesma (antes o clique em "Zeon, Marine" filtrava só por Zeon)
+                    <p className="truncate text-[11px] text-slate-500" title={cardTraits.join(", ")}>
+                      {cardTraits.map((trait, index) => (
+                        <span key={trait}>
+                          {index > 0 ? ", " : null}
+                          <button
+                            type="button"
+                            onClick={() => setFilter("trait", trait)}
+                            title={tr(`Filtrar por ${trait}`, `Filter by ${trait}`)}
+                            className="transition hover:text-primary hover:underline"
+                          >
+                            {trait}
+                          </button>
+                        </span>
+                      ))}
+                    </p>
+                  ) : seriesText ? (
                     <button
                       type="button"
-                      onClick={() => setFilter(traitText ? "trait" : "series", traitText ? (card.traits?.[0] || card.trait) : seriesText)}
-                      title={tr(`Filtrar por ${traitText || seriesText}`, `Filter by ${traitText || seriesText}`)}
+                      onClick={() => setFilter("series", seriesText)}
+                      title={tr(`Filtrar por ${seriesText}`, `Filter by ${seriesText}`)}
                       className="block truncate text-left text-[11px] text-slate-500 transition hover:text-primary hover:underline"
                     >
-                      {traitText || seriesText}
+                      {seriesText}
                     </button>
                   ) : null}
                 </div>

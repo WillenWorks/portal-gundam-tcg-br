@@ -860,7 +860,7 @@ export default function VedaTournamentsPage() {
                   variant="outline"
                   type="button"
                   onClick={() => setVisibleCount((prev) => Math.min(processedItems.length, prev + batchSize))}
-                  className="rounded-none font-mono text-xs uppercase border-primary/40 text-primary hover:bg-primary/10"
+                  className="h-auto max-w-full whitespace-normal rounded-none py-2 font-mono text-xs uppercase border-primary/40 text-primary hover:bg-primary/10"
                 >
                   Carregar mais eventos ({processedItems.length - visibleCount} restantes neste lote)
                 </Button>

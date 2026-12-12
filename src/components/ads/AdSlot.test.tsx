@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdSlot } from "./AdSlot";
 
@@ -71,6 +71,19 @@ describe("AdSlot Component", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { container } = render(<AdSlot format="responsive" slotId="1234567890" />);
     warn.mockRestore();
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("em produção, quando o AdSense não tem anúncio (data-ad-status=unfilled), a caixa vazia some", async () => {
+    vi.stubEnv("DEV", false);
+    stubVisible();
+    window.adsbygoogle = [];
+    const { container } = render(<AdSlot format="responsive" slotId="1234567890" />);
+    const ins = container.querySelector("ins.adsbygoogle") as HTMLElement;
+    expect(ins).toBeTruthy();
+    await act(async () => {
+      ins.setAttribute("data-ad-status", "unfilled");
+    });
     expect(container.firstChild).toBeNull();
   });
 });

@@ -93,7 +93,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       );
     } else if (match[2] !== undefined) {
       nodes.push(
-        <code key={`${keyPrefix}-${n++}`} className="border border-white/10 bg-white/5 px-1 py-0.5 font-mono text-[0.85em] text-primary">
+        <code key={`${keyPrefix}-${n++}`} className="break-all border border-white/10 bg-white/5 px-1 py-0.5 font-mono text-[0.85em] text-primary">
           {match[2]}
         </code>,
       );

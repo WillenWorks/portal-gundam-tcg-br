@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortNewestFirstByCode } from "./cardsNewestOrder";
+import { sortLatestSetFirst, sortNewestFirstByCode, type SetReleaseDates } from "./cardsNewestOrder";
 
 const row = (code: string, createdAt: string) => ({ code, createdAt: new Date(createdAt) });
 
@@ -22,5 +22,34 @@ describe("sortNewestFirstByCode", () => {
     const rows = [row("B", "2026-10-31T00:00:00.000Z"), row("A", "2026-10-31T00:00:00.000Z")];
     sortNewestFirstByCode(rows);
     expect(rows.map((r) => r.code)).toEqual(["B", "A"]);
+  });
+});
+
+describe("sortLatestSetFirst", () => {
+  const dates: SetReleaseDates = new Map<string, Date | null>([
+    ["GD07", null],
+    ["GD06", new Date("2026-10-30")],
+    ["ST11", new Date("2026-09-25")],
+    ["ST14", new Date("2026-09-25")],
+    ["GD02", new Date("2025-10-24")],
+    ["ST06", new Date("2025-10-24")],
+    ["GD01", new Date("2025-07-25")],
+  ]);
+  const codes = (list: string[]) => sortLatestSetFirst(list.map((code) => ({ code })), dates).map((r) => r.code);
+
+  it("coleção mais nova primeiro e número da carta decrescente dentro dela", () => {
+    expect(codes(["GD06-001", "GD07-001", "GD06-130", "GD07-063", "GD01-060"])).toEqual(["GD07-063", "GD07-001", "GD06-130", "GD06-001", "GD01-060"]);
+  });
+
+  it("coleção sem data (pré-venda) vem antes das lançadas", () => {
+    expect(codes(["GD06-130", "GD07-002"])).toEqual(["GD07-002", "GD06-130"]);
+  });
+
+  it("mesma data: booster antes de starter, e starter de número maior antes", () => {
+    expect(codes(["ST06-001", "GD02-001", "ST11-016", "ST14-001"])).toEqual(["ST14-001", "ST11-016", "GD02-001", "ST06-001"]);
+  });
+
+  it("token e recurso sem coleção própria vão para o fim", () => {
+    expect(codes(["T-030", "GD01-001", "R-001"])).toEqual(["GD01-001", "T-030", "R-001"]);
   });
 });

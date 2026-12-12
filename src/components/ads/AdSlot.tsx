@@ -47,6 +47,9 @@ export function AdSlot({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [adLoaded, setAdLoaded] = useState(false);
   const [adError, setAdError] = useState(false);
+  // o AdSense marca o <ins> com data-ad-status="unfilled" quando não tem anúncio para o bloco: aí a caixa some,
+  // em vez de ficar um retângulo vazio com "Publicidade" (feedback de 11/12)
+  const [adUnfilled, setAdUnfilled] = useState(false);
 
   // Dimensões com reserva de espaço rígida para evitar Layout Shift (CLS)
   const formatClasses = {
@@ -120,9 +123,29 @@ export function AdSlot({
     return () => observer.disconnect();
   }, [clientId, slotId, carbonPlacement, isConfigured, adLoaded]);
 
+  useEffect(() => {
+    if (!adLoaded || !clientId || !slotId || typeof MutationObserver === "undefined") return;
+    const ins = containerRef.current?.querySelector("ins.adsbygoogle");
+    if (!ins) return;
+    const check = () => {
+      if (ins.getAttribute("data-ad-status") === "unfilled") setAdUnfilled(true);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(ins, { attributes: true, attributeFilter: ["data-ad-status"] });
+    // script bloqueado (bloqueador de anúncio) nunca marca o status: depois de um tempo sem anúncio, some também
+    const timer = window.setTimeout(() => {
+      if (!ins.getAttribute("data-ad-status") && ins.clientHeight === 0) setAdUnfilled(true);
+    }, 10_000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [adLoaded, clientId, slotId]);
+
   if (!isConfigured && !showPlaceholder) return null;
   // AdSense recusou o bloco: em produção some de vez (o aviso de patrocínio é só para desenvolvimento)
-  if (adError && !import.meta.env.DEV) return null;
+  if ((adError || adUnfilled) && !import.meta.env.DEV) return null;
 
   return (
     <aside

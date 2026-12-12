@@ -31,6 +31,11 @@ name: Manutenção da VPS
 #   backup-externo-testar      baixa o backup mais recente do Drive, descriptografa e confere
 #   canais-apoio      grava no .env os canais públicos de apoio/comunidade (CANAIS_* abaixo; vazio = não mexe) — depois rode o Deploy para o site mostrar
 #   pendencias-conferir só leitura: artigos em rascunho/revisão (com o texto), posts do Instagram aguardando aprovação ou com falha, relatos de bug do simulador em aberto
+#   social-limpar-conferir só leitura: lista os posts do Instagram em aberto que a limpeza descartaria (com falha
+#                     ao publicar ou duplicados de outro post) e duplicados já publicados (só aviso)
+#   social-limpar     descarta (status REJECTED, reversível na aba Social) os posts listados por social-limpar-conferir
+#   capas-site-conferir só leitura: artigos do site nascidos de posts do Instagram que ainda usam o slide 4:5 como capa
+#   capas-site        troca essas capas pela capa larga 16:9 (scripts/capas-site-artigos.ts); capa trocada à mão fica
 #   spoilers-conferir só leitura: o que o bot enxerga no canal de spoilers (tipo/anexos/embeds, sem texto), capturas e propostas no banco, log [spoilers]
 #   social-conferir   só leitura: variáveis do agente do Instagram (sim/não), navegador do Playwright, espaço
 #   social-navegador  instala o Chromium do Playwright (arte dos posts) e testa se abre
@@ -54,7 +59,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
       vps:
         description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
@@ -758,6 +763,19 @@ jobs:
               [ -n "$OK" ] && echo "API respondeu" || { echo "API não respondeu"; exit 1; }
             }
 
+            capas_site() { # $1 = conferir | aplicar
+              [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
+              secao "capas dos artigos que vieram do Instagram"
+              ARG=""; [ "$1" = aplicar ] && ARG="--aplicar"
+              (cd "$APP" && timeout 600 npx --no-install tsx scripts/capas-site-artigos.ts $ARG) || { echo "a troca falhou (veja a mensagem acima)"; exit 1; }
+              [ "$1" = aplicar ] || return 0
+              secao "reiniciando a API (limpa o HTML guardado)"
+              pm2 reload gundam-portal >/dev/null
+              OK=""
+              for i in $(seq 1 30); do curl -sf -o /dev/null -m 5 http://127.0.0.1:8787/api/health && { OK=1; break; }; sleep 3; done
+              [ -n "$OK" ] && echo "API respondeu" || { echo "API não respondeu"; exit 1; }
+            }
+
             discord_conferir() {
               [ -f "$APP/.env" ] || { echo "sem $APP/.env"; exit 1; }
               secao "Discord visto pelo bot (só nomes e sim/não)"
@@ -898,6 +916,128 @@ jobs:
               echo "GH_DISPATCH_TOKEN: $(sim_nao "$(grep -E '^GH_DISPATCH_TOKEN=.+' "$APP/.env" | head -1)")"
             }
 
+            social_limpar() { # $1 = conferir | aplicar
+              S="$APP/.social-limpar.mjs"
+              cat > "$S" <<'JS'
+            import "dotenv/config";
+            import { PrismaClient } from "@prisma/client";
+            const prisma = new PrismaClient();
+            const APLICAR = process.argv[2] === "aplicar";
+            const ABERTOS = ["PENDING_APPROVAL", "DRAFT", "APPROVED", "FAILED"];
+            const JANELA_MS = 30 * 24 * 3600_000; // mesma carta/artigo em até 30 dias = duplicado
+            const day = (d) => (d ? d.toISOString().slice(0, 16).replace("T", " ") : "-");
+            const nome = (p) => `${p.type} · ${p.title || "(sem título)"} · criado ${day(p.createdAt)}`;
+            const digestIdOf = (p) => { try { const id = JSON.parse(p.metadata || "{}").spoilerDigestId; return typeof id === "string" && id ? id : null; } catch { return null; } };
+
+            const posts = await prisma.socialMediaPost.findMany({
+              where: { status: { in: [...ABERTOS, "PUBLISHED", "PUBLISHING"] } },
+              orderBy: { createdAt: "asc" },
+              select: { id: true, type: true, status: true, title: true, cardCode: true, articleId: true, metadata: true, createdAt: true, approvedAt: true, publishedAt: true, publishError: true, instagramPermalink: true, slotKey: true },
+            });
+            const digestIds = posts.map(digestIdOf).filter(Boolean);
+            const digests = new Map((await prisma.spoilerDigest.findMany({ where: { id: { in: digestIds } }, select: { id: true, status: true, cardCodes: true, language: true, articleId: true, updatesArticleId: true, createdAt: true } })).map((d) => [d.id, d]));
+            // chaves que identificam "o mesmo post": artigo, carta no mesmo tipo, carta de spoiler no mesmo idioma
+            const chaves = (p) => {
+              const k = [];
+              if (p.articleId) k.push(`artigo:${p.articleId}`);
+              if (p.cardCode && p.type !== "SPOILER_DIGEST") k.push(`${p.type}:${p.cardCode.toUpperCase()}`); // resumo: vale a carta + idioma (abaixo)
+              const d = digests.get(digestIdOf(p));
+              if (d) for (const c of d.cardCodes) k.push(`spoiler:${c.toUpperCase()}:${d.language || "en"}`);
+              return k;
+            };
+            const perto = (a, b) => Math.abs(a.createdAt - b.createdAt) <= JANELA_MS;
+            const mesmo = (a, b) => a.id !== b.id && perto(a, b) && chaves(a).some((k) => chaves(b).includes(k));
+
+            const publicados = posts.filter((p) => p.status === "PUBLISHED" || p.status === "PUBLISHING");
+            const abertos = posts.filter((p) => ABERTOS.includes(p.status));
+            const descartar = [];
+            const manter = [];
+            for (const p of abertos) {
+              const pub = publicados.find((q) => mesmo(p, q));
+              const maisNovo = abertos.filter((q) => q.createdAt > p.createdAt && q.status !== "FAILED").find((q) => mesmo(p, q));
+              if (pub) descartar.push([p, `duplicado do post publicado em ${day(pub.publishedAt || pub.createdAt)} (${pub.title || pub.type})`]);
+              else if (p.status === "FAILED") descartar.push([p, `falhou ao publicar: ${(p.publishError || "sem mensagem").replace(/\s+/g, " ").slice(0, 160)}`]);
+              else if (maisNovo) descartar.push([p, `duplicado de um rascunho mais novo (${nome(maisNovo)})`]);
+              else manter.push(p);
+            }
+
+            console.log(`\n=================== ${APLICAR ? "descartando" : "seria descartado"} (${descartar.length})`);
+            for (const [p, motivo] of descartar) {
+              console.log(`- [${p.status}] ${nome(p)} · id ${p.id}\n    motivo: ${motivo}`);
+              if (!APLICAR) continue;
+              const r = await prisma.socialMediaPost.updateMany({ where: { id: p.id, status: { in: ABERTOS } }, data: { status: "REJECTED", rejectedReason: `Limpeza: ${motivo}`.slice(0, 300) } });
+              const d = digestIdOf(p);
+              if (r.count && p.type === "SPOILER_DIGEST" && d) await prisma.spoilerDigest.updateMany({ where: { id: d, status: "PENDING_APPROVAL" }, data: { status: "REJECTED" } });
+              console.log(`    ${r.count ? "descartado" : "não mudou (já não estava em aberto)"}`);
+            }
+            console.log(`\n=================== continuam em aberto (${manter.length})`);
+            for (const p of manter) console.log(`- [${p.status}] ${nome(p)}`);
+
+            console.log("\n=================== duplicados já publicados no Instagram (só aviso; não mexe)");
+            const vistos = new Set();
+            let n = 0;
+            for (const p of publicados) for (const q of publicados) {
+              if (p.createdAt >= q.createdAt || !mesmo(p, q) || vistos.has(q.id)) continue;
+              vistos.add(q.id); n++;
+              for (const x of [p, q]) {
+                const d = digests.get(digestIdOf(x));
+                const m = (() => { try { return JSON.parse(x.metadata || "{}"); } catch { return {}; } })();
+                console.log(`${x === p ? "-" : " e"} ${nome(x)} ${x.instagramPermalink || ""}`);
+                console.log(`    aprovado ${day(x.approvedAt)} · publicado ${day(x.publishedAt)} · slot ${x.slotKey || "-"} · artigo ${x.articleId || "-"}${m.source ? ` · origem ${m.source}` : ""}`);
+                if (d) console.log(`    resumo ${d.id} [${d.status}] criado ${day(d.createdAt)} · idioma ${d.language || "en"} · cartas ${d.cardCodes.join(",")} · artigo ${d.articleId || "-"} · atualiza ${d.updatesArticleId || "-"}`);
+              }
+            }
+            if (!n) console.log("nenhum");
+            console.log("\npor status:", JSON.stringify(await prisma.socialMediaPost.groupBy({ by: ["status"], _count: true })));
+            await prisma.$disconnect();
+            JS
+              ( cd "$APP" && timeout 120 node "$S" "$1" 2>&1 | sed -E 's#/root[^ ]*#[caminho]#g' ) || echo "limpeza falhou"
+              rm -f "$S"
+              [ "$1" = conferir ] || return 0
+              # compara o feed real do Instagram com o banco: post no ar sem registro = "falha" que na verdade saiu
+              S="$APP/.social-feed.mts"
+              cat > "$S" <<'TS'
+            import "dotenv/config";
+            import { PrismaClient } from "@prisma/client";
+            import { getInstagramToken, readInstagramConfig } from "./server/services/instagramPublisher.ts";
+            const prisma = new PrismaClient();
+            const day = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "-");
+            const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 140).toLowerCase();
+            console.log("\n=================== feed do Instagram × banco (últimos 60 posts do feed)");
+            const config = readInstagramConfig();
+            if (!config) { console.log("Instagram não configurado"); process.exit(0); }
+            const { token } = await getInstagramToken(prisma, config);
+            const media = [];
+            let url = `https://graph.instagram.com/${config.version}/${config.userId}/media?${new URLSearchParams({ fields: "id,timestamp,permalink,caption,media_type", limit: "60", access_token: token })}`;
+            const res = await fetch(url, { redirect: "error" });
+            if (!res.ok) { console.log(`a API do Instagram respondeu HTTP ${res.status}`); process.exit(0); }
+            media.push(...(((await res.json()).data) || []));
+            const posts = await prisma.socialMediaPost.findMany({ select: { id: true, type: true, status: true, title: true, caption: true, instagramPostId: true, createdAt: true, publishError: true, rejectedReason: true } });
+            const known = new Set(posts.map((p) => p.instagramPostId).filter(Boolean));
+            const desde = media.length ? media[media.length - 1].timestamp : "-";
+            console.log(`${media.length} posts no feed (desde ${day(desde)}); ${media.filter((m) => known.has(m.id)).length} batem com o banco`);
+            console.log("\nno feed sem registro no banco (possível publicação marcada como falha):");
+            let n = 0;
+            for (const m of media.filter((m) => !known.has(m.id))) {
+              n++;
+              const par = posts.filter((p) => !p.instagramPostId && norm(p.caption) && norm(p.caption) === norm(m.caption));
+              console.log(`- ${day(m.timestamp)} ${m.media_type} ${m.permalink}`);
+              console.log(`    legenda: ${String(m.caption || "").replace(/\s+/g, " ").slice(0, 90)}`);
+              for (const p of par) console.log(`    = post do banco ${p.id} [${p.status}] ${p.title || p.type} criado ${day(p.createdAt)} · ${(p.publishError || p.rejectedReason || "").replace(/\s+/g, " ").slice(0, 120)}`);
+            }
+            if (!n) console.log("nenhum");
+            console.log("\nmesma legenda mais de uma vez no feed:");
+            const porLegenda = new Map();
+            for (const m of media) { const k = norm(m.caption); if (k) porLegenda.set(k, [...(porLegenda.get(k) || []), m]); }
+            n = 0;
+            for (const lista of porLegenda.values()) if (lista.length > 1) { n++; console.log(`- ${lista.map((m) => `${day(m.timestamp)} ${m.permalink}`).join("  |  ")}`); }
+            if (!n) console.log("nenhuma");
+            await prisma.$disconnect();
+            TS
+              ( cd "$APP" && timeout 120 npx --no-install tsx "$S" 2>&1 | sed -E 's#/root[^ ]*#[caminho]#g; s#access_token=[^&[:space:]]+#access_token=[removido]#g' ) || echo "conferência do feed falhou"
+              rm -f "$S"
+            }
+
             social_navegador() {
               secao "instalando o Chromium do Playwright e o ffmpeg (arte dos posts e Reels MP4)"
               df -h / | tail -1
@@ -926,6 +1066,10 @@ jobs:
               spoilers-desligar) spoilers_definir false ;;
               spoilers-conferir) spoilers_conferir ;;
               pendencias-conferir) pendencias_conferir ;;
+              social-limpar-conferir) social_limpar conferir ;;
+              social-limpar) social_limpar aplicar ;;
+              capas-site-conferir) capas_site conferir ;;
+              capas-site) capas_site aplicar ;;
               canais-apoio) canais_apoio ;;
               discord-configurar) discord_configurar ;;
               discord-conferir) discord_conferir ;;
