@@ -1,8 +1,11 @@
 /* Deckbuilder tático — filtros reais da pool, persistência por usuário, diagnóstico operacional e navegação contextual. */
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
+  ArrowUp,
+  Bookmark,
   BrainCircuit,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   Download,
   Eye,
@@ -11,13 +14,18 @@ import {
   ImagesIcon,
   Lock,
   Minus,
+  Pencil,
   Plus,
   Save,
   Share2,
   Shield,
   Swords,
+  Tag,
+  Trash2,
   Upload,
 } from "lucide-react";
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
 import { useLocation, useRoute } from "wouter";
 import { toast } from "sonner";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
@@ -38,7 +46,27 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DraggableCard, DropZone, SortableDeckCard, type DragData, type DropData } from "@/components/deckbuilder/deckDnd";
+import {
+  MAX_CATEGORIES,
+  MAX_CATEGORY_NAME,
+  addCategory,
+  applyManualOrder,
+  changeMaybe,
+  emptyDeckLayout,
+  groupByCategory,
+  moveCategory,
+  moveInOrder,
+  newCategoryId,
+  pruneDeckLayout,
+  removeCategory,
+  renameCategory,
+  sanitizeDeckLayout,
+  setCardCategory,
+  type DeckLayout,
+  type DeckLayoutCategory,
+} from "@/lib/deck-layout";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { MetricTooltip } from "@/components/deck/MetricTooltip";
@@ -162,12 +190,13 @@ const chartConfig = {
 
 
 type DeckRow = CardRecord & { quantity: number; section: string };
+const rowKey = <T extends CardRecord>(row: T): string => row.printId || row.id;
 
 /** Tile de carta na pool — imagem em destaque (não texto), clique pra adicionar direto,
  *  igual ao padrão de deckbuilder de jogo real (Master Duel, MTG Arena, YGO Omega) em vez
  *  da linha de texto que existia antes. Badge de quantidade no canto quando já está no
  *  deck; nome/custo só aparecem no hover, pra não poluir a grade. */
-function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onOpenGallery, onSwapExComponent, onPreview }: { card: CardRecord; qtyInDeck: number; limit: number; section: "main" | "resource"; onAdd: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onSwapExComponent: (section: "ex_base" | "ex_resource", printId: string) => void; onPreview: (card: CardRecord) => void }) {
+function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onOpenGallery, onSwapExComponent, onPreview, onAddToMaybe }: { card: CardRecord; qtyInDeck: number; limit: number; section: "main" | "resource"; onAdd: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onSwapExComponent: (section: "ex_base" | "ex_resource", printId: string) => void; onPreview: (card: CardRecord) => void; onAddToMaybe: (card: CardRecord) => void }) {
   const { tr } = useSiteLanguage();
   const { isPt } = useCardLanguage();
   const cardName = getCardDisplayName(card, isPt);
@@ -212,6 +241,11 @@ function PoolCardTile({ card, qtyInDeck, limit, section, onAdd, onDecrement, onO
           <ImagesIcon className="size-3.5" />
         </button>
       ) : null}
+      {!exSection && !banned ? (
+        <button type="button" onClick={() => onAddToMaybe(card)} title={tr("Guardar no maybeboard (fora do deck)", "Save to the maybeboard (outside the deck)")} className="absolute left-1 top-8 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-amber-400 hover:text-slate-950 pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
+          <Bookmark className="size-3.5" />
+        </button>
+      ) : null}
 
       {!exSection ? (
         <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
@@ -253,7 +287,14 @@ function MiniCurve({ title, data }: { title: string; data: Array<{ label: string
 /** Tile compacto da decklist — mesma grade visual da pool, mas clicar remove uma
  *  cópia (simétrico: pool adiciona, decklist remove). Botão "+" só aparece no
  *  hover, pra não competir com o clique principal. */
-function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview }: { row: DeckRow; onIncrement: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onPreview: (card: CardRecord) => void }) {
+type DeckTileOrganize = {
+  categories: DeckLayoutCategory[];
+  categoryId: string | null;
+  onSetCategory: (printId: string, categoryId: string | null) => void;
+  onMoveToMaybe: (printId: string, copies: "one" | "all") => void;
+};
+
+function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview, organize }: { row: DeckRow; onIncrement: (card: CardRecord) => void; onDecrement: (printId: string) => void; onOpenGallery: (modelId: string) => void; onPreview: (card: CardRecord) => void; organize?: DeckTileOrganize }) {
   const { tr } = useSiteLanguage();
   const { isPt } = useCardLanguage();
   const cardName = getCardDisplayName(row, isPt);
@@ -274,6 +315,34 @@ function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview 
       <button type="button" onClick={() => onOpenGallery(modelId)} title={tr("Ver todas as artes desta carta", "See all arts of this card")} className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
         <ImagesIcon className="size-3.5" />
       </button>
+      {organize ? (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" title={tr("Categoria e maybeboard", "Category and maybeboard")} className="absolute left-1 top-8 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground data-[state=open]:opacity-100 pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
+              <Tag className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuLabel className="truncate">{cardName}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => organize.onMoveToMaybe(printId, "one")}>{tr("Mover 1 cópia para o maybeboard", "Move 1 copy to the maybeboard")}</DropdownMenuItem>
+            {row.quantity > 1 ? <DropdownMenuItem onSelect={() => organize.onMoveToMaybe(printId, "all")}>{tr(`Mover as ${row.quantity} cópias para o maybeboard`, `Move all ${row.quantity} copies to the maybeboard`)}</DropdownMenuItem> : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{organize.categories.length ? tr("Categoria", "Category") : tr("Crie categorias na visão \"Por categoria\"", "Create categories in the \"By category\" view")}</DropdownMenuLabel>
+            {organize.categories.map((category) => (
+              <DropdownMenuItem key={category.id} onSelect={() => organize.onSetCategory(printId, category.id)}>
+                <span className="w-4">{organize.categoryId === category.id ? "✓" : ""}</span>
+                <span className="truncate">{category.name}</span>
+              </DropdownMenuItem>
+            ))}
+            {organize.categories.length ? (
+              <DropdownMenuItem onSelect={() => organize.onSetCategory(printId, null)}>
+                <span className="w-4">{organize.categoryId ? "" : "✓"}</span>
+                {tr("Sem categoria", "No category")}
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
         <button type="button" onClick={() => onDecrement(printId)} title={tr(`Remover 1 cópia de ${cardName}`, `Remove 1 copy of ${cardName}`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-red-500">
           <Minus className="size-3.5" />
@@ -282,6 +351,40 @@ function DeckGridTile({ row, onIncrement, onDecrement, onOpenGallery, onPreview 
           <Eye className="size-3.5" />
         </button>
         <button type="button" onClick={() => onIncrement(row)} title={tr(`Adicionar mais uma cópia de ${cardName}`, `Add another copy of ${cardName}`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-primary hover:text-primary-foreground">
+          <Plus className="size-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Carta do maybeboard: fica guardada como opção, fora do deck. Seta para cima leva 1 cópia ao deck. */
+function MaybeTile({ row, onToDeck, onChange, onPreview }: { row: DeckRow; onToDeck: (printId: string) => void; onChange: (printId: string, delta: number) => void; onPreview: (card: CardRecord) => void }) {
+  const { tr } = useSiteLanguage();
+  const { isPt } = useCardLanguage();
+  const cardName = getCardDisplayName(row, isPt);
+  const image = row.imageMediumUrl || row.imageUrl;
+  const printId = row.printId || row.id;
+  return (
+    <div className="group relative" onContextMenu={(e) => { e.preventDefault(); onPreview(row); }}>
+      <div className="relative block aspect-[63/88] w-full overflow-hidden border border-dashed border-amber-300/40 opacity-90 transition group-hover:border-amber-300/80 group-hover:opacity-100">
+        {image ? <img loading="lazy" decoding="async" src={image} alt={cardName} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-slate-950/80 p-2 text-center text-[10px] uppercase tracking-[0.18em] text-slate-500">{cardName}</div>}
+        <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-amber-400 text-[11px] font-bold text-slate-950">{row.quantity}</span>
+        <div className="absolute inset-x-0 bottom-6 bg-slate-950/90 p-1.5 text-left">
+          <p className="truncate text-[11px] font-medium text-white">{cardName}</p>
+        </div>
+      </div>
+      <button type="button" onClick={() => onToDeck(printId)} title={tr(`Mover 1 cópia de ${cardName} para o deck`, `Move 1 copy of ${cardName} to the deck`)} className="absolute left-1 top-1 flex size-6 items-center justify-center rounded-full bg-slate-950/80 text-white opacity-100 transition hover:bg-primary hover:text-primary-foreground pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
+        <ArrowUp className="size-3.5" />
+      </button>
+      <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-100 transition pointer-fine:lg:opacity-0 pointer-fine:lg:group-hover:opacity-100">
+        <button type="button" onClick={() => onChange(printId, -1)} title={tr(`Tirar 1 cópia de ${cardName} do maybeboard`, `Remove 1 copy of ${cardName} from the maybeboard`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-red-500">
+          <Minus className="size-3.5" />
+        </button>
+        <button type="button" onClick={() => onPreview(row)} title={tr("Ver imagem grande (ou clique com o botão direito na carta)", "View large image (or right-click the card)")} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-white/20">
+          <Eye className="size-3.5" />
+        </button>
+        <button type="button" onClick={() => onChange(printId, 1)} title={tr(`Guardar mais 1 cópia de ${cardName}`, `Save another copy of ${cardName}`)} className="flex size-6 items-center justify-center rounded-full bg-slate-950/85 text-white transition hover:bg-amber-400 hover:text-slate-950">
           <Plus className="size-3.5" />
         </button>
       </div>
@@ -622,6 +725,8 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
   const [importing, setImporting] = useState(false);
   const [deckName, setDeckName] = useState(() => trNow("Novo Deck", "New Deck"));
   const [entries, setEntries] = useState<DeckEntry[]>([]);
+  // maybeboard, categorias e ordem manual (src/lib/deck-layout.ts) — fora de `entries`, não conta no deck
+  const [layout, setLayout] = useState<DeckLayout>(emptyDeckLayout);
   const [visibility, setVisibility] = useState<DeckVisibility>("PUBLIC");
   const [coverImage, setCoverImage] = useState("");
   const [featuredCardIds, setFeaturedCardIds] = useState<string[]>([]);
@@ -811,7 +916,8 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
     // deck.items[].card já vem incluído na resposta (ver server/index.ts) como a
     // impressão crua (Card) — usa direto, sem precisar de outra chamada à API.
     const deckCards = (deck.items || []).map((item: any) => item.card).filter(Boolean).map(mapApiCard);
-    cacheCards(deckCards);
+    cacheCards([...deckCards, ...(deck.maybeCards || []).filter(Boolean).map(mapApiCard)]);
+    setLayout(sanitizeDeckLayout(deck.builderLayout));
     setEntries(deck.items.map((item: any) => ({ cardId: item.card?.id ?? item.cardId, quantity: item.quantity, section: (item.section as DeckEntry["section"]) || "main" })));
   };
 
@@ -910,11 +1016,11 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
       unplayableCodes: unplayableCards.map((c) => c.card.code),
     };
   }, [mainDeckRows, playabilityCards, playabilityReady]);
-  const [mainViewMode, setMainViewMode] = useState<"grid" | "type">("grid");
+  const [mainViewMode, setMainViewMode] = useState<"grid" | "type" | "category">("grid");
   const [mainTileColumns, setMainTileColumns] = useState(8);
   const [mainSortField, setMainSortField] = useState<"default" | "color" | "level" | "cost" | "trait" | "name">("default");
   const sortedMainDeckRows = useMemo(() => {
-    if (mainSortField === "default") return mainDeckRows;
+    if (mainSortField === "default") return applyManualOrder(mainDeckRows, layout.order, rowKey);
     return [...mainDeckRows].sort((a, b) => {
       if (mainSortField === "color") return (a.color || "").localeCompare(b.color || "");
       if (mainSortField === "level") return (a.level ?? 0) - (b.level ?? 0);
@@ -922,8 +1028,19 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
       if (mainSortField === "trait") return (a.trait || "").localeCompare(b.trait || "");
       return getCardDisplayName(a, isPt).localeCompare(getCardDisplayName(b, isPt));
     });
-  }, [mainDeckRows, mainSortField, isPt]);
+  }, [mainDeckRows, mainSortField, isPt, layout.order]);
   const groupedMainRows = useMemo(() => groupCardsByType(sortedMainDeckRows), [sortedMainDeckRows]);
+  const categoryGroups = useMemo(() => groupByCategory(sortedMainDeckRows, layout, rowKey, tr("Sem categoria", "No category")), [sortedMainDeckRows, layout, tr]);
+  // ordem em que as cartas aparecem agora (é ela que o arrastar reordena)
+  const visibleMainIds = useMemo(() => {
+    const rows = mainViewMode === "type" ? groupedMainRows.flatMap((group) => group.rows) : mainViewMode === "category" ? categoryGroups.flatMap((group) => group.rows) : sortedMainDeckRows;
+    return rows.map(rowKey);
+  }, [mainViewMode, groupedMainRows, categoryGroups, sortedMainDeckRows]);
+  const maybeRows = useMemo(
+    () => layout.maybe.map((entry) => (cardCache[entry.cardId] ? { ...cardCache[entry.cardId], quantity: entry.quantity, section: "maybe" } : null)).filter(Boolean) as DeckRow[],
+    [layout.maybe, cardCache],
+  );
+  const maybeCount = useMemo(() => layout.maybe.reduce((sum, entry) => sum + entry.quantity, 0), [layout.maybe]);
   const resourceDeckRows = useMemo(() => deckRows.filter((row) => row.section === "resource"), [deckRows]);
   const exBaseRow = useMemo(() => deckRows.find((row) => row.section === "ex_base"), [deckRows]);
   const exResourceRow = useMemo(() => deckRows.find((row) => row.section === "ex_resource"), [deckRows]);
@@ -1215,10 +1332,10 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
     setPoolFilters(defaultPoolFilters);
   };
 
-  const increment = (card: CardRecord) => {
+  const increment = (card: CardRecord): boolean => {
     // EX Base / EX Resource não entram pela pool normal — usar o clique de troca
     // de arte (ver PoolCardTile/onSwapExComponent). Isso aqui é só rede de segurança.
-    if (card.type === "EX_BASE" || card.type === "EX_RESOURCE") return;
+    if (card.type === "EX_BASE" || card.type === "EX_RESOURCE") return false;
     const printId = card.printId || card.id;
     const modelId = card.cardModelId || card.id;
     const section = getSectionForCardType(card.type);
@@ -1226,13 +1343,13 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
     const currentTotal = entries.filter((entry) => (cardCache[entry.cardId]?.cardModelId || entry.cardId) === modelId).reduce((sum, entry) => sum + entry.quantity, 0);
     if (currentTotal >= limit) {
       toast.error(limit === 0 ? tr(`${getCardDisplayName(card, isPt)} está banida — não pode ser usada.`, `${getCardDisplayName(card, isPt)} is banned — it can't be used.`) : tr(`Limite de ${limit} cópia(s) de "${getCardDisplayName(card, isPt)}" já atingido.`, `Limit of ${limit} cop${limit === 1 ? "y" : "ies"} of "${getCardDisplayName(card, isPt)}" reached.`));
-      return;
+      return false;
     }
     // Limite do deck de recursos é no TOTAL (exatamente 10), separado do limite por
     // carta (que é livre entre si) — sem isso dava pra passar de 10 sem aviso nenhum.
     if (section === "resource" && stats.resourceDeckCount >= DECK_RESOURCE_SIZE) {
       toast.error(tr(`Deck de recursos já tem ${DECK_RESOURCE_SIZE} cartas — remova uma antes de adicionar outra.`, `The resource deck already has ${DECK_RESOURCE_SIZE} cards — remove one before adding another.`));
-      return;
+      return false;
     }
     cacheCards([card]);
     setEntries((current) => {
@@ -1240,6 +1357,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
       if (found) return current.map((item) => (item.cardId === printId ? { ...item, quantity: item.quantity + 1 } : item));
       return [...current, { cardId: printId, quantity: 1, section }];
     });
+    return true;
   };
 
   const zeroCopilotCards = useMemo(() => {
@@ -1332,6 +1450,133 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
     });
   };
 
+  // ---- maybeboard, categorias e arrastar e soltar (src/lib/deck-layout.ts, src/components/deckbuilder/deckDnd.tsx) ----
+  const addToMaybe = (card: CardRecord) => {
+    if (card.type === "EX_BASE" || card.type === "EX_RESOURCE") return;
+    const next = changeMaybe(layout, rowKey(card), 1);
+    if (next === layout) {
+      toast.error(tr("O maybeboard já está cheio para essa carta.", "The maybeboard is already full for this card."));
+      return;
+    }
+    cacheCards([card]);
+    setLayout(next);
+  };
+
+  const changeMaybeCopies = (printId: string, delta: number) => setLayout((current) => changeMaybe(current, printId, delta));
+
+  const setCategoryOf = (printId: string, categoryId: string | null) => setLayout((current) => setCardCategory(current, printId, categoryId));
+
+  /** Leva cópias do maybeboard para o deck, até onde o limite de cópias (e o de 10 recursos) deixar. */
+  const moveMaybeToDeck = (printId: string, copies: number, categoryId?: string | null) => {
+    const card = cardCache[printId];
+    const inMaybe = layout.maybe.find((entry) => entry.cardId === printId)?.quantity ?? 0;
+    if (!card || !inMaybe) return;
+    const modelId = card.cardModelId || card.id;
+    const section = getSectionForCardType(card.type);
+    const limit = getCopyLimit(modelId, card.type);
+    const inDeck = entries.filter((entry) => (cardCache[entry.cardId]?.cardModelId || entry.cardId) === modelId).reduce((sum, entry) => sum + entry.quantity, 0);
+    let room = limit - inDeck;
+    if (section === "resource") room = Math.min(room, DECK_RESOURCE_SIZE - stats.resourceDeckCount);
+    const wanted = Math.min(copies, inMaybe);
+    const moving = Math.max(0, Math.min(wanted, room));
+    const name = getCardDisplayName(card, isPt);
+    if (!moving) {
+      toast.error(
+        limit === 0
+          ? tr(`${name} está banida — não pode entrar no deck.`, `${name} is banned — it can't go in the deck.`)
+          : section === "resource" && limit - inDeck > 0
+            ? tr(`Deck de recursos já tem ${DECK_RESOURCE_SIZE} cartas.`, `The resource deck already has ${DECK_RESOURCE_SIZE} cards.`)
+            : tr(`Limite de cópias de "${name}" já atingido no deck.`, `Copy limit of "${name}" already reached in the deck.`),
+      );
+      return;
+    }
+    setEntries((current) => {
+      const found = current.find((item) => item.cardId === printId);
+      if (found) return current.map((item) => (item.cardId === printId ? { ...item, quantity: item.quantity + moving } : item));
+      return [...current, { cardId: printId, quantity: moving, section }];
+    });
+    setLayout((current) => {
+      const next = changeMaybe(current, printId, -moving);
+      return categoryId !== undefined && section === "main" ? setCardCategory(next, printId, categoryId) : next;
+    });
+    if (moving < wanted) toast.warning(tr(`Só ${moving} cópia(s) de "${name}" couberam no deck.`, `Only ${moving} cop${moving === 1 ? "y" : "ies"} of "${name}" fit in the deck.`));
+  };
+
+  /** Tira cópias do deck principal e guarda no maybeboard. */
+  const moveDeckToMaybe = (printId: string, copies: "one" | "all") => {
+    const entry = entries.find((item) => item.cardId === printId && (item.section || "main") !== "resource" && !NON_COUNTED_SECTIONS.has(item.section || "main"));
+    if (!entry) return;
+    const moving = copies === "all" ? entry.quantity : 1;
+    setEntries((current) => current.map((item) => (item.cardId === printId && item.section === entry.section ? { ...item, quantity: item.quantity - moving } : item)).filter((item) => item.quantity > 0));
+    setLayout((current) => changeMaybe(current, printId, moving));
+  };
+
+  const organizeFor = (row: DeckRow): DeckTileOrganize => ({
+    categories: layout.categories,
+    categoryId: layout.assign[rowKey(row)] ?? null,
+    onSetCategory: setCategoryOf,
+    onMoveToMaybe: moveDeckToMaybe,
+  });
+
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null);
+  const createCategory = () => {
+    const name = newCategoryName.trim();
+    if (!name) return;
+    if (layout.categories.length >= MAX_CATEGORIES) {
+      toast.error(tr(`Limite de ${MAX_CATEGORIES} categorias por deck.`, `Limit of ${MAX_CATEGORIES} categories per deck.`));
+      return;
+    }
+    setLayout((current) => addCategory(current, name, newCategoryId(current.categories)));
+    setNewCategoryName("");
+  };
+  const saveCategoryName = () => {
+    if (editingCategory) setLayout((current) => renameCategory(current, editingCategory.id, editingCategory.name));
+    setEditingCategory(null);
+  };
+
+  const [dragCard, setDragCard] = useState<CardRecord | null>(null);
+  // mouse começa a arrastar depois de 8px (o clique continua adicionando/removendo); no toque, segurar 250 ms
+  // (sem isso, rolar a página com o dedo viraria arrastar)
+  const dndSensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
+  // embaixo do ponteiro, a carta do deck vence a área que a contém (para reordenar e herdar a categoria dela)
+  const dndCollision: CollisionDetection = (args) => {
+    const hits = pointerWithin(args);
+    if (!hits.length) return rectIntersection(args);
+    return [...hits].sort((a, b) => Number(String(b.id).startsWith("deck:")) - Number(String(a.id).startsWith("deck:")));
+  };
+  const handleDragStart = ({ active }: DragStartEvent) => setDragCard((active.data.current as DragData | undefined)?.card ?? null);
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragCard(null);
+    const from = active.data.current as DragData | undefined;
+    const drop = over?.data.current?.drop as DropData | undefined;
+    if (!from || !drop || !over || active.id === over.id) return;
+    const { cardId } = from;
+    if (drop.kind === "maybe") {
+      if (from.source === "pool") addToMaybe(from.card);
+      else if (from.source === "deck") moveDeckToMaybe(cardId, "all");
+      return;
+    }
+    // só a visão por categoria põe a carta numa categoria ao soltar
+    const categoryId = mainViewMode === "category" ? (drop.categoryId ?? null) : undefined;
+    if (from.source === "pool") {
+      if (increment(from.card) && categoryId !== undefined && getSectionForCardType(from.card.type) === "main") setCategoryOf(cardId, categoryId);
+      return;
+    }
+    if (from.source === "maybe") {
+      moveMaybeToDeck(cardId, 1, categoryId);
+      return;
+    }
+    if (categoryId !== undefined) setCategoryOf(cardId, categoryId);
+    if (drop.kind === "deckTile" && drop.cardId !== cardId) {
+      setLayout((current) => ({ ...current, order: moveInOrder(visibleMainIds, cardId, drop.cardId) }));
+      if (mainSortField !== "default") setMainSortField("default");
+    }
+  };
+
   const handleSaveClick = () => {
     if (!isAuthenticated) {
       // Salva rascunho em localStorage para visitantes
@@ -1341,6 +1586,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
         coverImage,
         featuredCardIds,
         entries,
+        builderLayout: layout,
       };
       localStorage.setItem(DECKBUILDER_DRAFT_KEY, JSON.stringify(draft));
       setAuthModalOpen(true);
@@ -1358,6 +1604,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
       coverImage: coverImage || null,
       featuredCardIds: featuredCardIds.slice(0, 2),
       items: entries.map((item) => ({ cardId: item.cardId, quantity: item.quantity, section: item.section || "main" })),
+      builderLayout: pruneDeckLayout(layout, entries.map((item) => item.cardId)),
     };
 
     try {
@@ -1551,7 +1798,9 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
   const applyDraft = async (draft: DeckbuilderDraft) => {
     setLoadingDeck(true);
     try {
-      const ids = [...new Set(draft.entries.map((entry) => entry.cardId))];
+      const draftLayout = sanitizeDeckLayout(draft.builderLayout);
+      const maybeIds = draftLayout.maybe.map((entry) => entry.cardId).filter((id) => !draft.entries.some((entry) => entry.cardId === id));
+      const ids = [...new Set([...draft.entries.map((entry) => entry.cardId), ...maybeIds])];
       const fetched = await Promise.all(ids.map((id) => api.getCardPrint(id).then(mapApiCard).catch(() => null)));
       const byId = new Map<string, CardRecord>();
       ids.forEach((id, i) => {
@@ -1577,6 +1826,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
       if (draft.coverImage) setCoverImage(draft.coverImage);
       if (draft.featuredCardIds.length) setFeaturedCardIds(draft.featuredCardIds);
       setEntries([...merged.values()]);
+      setLayout({ ...draftLayout, maybe: draftLayout.maybe.filter((entry) => byId.has(entry.cardId)) });
 
       const missing = ids.length - byId.size;
       if (missing) {
@@ -1740,6 +1990,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
         </div>
 
         {activeTab === "montar" ? (
+        <DndContext sensors={dndSensors} collisionDetection={dndCollision} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setDragCard(null)}>
         <div className="grid gap-6 xl:grid-cols-[0.92fr_1.08fr] 2xl:grid-cols-[1fr_1fr] 3xl:grid-cols-[1.05fr_0.95fr]">
         <Card className="panel-cut rounded-none surface-panel">
           <CardContent className="p-6">
@@ -1747,7 +1998,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
               <div>
                 <p className="text-xs uppercase tracking-[0.24em] text-muted-portal">Deckbuilder</p>
                 <h2 className="mt-2 font-heading text-4xl uppercase">{tr("Escolha as cartas", "Pick your cards")}</h2>
-                <p className="mt-4 max-w-2xl text-sm leading-7 text-soft">{tr("Filtre por cor, tipo, série e trait e clique na carta para adicionar ao deck.", "Filter by color, type, series and trait and click a card to add it to the deck.")}</p>
+                <p className="mt-4 max-w-2xl text-sm leading-7 text-soft">{tr("Filtre por cor, tipo, série e trait e clique na carta para adicionar ao deck — ou arraste para o deck ou para o maybeboard.", "Filter by color, type, series and trait and click a card to add it to the deck — or drag it to the deck or the maybeboard.")}</p>
               </div>
             </div>
 
@@ -1776,20 +2027,22 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                 const qtyInDeck = entries.filter((entry) => (cardCache[entry.cardId]?.cardModelId || entry.cardId) === card.id).reduce((sum, entry) => sum + entry.quantity, 0);
                 const limit = getCopyLimit(card.id, card.type);
                 const section = getSectionForCardType(card.type);
+                const isExComponent = card.type === "EX_BASE" || card.type === "EX_RESOURCE";
                 return (
-                  <PoolCardTile
-                    key={card.id}
-                    card={card}
-                    qtyInDeck={qtyInDeck}
-                    limit={limit}
-                    section={section}
-                   
-                    onAdd={increment}
-                    onDecrement={decrement}
-                    onOpenGallery={setAltArtModelId}
-                    onSwapExComponent={setExComponentArt}
-                    onPreview={setPreviewCard}
-                  />
+                  <DraggableCard key={card.id} source="pool" card={card} cardId={card.printId || card.id} disabled={isExComponent || limit === 0}>
+                    <PoolCardTile
+                      card={card}
+                      qtyInDeck={qtyInDeck}
+                      limit={limit}
+                      section={section}
+                      onAdd={increment}
+                      onDecrement={decrement}
+                      onOpenGallery={setAltArtModelId}
+                      onSwapExComponent={setExComponentArt}
+                      onPreview={setPreviewCard}
+                      onAddToMaybe={addToMaybe}
+                    />
+                  </DraggableCard>
                 );
               })}
             </div>
@@ -1818,7 +2071,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                     <input type="range" min={4} max={10} value={14 - mainTileColumns} onChange={(e) => setMainTileColumns(14 - Number(e.target.value))} className="w-20 accent-primary" title={tr("Tamanho das imagens", "Image size")} />
                   </div>
                   <select value={mainSortField} onChange={(e) => setMainSortField(e.target.value as typeof mainSortField)} className="field-shell h-9 px-2 text-xs" title={tr("Ordenar por", "Sort by")}>
-                    <option value="default">{tr("Ordem de adição", "Order added")}</option>
+                    <option value="default">{tr("Ordem manual (arraste)", "Manual order (drag)")}</option>
                     <option value="color">{tr("Cor", "Color")}</option>
                     <option value="level">Nível</option>
                     <option value="cost">{tr("Custo", "Cost")}</option>
@@ -1828,6 +2081,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                   <div className="flex border border-white/15">
                     <button type="button" onClick={() => setMainViewMode("grid")} className={`px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition ${mainViewMode === "grid" ? "bg-primary text-primary-foreground" : "bg-white/5 text-soft hover:bg-white/10"}`}>{tr("Grade única", "Single grid")}</button>
                     <button type="button" onClick={() => setMainViewMode("type")} className={`px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition ${mainViewMode === "type" ? "bg-primary text-primary-foreground" : "bg-white/5 text-soft hover:bg-white/10"}`}>{tr("Por tipo", "By type")}</button>
+                    <button type="button" onClick={() => setMainViewMode("category")} className={`px-3 py-1.5 text-xs uppercase tracking-[0.14em] transition ${mainViewMode === "category" ? "bg-primary text-primary-foreground" : "bg-white/5 text-soft hover:bg-white/10"}`}>{tr("Por categoria", "By category")}</button>
                   </div>
                   <Badge className={`rounded-none border ${stats.mainDeckCount === DECK_MAIN_SIZE ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" : "border-amber-400/40 bg-amber-400/10 text-amber-300"}`}>{stats.mainDeckCount}/{DECK_MAIN_SIZE}</Badge>
                 </div>
@@ -1838,24 +2092,76 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                   <MiniCurve title={tr("Nível (Units)", "Level (Units)")} data={levelData.map((d) => ({ label: d.level, quantity: d.quantity }))} />
                 </div>
               ) : null}
-              <div className="mt-4 max-h-[440px] overflow-auto pr-1">
-                {!mainDeckRows.length ? <p className="text-sm text-muted-portal">{tr("Seu deck principal ainda está vazio. Use a pool filtrada à esquerda para começar.", "Your main deck is still empty. Use the card list on the left to start.")}</p> : mainViewMode === "grid" ? (
+              {mainViewMode === "category" ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2 border border-white/10 bg-white/[0.03] p-3">
+                  <Input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") createCategory(); }} maxLength={MAX_CATEGORY_NAME} placeholder={tr("Nova categoria (ex.: Remoção, Finalizadores)", "New category (e.g. Removal, Finishers)")} className="field-shell h-9 min-w-0 flex-1 text-sm" />
+                  <Button type="button" variant="outline" onClick={createCategory} disabled={!newCategoryName.trim()} className="h-9 rounded-none border-white/15 bg-white/5 text-xs uppercase tracking-[0.14em] text-white hover:text-white light:border-slate-400/90 light:bg-white light:text-slate-950">
+                    <Plus className="mr-1 size-3.5" />{tr("Criar", "Create")}
+                  </Button>
+                  <p className="w-full text-xs leading-5 text-slate-500">{tr("Arraste as cartas entre as categorias, ou use o botão de etiqueta em cada carta. As categorias só organizam a tela: não mudam o deck.", "Drag cards between categories, or use the tag button on each card. Categories only organize the view: they don't change the deck.")}</p>
+                </div>
+              ) : null}
+              <DropZone id="zone:deck" drop={{ kind: "deck", categoryId: undefined }} className="mt-4 max-h-[440px] overflow-auto pr-1" activeClassName="outline outline-2 outline-primary/40">
+                <SortableContext items={visibleMainIds.map((id) => `deck:${id}`)} strategy={rectSortingStrategy}>
+                {!mainDeckRows.length ? <p className="py-6 text-sm text-muted-portal">{tr("Seu deck principal ainda está vazio. Clique ou arraste cartas da lista à esquerda para começar.", "Your main deck is still empty. Click or drag cards from the list on the left to start.")}</p> : mainViewMode === "grid" ? (
                   <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
-                    {sortedMainDeckRows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
+                    {sortedMainDeckRows.map((row) => (
+                      <SortableDeckCard key={rowKey(row)} card={row} cardId={rowKey(row)}>
+                        <DeckGridTile row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} organize={organizeFor(row)} />
+                      </SortableDeckCard>
+                    ))}
                   </div>
-                ) : (
+                ) : mainViewMode === "type" ? (
                   <div className="space-y-5">
                     {groupedMainRows.map((group) => (
                       <div key={group.type}>
                         <p className="mb-2 text-xs uppercase tracking-[0.2em] text-slate-500">{group.label} · {group.rows.reduce((sum, r) => sum + r.quantity, 0)}</p>
                         <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
-                          {group.rows.map((row) => <DeckGridTile key={row.printId || row.id} row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} />)}
+                          {group.rows.map((row) => (
+                            <SortableDeckCard key={rowKey(row)} card={row} cardId={rowKey(row)}>
+                              <DeckGridTile row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} organize={organizeFor(row)} />
+                            </SortableDeckCard>
+                          ))}
                         </div>
                       </div>
                     ))}
                   </div>
+                ) : (
+                  <div className="space-y-4">
+                    {categoryGroups.filter((group) => group.id !== null || group.rows.length || !layout.categories.length).map((group, index) => (
+                      <DropZone key={group.id ?? "none"} id={`zone:cat:${group.id ?? "none"}`} drop={{ kind: "deck", categoryId: group.id }} className="border border-white/10 p-2">
+                        <div className="mb-2 flex items-center gap-2">
+                          {editingCategory && editingCategory.id === group.id ? (
+                            <Input autoFocus value={editingCategory.name} maxLength={MAX_CATEGORY_NAME} onChange={(e) => setEditingCategory({ id: editingCategory.id, name: e.target.value })} onBlur={saveCategoryName} onKeyDown={(e) => { if (e.key === "Enter") saveCategoryName(); if (e.key === "Escape") setEditingCategory(null); }} className="field-shell h-7 max-w-xs text-xs" aria-label={tr("Nome da categoria", "Category name")} />
+                          ) : (
+                            <p className="min-w-0 flex-1 truncate text-xs uppercase tracking-[0.2em] text-slate-400">{group.name} · {group.rows.reduce((sum, r) => sum + r.quantity, 0)}</p>
+                          )}
+                          {group.id ? (
+                            <div className="ml-auto flex items-center gap-1">
+                              <button type="button" onClick={() => setEditingCategory({ id: group.id!, name: group.name })} title={tr("Renomear", "Rename")} className="flex size-6 items-center justify-center text-slate-400 transition hover:text-white"><Pencil className="size-3.5" /></button>
+                              <button type="button" onClick={() => setLayout((current) => moveCategory(current, group.id!, -1))} disabled={index === 0} title={tr("Subir", "Move up")} className="flex size-6 items-center justify-center text-slate-400 transition hover:text-white disabled:opacity-30"><ChevronUp className="size-3.5" /></button>
+                              <button type="button" onClick={() => setLayout((current) => moveCategory(current, group.id!, 1))} disabled={index >= layout.categories.length - 1} title={tr("Descer", "Move down")} className="flex size-6 items-center justify-center text-slate-400 transition hover:text-white disabled:opacity-30"><ChevronDown className="size-3.5" /></button>
+                              <button type="button" onClick={() => setLayout((current) => removeCategory(current, group.id!))} title={tr("Apagar categoria (as cartas continuam no deck)", "Delete category (the cards stay in the deck)")} className="flex size-6 items-center justify-center text-slate-400 transition hover:text-red-400"><Trash2 className="size-3.5" /></button>
+                            </div>
+                          ) : null}
+                        </div>
+                        {group.rows.length ? (
+                          <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
+                            {group.rows.map((row) => (
+                              <SortableDeckCard key={rowKey(row)} card={row} cardId={rowKey(row)} categoryId={group.id}>
+                                <DeckGridTile row={row} onIncrement={increment} onDecrement={decrement} onOpenGallery={setAltArtModelId} onPreview={setPreviewCard} organize={organizeFor(row)} />
+                              </SortableDeckCard>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-3 text-center text-xs text-slate-500">{tr("Arraste cartas para cá", "Drag cards here")}</p>
+                        )}
+                      </DropZone>
+                    ))}
+                  </div>
                 )}
-              </div>
+                </SortableContext>
+              </DropZone>
               {/* Atalho montar → jogar: só para deck salvo, completo e todo apto no simulador. O Treino usa a versão SALVA. */}
               {deckId && deckPlayability.playable && stats.mainDeckCount === DECK_MAIN_SIZE && stats.resourceDeckCount === DECK_RESOURCE_SIZE ? (
                 <Button
@@ -1879,6 +2185,29 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                   <p className="mt-2 text-xs leading-5 text-amber-200/60">{tr("Não bloqueia o deck — só marca Units que nunca formariam Link porque o Piloto nomeado não está na lista (nem como Piloto, nem como Comando/Piloto).", "Doesn't block the deck — it only flags Units that could never Link because the named Pilot isn't in the list (as a Pilot or a Command/Pilot).")}</p>
                 </div>
               ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="panel-cut rounded-none surface-panel">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between gap-4">
+                <h3 className="font-heading text-3xl uppercase heading-portal">Maybeboard</h3>
+                <Badge variant="outline" className="rounded-none border-amber-300/40 text-amber-200">{maybeCount} {tr(maybeCount === 1 ? "carta" : "cartas", maybeCount === 1 ? "card" : "cards")}</Badge>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-500">{tr("Cartas que você está considerando. Ficam salvas com o deck, mas não contam nas 50, na legalidade nem nas estatísticas.", "Cards you're considering. They're saved with the deck but don't count toward the 50, legality or stats.")}</p>
+              <DropZone id="zone:maybe" drop={{ kind: "maybe" }} className="mt-4 min-h-24 border border-dashed border-amber-300/25 p-2" activeClassName="border-amber-300/80 bg-amber-300/10">
+                {maybeRows.length ? (
+                  <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${mainTileColumns}, minmax(0, 1fr))` }}>
+                    {maybeRows.map((row) => (
+                      <DraggableCard key={rowKey(row)} source="maybe" card={row} cardId={rowKey(row)}>
+                        <MaybeTile row={row} onToDeck={(printId) => moveMaybeToDeck(printId, 1)} onChange={changeMaybeCopies} onPreview={setPreviewCard} />
+                      </DraggableCard>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-6 text-center text-sm text-muted-portal">{tr("Arraste cartas para cá, ou use o marcador (🔖) nas cartas da lista e a etiqueta nas cartas do deck.", "Drag cards here, or use the bookmark (🔖) on list cards and the tag on deck cards.")}</p>
+                )}
+              </DropZone>
             </CardContent>
           </Card>
 
@@ -1910,6 +2239,14 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
           </Card>
         </div>
         </div>
+        <DragOverlay dropAnimation={null}>
+          {dragCard ? (
+            <div className="aspect-[63/88] w-24 overflow-hidden border-2 border-primary shadow-2xl shadow-black/60">
+              {dragCard.imageMediumUrl || dragCard.imageUrl ? <img src={dragCard.imageMediumUrl || dragCard.imageUrl || ""} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-slate-950 p-2 text-center text-[10px] text-slate-300">{getCardDisplayName(dragCard, isPt)}</div>}
+            </div>
+          ) : null}
+        </DragOverlay>
+        </DndContext>
         ) : !isAuthenticated ? (
           <Card className="panel-cut rounded-none border border-amber-500/40 bg-slate-950/90 text-white p-8 sm:p-14 text-center relative overflow-hidden my-6">
             <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-20" />
@@ -1933,7 +2270,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                 <Button
                   size="lg"
                   onClick={() => {
-                    localStorage.setItem(DECKBUILDER_DRAFT_KEY, JSON.stringify({ deckName, visibility, entries }));
+                    localStorage.setItem(DECKBUILDER_DRAFT_KEY, JSON.stringify({ deckName, visibility, entries, builderLayout: layout }));
                     navigate("/login");
                   }}
                   className="rounded-none bg-primary text-primary-foreground font-heading uppercase tracking-wider text-sm px-6 shadow-lg shadow-primary/20"
@@ -1944,7 +2281,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                   size="lg"
                   variant="outline"
                   onClick={() => {
-                    localStorage.setItem(DECKBUILDER_DRAFT_KEY, JSON.stringify({ deckName, visibility, entries }));
+                    localStorage.setItem(DECKBUILDER_DRAFT_KEY, JSON.stringify({ deckName, visibility, entries, builderLayout: layout }));
                     navigate("/login");
                   }}
                   className="rounded-none border-white/20 font-heading uppercase tracking-wider text-sm px-6"

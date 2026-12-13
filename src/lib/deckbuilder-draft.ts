@@ -22,6 +22,8 @@ export type DeckbuilderDraft = {
   coverImage?: string;
   featuredCardIds: string[];
   entries: Array<{ cardId: string; quantity: number; section: DraftSection }>;
+  /** maybeboard/categorias/ordem do deckbuilder, como veio (quem usa passa por sanitizeDeckLayout) */
+  builderLayout?: unknown;
 };
 
 const VISIBILITIES = new Set<string>(["PRIVATE", "UNLISTED", "PUBLIC"]);
@@ -62,5 +64,6 @@ export function parseDeckbuilderDraft(raw: string | null): DeckbuilderDraft | nu
     ...(typeof draft.coverImage === "string" && draft.coverImage ? { coverImage: draft.coverImage } : {}),
     featuredCardIds: Array.isArray(draft.featuredCardIds) ? draft.featuredCardIds.filter((id): id is string => typeof id === "string" && Boolean(id)).slice(0, 2) : [],
     entries: [...merged.values()],
+    ...(draft.builderLayout && typeof draft.builderLayout === "object" ? { builderLayout: draft.builderLayout } : {}),
   };
 }

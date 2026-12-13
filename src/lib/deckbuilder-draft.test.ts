@@ -55,4 +55,10 @@ describe("parseDeckbuilderDraft", () => {
     expect(parseDeckbuilderDraft(JSON.stringify({ deckName: "x", entries: [] }))).toBeNull();
     expect(parseDeckbuilderDraft(JSON.stringify([1, 2]))).toBeNull();
   });
+  it("mantém a organização do deckbuilder (maybeboard/categorias) para quem usa limpar depois", () => {
+    const layout = { maybe: [{ cardId: "m1", quantity: 1 }], categories: [{ id: "c1", name: "Remoção" }], assign: {}, order: [] };
+    const draft = parseDeckbuilderDraft(JSON.stringify({ entries: [{ cardId: "p1", quantity: 1, section: "main" }], builderLayout: layout }));
+    expect(draft?.builderLayout).toEqual(layout);
+    expect(parseDeckbuilderDraft(JSON.stringify({ entries: [{ cardId: "p1", quantity: 1 }], builderLayout: "x" }))?.builderLayout).toBeUndefined();
+  });
 });
