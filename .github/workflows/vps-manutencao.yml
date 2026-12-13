@@ -21,6 +21,8 @@ name: Manutenção da VPS
 #   nova-conferir     só leitura, para a VPS nova (vps: nova): confere o que o deploy/vps-nova/bootstrap.sh deixou pronto
 #   dns-conferir      só leitura: para onde os domínios apontam no DNS oficial (autoritativo) e no Google/Cloudflare
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
+#   ssh-conferir      só leitura: por que o SSH do GitHub às vezes dá timeout — banimentos do fail2ban (quantos
+#                     caem em faixas do GitHub Actions), regras do firewall e conexões do sshd (só contagens)
 #   upgrade-preparar  só leitura: o que o upgrade de versão do Ubuntu vai encontrar
 #   upgrade-executar  em segundo plano (systemd-run, unidade temporária): com atualizações pendentes, instala e
 #                     reinicia; sem pendências no 25.04, faz o do-release-upgrade não interativo (mantém as configs
@@ -59,7 +61,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
       vps:
         description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
@@ -412,6 +414,56 @@ jobs:
               echo "dumps diários (.sql/.gz soltos em /root/backups): $(ls -1 /root/backups/*.sql* 2>/dev/null | wc -l) · mais recente: $(ls -1t /root/backups/*.sql* 2>/dev/null | head -1 | xargs -r basename)"
               echo "cópia fora da VPS configurada (rclone/restic/aws/s3cmd): $(for c in rclone restic aws s3cmd; do command -v $c >/dev/null && echo -n "$c "; done; crontab -l 2>/dev/null | grep -cE 'rclone|restic|s3|scp|rsync' ) "
               echo "tarefas no crontab do root: $(crontab -l 2>/dev/null | grep -cvE '^\s*(#|$)' || true) · com pg_dump: $(crontab -l 2>/dev/null | grep -c pg_dump || true) · timers systemd de backup: $(systemctl list-timers --all 2>/dev/null | grep -ciE 'backup|dump' || true)"
+            }
+
+            ssh_conferir() {
+              # repo público: só contagens, nunca endereços
+              secao "fail2ban (jail sshd)"
+              if systemctl is-active fail2ban >/dev/null 2>&1; then
+                fail2ban-client status sshd 2>/dev/null | grep -E "Currently|Total" | sed -E 's/^[|` -]+//'
+                echo "ação de banimento: $(fail2ban-client get sshd actions 2>/dev/null | tail -1 | xargs)"
+                echo "bantime: $(fail2ban-client get sshd bantime 2>/dev/null)s · maxretry: $(fail2ban-client get sshd maxretry 2>/dev/null)"
+              else
+                echo "fail2ban inativo"
+              fi
+              # banimentos das últimas 48h e quantos caem nas faixas do GitHub Actions (api.github.com/meta)
+              zcat -f /var/log/fail2ban.log* 2>/dev/null | awk -v d="$(date -u -d '48 hours ago' '+%F %T')" '$1" "$2 >= d && / Ban /{print $NF}' > /tmp/bans.txt || true
+              curl -s -m 20 https://api.github.com/meta > /tmp/gh-meta.json || true
+              python3 - <<'PY'
+            import ipaddress, json
+            bans = [l.strip() for l in open("/tmp/bans.txt") if l.strip()]
+            try:
+                nets = [ipaddress.ip_network(n) for n in json.load(open("/tmp/gh-meta.json")).get("actions", [])]
+            except Exception:
+                nets = []
+            def gh(ip):
+                try:
+                    a = ipaddress.ip_address(ip)
+                except ValueError:
+                    return False
+                return any(a.version == n.version and a in n for n in nets)
+            atuais = set()
+            try:
+                import subprocess
+                out = subprocess.run(["fail2ban-client", "get", "sshd", "banip"], capture_output=True, text=True).stdout
+                atuais = set(out.split())
+            except Exception:
+                pass
+            print(f"banimentos nas últimas 48h: {len(bans)} · de faixas do GitHub Actions: {sum(gh(b) for b in bans)}" + ("" if nets else " (lista do GitHub indisponível)"))
+            print(f"banidos agora: {len(atuais)} · de faixas do GitHub Actions: {sum(gh(b) for b in atuais)}")
+            PY
+              rm -f /tmp/bans.txt /tmp/gh-meta.json
+              secao "firewall"
+              ufw status 2>/dev/null | head -1
+              echo "regras ufw com LIMIT (cortam conexões repetidas): $(ufw status 2>/dev/null | grep -c LIMIT || true)"
+              echo "regras nftables/iptables de DROP/REJECT: $(nft list ruleset 2>/dev/null | grep -cE 'drop|reject' || iptables -S 2>/dev/null | grep -cE 'DROP|REJECT')"
+              secao "sshd (últimas 24h)"
+              J=$(journalctl -u ssh -u sshd --since '24 hours ago' 2>/dev/null)
+              echo "logins por chave aceitos: $(echo "$J" | grep -c 'Accepted publickey' || true)"
+              echo "tentativas com usuário inválido: $(echo "$J" | grep -ciE 'invalid user' || true) · falhas de autenticação: $(echo "$J" | grep -ciE 'authentication failure|failed (password|publickey)' || true)"
+              echo "conexões descartadas por excesso (MaxStartups): $(echo "$J" | grep -ciE 'drop connection|maxstartups|beginning MaxStartups' || true)"
+              echo "MaxStartups: $(sshd -T 2>/dev/null | awk '/^maxstartups/{print $2}') · PerSourcePenalties: $(sshd -T 2>/dev/null | awk '/^persourcepenalties/{$1=""; print}' | xargs)"
+              echo "penalidades por origem aplicadas (OpenSSH 10): $(echo "$J" | grep -ciE 'penalty' || true)"
             }
 
             upgrade_preparar() {
@@ -1078,6 +1130,7 @@ jobs:
               inventario-migracao) inventario_migracao ;;
               nova-conferir) nova_conferir ;;
               seguranca-conferir) seguranca_conferir ;;
+              ssh-conferir) ssh_conferir ;;
               upgrade-preparar) upgrade_preparar ;;
               upgrade-executar) upgrade_executar ;;
               upgrade-status) upgrade_status ;;
