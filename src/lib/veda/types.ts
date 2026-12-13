@@ -71,6 +71,8 @@ export interface VedaStanding {
   archetype: VedaArchetypeRef | null;
   record: string | null;
   hasDecklist: boolean;
+  /** até 3 cartas que representam a lista (só no top 8 com decklist) — miniaturas no report */
+  keyCards?: VedaDeckCard[];
 }
 
 export interface VedaMetaSlice {

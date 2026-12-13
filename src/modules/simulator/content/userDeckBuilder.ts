@@ -78,7 +78,16 @@ function isResource(item: UserDeckItemInput): boolean {
  * no setup do jogo). Cartas de recurso são aceitas e preenchidas até 10.
  * Apenas cartas do deck principal (50 cartas) são validadas quanto à implementação no motor.
  */
-export function buildDeckListFromUserDeck(deck: UserDeckInput): DeckList {
+export interface BuildUserDeckOptions {
+  /**
+   * Partida livre de teste contra o bot: aceita qualquer quantidade de cartas no deck
+   * principal (precisa de pelo menos 1). Abaixo de 12 (5 na mão + 6 escudos) o jogador
+   * perde por deck vazio na 1ª compra — é a regra normal, não um erro.
+   */
+  allowAnySize?: boolean;
+}
+
+export function buildDeckListFromUserDeck(deck: UserDeckInput, options: BuildUserDeckOptions = {}): DeckList {
   const mainDefs: CardDef[] = [];
   const resourceDefs: CardDef[] = [];
   const unsupportedCodes = new Set<string>();
@@ -139,7 +148,11 @@ export function buildDeckListFromUserDeck(deck: UserDeckInput): DeckList {
     );
   }
 
-  if (mainDefs.length !== 50) {
+  if (options.allowAnySize && mainDefs.length === 0) {
+    throw new UserDeckSimulatorError(`O deck "${deck.name}" não tem cartas no deck principal.`, 400);
+  }
+
+  if (!options.allowAnySize && mainDefs.length !== 50) {
     throw new UserDeckSimulatorError(
       `O deck "${deck.name}" possui ${mainDefs.length} cartas principais (o regulamento do Gundam TCG exige exatamente 50 cartas).`,
       400,

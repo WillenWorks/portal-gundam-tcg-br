@@ -11,7 +11,7 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { Bot, Loader2, Swords, User, ShieldCheck, ArrowLeft, CircleCheck, CircleX } from "lucide-react";
 
-import { api, type SimulatorTrainingLevel } from "@/lib/api";
+import { api, type SimulatorDeckOption, type SimulatorTrainingLevel } from "@/lib/api";
 import { SIMULATOR_DECK_PRESETS, STARTER_DECK_PRESETS, TEST_DECK_PRESETS } from "@/modules/simulator/content/simulatorDeckPresets";
 import { useMySimulatorDecks } from "@/modules/simulator/ui/useMySimulatorDecks";
 import { SimulatorDeckCoverageNotice } from "@/modules/simulator/ui/SimulatorDeckCoverageNotice";
@@ -66,11 +66,17 @@ export default function SimulatorTrainingPage() {
   const [botDeckId, setBotDeckId] = useState<string>("SAME");
   const [level, setLevel] = useState<SimulatorTrainingLevel>("normal");
   const [starting, setStarting] = useState(false);
+  // Partida livre: testa decks incompletos ou acima do limite (sem conferir 50+10 cartas).
+  const [freeDeck, setFreeDeck] = useState(false);
 
+  const isDeckUsable = (deck: SimulatorDeckOption) => (freeDeck ? (deck.freeTestValid ?? deck.simulatorValid) : deck.simulatorValid);
   const playerOwnDeck = myDecks.find((d) => d.id === playerDeckId);
   const actualBotDeckId = botDeckId === "SAME" ? playerDeckId : botDeckId;
   const botOwnDeck = myDecks.find((d) => d.id === actualBotDeckId);
-  const blockedDeck = playerOwnDeck && !playerOwnDeck.simulatorValid ? playerOwnDeck : botOwnDeck && !botOwnDeck.simulatorValid ? botOwnDeck : null;
+  const blockedDeck = playerOwnDeck && !isDeckUsable(playerOwnDeck) ? playerOwnDeck : botOwnDeck && !isDeckUsable(botOwnDeck) ? botOwnDeck : null;
+  // bloqueado só pela contagem de cartas — a partida livre resolve
+  const blockedOnlyBySize = Boolean(blockedDeck && !freeDeck && blockedDeck.freeTestValid);
+  const shortDeck = freeDeck ? [playerOwnDeck, botOwnDeck].find((d) => d && typeof d.mainCount === "number" && d.mainCount < 12) : undefined;
 
   // Reconexão: se o jogador já está numa partida ativa (treino ou não), a
   // própria tela de partida resolve — aqui a gente só oferece começar uma nova.
@@ -90,6 +96,10 @@ export default function SimulatorTrainingPage() {
   }, [navigate]);
 
   const startTraining = async () => {
+    if (blockedDeck && blockedOnlyBySize) {
+      toast.error(tr(`"${blockedDeck.name}" não tem 50 cartas — marque "Partida livre" para testar assim mesmo.`, `"${blockedDeck.name}" doesn't have 50 cards — tick "Free match" to test it anyway.`));
+      return;
+    }
     if (blockedDeck) {
       toast.error(tr(`"${blockedDeck.name}" tem carta sem cobertura no simulador — veja o aviso abaixo e troque de deck.`, `"${blockedDeck.name}" has a card the simulator doesn't support — see the notice below and pick another deck.`));
       return;
@@ -100,6 +110,7 @@ export default function SimulatorTrainingPage() {
         playerDeckId,
         botDeckId: actualBotDeckId,
         level,
+        ...(freeDeck ? { freeDeck: true } : {}),
       });
       navigate(`/simulador/partida/${matchId}`);
     } catch (err) {
@@ -172,7 +183,7 @@ export default function SimulatorTrainingPage() {
                             {myDecks.map((deck) => (
                               <SelectItem key={deck.id} value={deck.id} className="cursor-pointer py-2 px-3 text-xs uppercase tracking-wide focus:bg-primary/20 focus:text-primary">
                                 <span className="flex items-center gap-1.5">
-                                  {deck.simulatorValid ? (
+                                  {isDeckUsable(deck) ? (
                                     <CircleCheck className="size-3 shrink-0 text-emerald-400" />
                                   ) : (
                                     <CircleX className="size-3 shrink-0 text-red-400" />
@@ -232,7 +243,7 @@ export default function SimulatorTrainingPage() {
                             {myDecks.map((deck) => (
                               <SelectItem key={deck.id} value={deck.id} className="cursor-pointer py-2 px-3 text-xs uppercase tracking-wide focus:bg-primary/20 focus:text-primary">
                                 <span className="flex items-center gap-1.5">
-                                  {deck.simulatorValid ? (
+                                  {isDeckUsable(deck) ? (
                                     <CircleCheck className="size-3 shrink-0 text-emerald-400" />
                                   ) : (
                                     <CircleX className="size-3 shrink-0 text-red-400" />
@@ -280,7 +291,36 @@ export default function SimulatorTrainingPage() {
                   </div>
                 </div>
 
-                {blockedDeck ? <SimulatorDeckCoverageNotice deck={blockedDeck} /> : null}
+                <label className="flex cursor-pointer items-start gap-3 rounded-md border border-white/10 bg-black/20 p-3 light:border-slate-300 light:bg-slate-100">
+                  <input type="checkbox" checked={freeDeck} onChange={(e) => setFreeDeck(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+                  <span className="space-y-0.5">
+                    <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-white light:text-slate-900">{tr("Partida livre (teste)", "Free match (test)")}</span>
+                    <span className="block text-xs text-muted-portal">
+                      {tr(
+                        "Não confere a quantidade de cartas (50 no deck principal e 10 de recurso): dá pra testar um deck incompleto ou em construção. Recursos que faltarem são completados automaticamente. A partida não entra nas estatísticas.",
+                        "Doesn't check the card count (50 main deck, 10 resources): test an incomplete or in-progress deck. Missing resources are filled in automatically. The match doesn't count towards stats.",
+                      )}
+                    </span>
+                  </span>
+                </label>
+
+                {shortDeck ? (
+                  <p className="text-xs text-amber-300">
+                    {tr(
+                      `"${shortDeck.name}" tem ${shortDeck.mainCount} carta(s) no deck principal. A partida começa com 5 na mão e 6 nos escudos, então com menos de 12 você perde por deck vazio na primeira compra.`,
+                      `"${shortDeck.name}" has ${shortDeck.mainCount} main deck card(s). The game starts with 5 in hand and 6 shields, so with fewer than 12 you lose by empty deck on your first draw.`,
+                    )}
+                  </p>
+                ) : null}
+
+                {blockedOnlyBySize && blockedDeck ? (
+                  <p className="text-xs text-amber-300">
+                    {tr(
+                      `"${blockedDeck.name}" não tem 50 cartas no deck principal. Marque "Partida livre" para jogar com ele assim mesmo.`,
+                      `"${blockedDeck.name}" doesn't have 50 main deck cards. Tick "Free match" to play with it anyway.`,
+                    )}
+                  </p>
+                ) : blockedDeck ? <SimulatorDeckCoverageNotice deck={blockedDeck} /> : null}
 
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-400 light:text-slate-600">{tr("Dificuldade da IA", "AI difficulty")}</p>

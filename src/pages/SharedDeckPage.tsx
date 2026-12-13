@@ -74,6 +74,7 @@ import {
 } from "@/lib/deck-analytics-engine";
 import { detectDeckTokens } from "@/lib/deck-tokens";
 import { isNonStatsCard } from "@/lib/deck-legality";
+import { sanitizeDeckLayout } from "@/lib/deck-layout";
 import { GAME_COLOR_HEX } from "@/lib/gundam-catalog";
 import { earliestPlayableTurn, isBoardDevelopmentCard } from "@/lib/opening-hand-score";
 import { mapApiCard } from "@/lib/api";
@@ -553,7 +554,22 @@ export default function SharedDeckPage() {
   const exBaseRow = useMemo(() => allRows.find((row) => row.section === "ex_base"), [allRows]);
   const exResourceRow = useMemo(() => allRows.find((row) => row.section === "ex_resource"), [allRows]);
 
-  const visibleRows = useMemo(() => [...mainRows, ...resourceRows], [mainRows, resourceRows]);
+  // Maybeboard do dono (Deck.builderLayout): só exibido aqui, fora de toda conta do deck
+  const maybeRows: DeckRow[] = useMemo(() => {
+    if (!deck) return [];
+    const cards = new Map((deck.maybeCards || []).filter(Boolean).map((raw) => {
+      const card = mapApiCard(raw);
+      return [card.printId || card.id, card] as const;
+    }));
+    return sanitizeDeckLayout(deck.builderLayout).maybe
+      .map((entry) => {
+        const card = cards.get(entry.cardId);
+        return card ? { ...card, quantity: entry.quantity, section: "maybe" } : null;
+      })
+      .filter(Boolean) as DeckRow[];
+  }, [deck]);
+
+  const visibleRows = useMemo(() => [...mainRows, ...resourceRows, ...maybeRows], [mainRows, resourceRows, maybeRows]);
 
   // Telemetria Unificada (100% idêntica ao Deckbuilder)
   const telemetry = useMemo(
@@ -1370,6 +1386,29 @@ export default function SharedDeckPage() {
                         key={`${row.id}-res`}
                         row={row}
                         usage={cardUsageMap[row.code]}
+                        onPreview={() => setPreviewIndex(visibleRows.findIndex((r) => r === row))}
+                      />
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* MAYBEBOARD (cartas que o dono está considerando, fora do deck) */}
+            {maybeRows.length > 0 && (
+              <Card className="panel-cut rounded-none surface-panel border-slate-200 dark:border-white/10">
+                <CardContent className="p-5">
+                  <div className="mb-4 border-b border-slate-200 pb-3 dark:border-white/10">
+                    <h3 className="font-heading text-base uppercase text-slate-900 dark:text-white">
+                      Maybeboard ({maybeRows.reduce((acc, r) => acc + r.quantity, 0)})
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">{tr("Cartas que o autor está considerando. Não fazem parte do deck.", "Cards the author is considering. They're not part of the deck.")}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 opacity-90 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
+                    {maybeRows.map((row) => (
+                      <ReadOnlyCardTile
+                        key={`${row.id}-maybe`}
+                        row={row}
                         onPreview={() => setPreviewIndex(visibleRows.findIndex((r) => r === row))}
                       />
                     ))}

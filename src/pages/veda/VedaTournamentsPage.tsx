@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { VedaShell } from "@/components/veda/VedaShell";
 import { VedaArchetypeBadge } from "@/components/veda/VedaArchetypeBadge";
+import { VedaColorPills } from "@/components/veda/VedaColorPills";
 import { VedaPlayerLink } from "@/components/veda/VedaPlayerLink";
 import { VedaSourceCredit } from "@/components/veda/VedaSourceCredit";
 import { VedaEmptyView, VedaErrorView, VedaLoadingView } from "@/components/veda/VedaStateViews";
@@ -777,14 +778,30 @@ export default function VedaTournamentsPage() {
                                         {standing.player.name}
                                       </p>
                                       {standing.archetype && (
-                                        <p className="truncate text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                                          {standing.archetype.name}
+                                        <p className="flex items-center gap-1.5 truncate text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                          <VedaColorPills colors={standing.archetype.colors} size="xs" className="shrink-0" />
+                                          <span className="truncate">{standing.archetype.name}</span>
                                         </p>
                                       )}
                                     </div>
                                   </div>
 
                                   <div className="flex items-center gap-2 shrink-0">
+                                    {standing.keyCards?.length ? (
+                                      <Link
+                                        href={`/torneios/${tournament.id}/lista/${standing.entryId}`}
+                                        className="hidden sm:flex items-center gap-0.5"
+                                        title={standing.keyCards.map((c) => c.namePt || c.name).join(" · ")}
+                                      >
+                                        {standing.keyCards.map((card) => (
+                                          <span key={card.code} className="h-[39px] w-7 overflow-hidden rounded-[2px] border dark:border-white/15 light:border-slate-300 bg-slate-900">
+                                            {card.imageUrl ? (
+                                              <img loading="lazy" decoding="async" src={card.imageUrl} alt={card.namePt || card.name} className="h-full w-full object-cover" />
+                                            ) : null}
+                                          </span>
+                                        ))}
+                                      </Link>
+                                    ) : null}
                                     {standing.record && (
                                       <span className="font-mono text-[10px] text-slate-600 dark:text-cyan-300 px-1 py-0.5 rounded-xs dark:bg-black/40 light:bg-slate-200">
                                         {standing.record}

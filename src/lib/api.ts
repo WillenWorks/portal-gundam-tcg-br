@@ -104,6 +104,10 @@ export type ApiDeck = {
   items: Array<{ id: string; cardId: string; quantity: number; section: string; card?: any }>;
   legality?: { valid: boolean; issues: Array<{ type: string; message: string; cardModelId?: string }> };
   featuredCards?: Array<{ id: string; code?: string; name: string; imageUrl: string | null; color?: string | null }>;
+  /** maybeboard, categorias e ordem manual do deckbuilder (src/lib/deck-layout.ts) */
+  builderLayout?: unknown;
+  /** impressões das cartas do maybeboard (só em /decks/me/:id e /decks/share/:shareId) */
+  maybeCards?: any[];
 };
 
 export type PopularLrCard = {
@@ -1127,6 +1131,10 @@ export type SimulatorDeckOption = {
   name: string;
   format: string;
   simulatorValid: boolean;
+  /** vale para a partida livre contra o bot (sem conferência de 50+10 cartas) */
+  freeTestValid?: boolean;
+  /** cartas no deck principal, quando o deck pôde ser montado */
+  mainCount?: number | null;
   unplayableCards: string[];
   reason: string | null;
 };
@@ -1861,7 +1869,7 @@ export const api = {
   // Modo treino solo contra o bot heurístico (docs/44 Fase 2 §4.2). Cria uma
   // partida com o jogador no assento A e o bot no B; a UI de partida é a mesma
   // (`/simulador/partida/:matchId`), o bot joga sozinho via worker `sim-bot`.
-  startSimulatorTraining: (payload: { deckId?: string; playerDeckId?: string; botDeckId?: string; level: SimulatorTrainingLevel }) =>
+  startSimulatorTraining: (payload: { deckId?: string; playerDeckId?: string; botDeckId?: string; level: SimulatorTrainingLevel; freeDeck?: boolean }) =>
     request<{ matchId: string; counterDeck?: Pick<ZeroCounterSummary, "persona" | "archetype" | "fallback"> }>("/simulator/training/new", { method: "POST", body: JSON.stringify(payload) }),
   getSimulatorTraining: (id: string) =>
     request<{ seated: true } & SimulatorMatchView>(`/simulator/training/${id}`, undefined, { bypassCache: true }),

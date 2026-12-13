@@ -22,6 +22,7 @@ import { tournamentCreateSchema, tournamentUpdateSchema } from "./tournamentInpu
 import { tournamentListLimit } from "./tournamentsList.ts";
 import { parseCardEffects } from "../src/lib/gundam-card-effects.ts";
 import { LATEST_SEASON, normalizeSeasonCode } from "../src/lib/seasons.ts";
+import { isDeckLayoutEmpty, sanitizeDeckLayout } from "../src/lib/deck-layout.ts";
 import { DECK_MAIN_SIZE, DECK_RESOURCE_SIZE, DECK_MAX_COLORS, DECK_MAX_COPIES_DEFAULT, NON_STATS_SECTIONS, computeDeckLegality, type DeckLegalityData } from "../src/lib/deck-legality.ts";
 import { buildSt01DeckList } from "../src/modules/simulator/fixtures/st01Deck.ts";
 import { buildSt02DeckList } from "../src/modules/simulator/fixtures/st02Deck.ts";
@@ -5185,7 +5186,7 @@ app.get("/api/decks/share/:shareId", authOptional, async (req: RequestWithUser, 
   });
   if (!deck || deck.visibility === "PRIVATE") return res.status(404).json({ error: "Deck não encontrado." });
   const legality = await loadDeckLegalityData();
-  const enriched = (await enrichDecksWithFeaturedCards([deck], legality))[0];
+  const enriched = await attachMaybeCards((await enrichDecksWithFeaturedCards([deck], legality))[0]);
   res.json({
     ...enriched,
     hasLiked: Array.isArray(deck.likes) && deck.likes.length > 0,
@@ -5228,7 +5229,7 @@ app.get("/api/decks/me/:id", authRequired, async (req: RequestWithUser, res) => 
   });
   if (!deck) return res.status(404).json({ error: "Deck não encontrado." });
   const legality = await loadDeckLegalityData();
-  res.json((await enrichDecksWithFeaturedCards([deck], legality))[0]);
+  res.json(await attachMaybeCards((await enrichDecksWithFeaturedCards([deck], legality))[0]));
 });
 
 /** Confere que todo cardId do payload é uma impressão (Card) de verdade antes de
@@ -5266,8 +5267,25 @@ async function topUpDeckResources(items: Array<{ cardId: string; quantity: numbe
 
 const DECK_VISIBILITIES = new Set<string>(["PRIVATE", "UNLISTED", "PUBLIC"]);
 
+/** Organização do deckbuilder (maybeboard, categorias, ordem manual): limpa o que veio do navegador e tira do
+ *  maybeboard as cartas que não existem. `undefined` = o cliente não mandou (cliente antigo) → não mexe. */
+async function cleanBuilderLayout(raw: unknown): Promise<Prisma.InputJsonValue | typeof Prisma.DbNull | undefined> {
+  if (raw === undefined) return undefined;
+  const layout = sanitizeDeckLayout(raw);
+  const invalid = new Set(await findInvalidDeckCardIds(layout.maybe));
+  if (invalid.size) layout.maybe = layout.maybe.filter((entry) => !invalid.has(entry.cardId));
+  return isDeckLayoutEmpty(layout) ? Prisma.DbNull : (layout as unknown as Prisma.InputJsonValue);
+}
+
+/** Junta ao deck as impressões das cartas do maybeboard, para o deckbuilder e a página do deck mostrarem as imagens. */
+async function attachMaybeCards<T extends { builderLayout?: unknown }>(deck: T): Promise<T & { maybeCards: unknown[] }> {
+  const ids = sanitizeDeckLayout(deck.builderLayout).maybe.map((entry) => entry.cardId);
+  const maybeCards = ids.length ? await prisma.card.findMany({ where: { id: { in: ids } } }) : [];
+  return { ...deck, maybeCards };
+}
+
 app.post("/api/decks/me", authRequired, async (req: RequestWithUser, res) => {
-  const { name, format, visibility, notes, coverImage, featuredCardIds, isPrimary, items } = req.body as {
+  const { name, format, visibility, notes, coverImage, featuredCardIds, isPrimary, items, builderLayout } = req.body as {
     name: string;
     format: string;
     visibility: "PRIVATE" | "UNLISTED" | "PUBLIC";
@@ -5276,6 +5294,7 @@ app.post("/api/decks/me", authRequired, async (req: RequestWithUser, res) => {
     featuredCardIds?: string[];
     isPrimary?: boolean;
     items: Array<{ cardId: string; quantity: number; section?: string }>;
+    builderLayout?: unknown;
   };
 
   if (isPrimary) await prisma.deck.updateMany({ where: { userId: req.user!.userId }, data: { isPrimary: false } });
@@ -5293,6 +5312,7 @@ app.post("/api/decks/me", authRequired, async (req: RequestWithUser, res) => {
       coverImage: coverImage || null,
       featuredCardIds: Array.isArray(featuredCardIds) ? featuredCardIds.filter(Boolean).slice(0, 2) : [],
       isPrimary: Boolean(isPrimary),
+      builderLayout: (await cleanBuilderLayout(builderLayout)) ?? Prisma.DbNull,
       items: { create: completeItems.map((item) => ({ cardId: item.cardId, quantity: item.quantity, section: item.section ?? "main" })) },
     },
     include: { items: true },
@@ -5302,7 +5322,7 @@ app.post("/api/decks/me", authRequired, async (req: RequestWithUser, res) => {
 
 app.put("/api/decks/me/:id", authRequired, async (req: RequestWithUser, res) => {
   const deckId = String(req.params.id);
-  const { name, format, visibility, notes, coverImage, featuredCardIds, isPrimary, items } = req.body as {
+  const { name, format, visibility, notes, coverImage, featuredCardIds, isPrimary, items, builderLayout } = req.body as {
     name: string;
     format: string;
     visibility: "PRIVATE" | "UNLISTED" | "PUBLIC";
@@ -5311,12 +5331,14 @@ app.put("/api/decks/me/:id", authRequired, async (req: RequestWithUser, res) => 
     featuredCardIds?: string[];
     isPrimary?: boolean;
     items: Array<{ cardId: string; quantity: number; section?: string }>;
+    builderLayout?: unknown;
   };
   const existing = await prisma.deck.findFirst({ where: { id: deckId, userId: req.user!.userId } });
   if (!existing) return res.status(404).json({ error: "Deck não encontrado." });
   const invalidIds = await findInvalidDeckCardIds(items || []);
   if (invalidIds.length) return res.status(400).json({ error: `Carta(s) inválida(s) no deck: ${invalidIds.join(", ")}. Recarregue a página e tente de novo.` });
   if (isPrimary) await prisma.deck.updateMany({ where: { userId: req.user!.userId }, data: { isPrimary: false } });
+  const cleanLayout = await cleanBuilderLayout(builderLayout);
   await prisma.deckItem.deleteMany({ where: { deckId } });
   const completeItems = await topUpDeckResources(items || []);
   const deck = await prisma.deck.update({
@@ -5330,6 +5352,7 @@ app.put("/api/decks/me/:id", authRequired, async (req: RequestWithUser, res) => 
       coverImage: coverImage || null,
       featuredCardIds: Array.isArray(featuredCardIds) ? featuredCardIds.filter(Boolean).slice(0, 2) : [],
       isPrimary: Boolean(isPrimary),
+      ...(cleanLayout === undefined ? {} : { builderLayout: cleanLayout }),
       items: { create: completeItems.map((item) => ({ cardId: item.cardId, quantity: item.quantity, section: item.section ?? "main" })) },
     },
     include: { items: true },
@@ -5492,11 +5515,15 @@ app.get("/api/simulator/my-decks", authRequired, async (req: RequestWithUser, re
   res.json(
     decks.map((deck) => {
       const coverage = checkUserDeckSimulatorCoverage(deck);
+      // Partida livre contra o bot: só a cobertura de cartas importa, não a contagem 50+10.
+      const freeCoverage = coverage.valid ? coverage : checkUserDeckSimulatorCoverage(deck, { allowAnySize: true });
       return {
         id: deck.id,
         name: deck.name,
         format: deck.format,
         simulatorValid: coverage.valid,
+        freeTestValid: freeCoverage.valid,
+        mainCount: freeCoverage.list?.main.length ?? null,
         unplayableCards: coverage.unplayableCards,
         reason: coverage.reason ?? null,
       };
@@ -5526,7 +5553,10 @@ app.post("/api/simulator/training/new", authRequired, async (req: RequestWithUse
     botDeckId?: unknown;
     level?: unknown;
     persona?: unknown;
+    freeDeck?: unknown;
   };
+  // Partida livre de teste: decks do jogador sem conferência de 50+10 cartas (a cobertura de motor continua valendo).
+  const freeDeck = body.freeDeck === true;
 
   const rawPlayerId = String(body.playerDeckId || body.deckId || "").trim();
   const rawBotId = String(body.botDeckId || rawPlayerId).trim();
@@ -5586,7 +5616,7 @@ app.post("/api/simulator/training/new", authRequired, async (req: RequestWithUse
           `Deck "${id}" não encontrado no seu perfil nem entre os starters (${[...Object.keys(VALIDATED_DECKS), ...Object.keys(GD01_TEST_DECKS), ...Object.keys(META_DECKS_GD02_ERA), ...Object.keys(GD03_TEST_DECKS), ...Object.keys(GD04_TEST_DECKS), ...Object.keys(ST09_DECKS), ...Object.keys(GD05_DECKS), ...Object.keys(ST10_TEST_DECKS), ...Object.keys(EB01_TEST_DECKS), ...Object.keys(ST11_TO_14_DECKS), ...Object.keys(GD06_TEST_DECKS), ...Object.keys(TEST_VER_DECKS)].sort().join(", ")}).`,
         );
       }
-      const list = buildDeckListFromUserDeck(dbDeck);
+      const list = buildDeckListFromUserDeck(dbDeck, { allowAnySize: freeDeck });
       return { key: dbDeck.name, list };
     };
 
@@ -5627,6 +5657,7 @@ app.post("/api/simulator/training/new", authRequired, async (req: RequestWithUse
       persona: body.persona,
       botCounter: counter?.summary,
       human: { userId: req.user!.userId, displayName: req.user!.username },
+      freeDeck,
     });
     // a lista do counter NÃO vai aqui — só no fim da partida (`botDeckList` da view)
     res.status(201).json({

@@ -115,6 +115,22 @@ describe("Decks Customizados do Usuário no Modo Treino Solo", () => {
     expect(() => buildDeckListFromUserDeck(shortDeck)).toThrow(UserDeckSimulatorError);
   });
 
+  it("partida livre (allowAnySize): aceita deck incompleto e completa os recursos; deck vazio continua recusado", () => {
+    const shortDeck: UserDeckInput = {
+      name: "Deck Incompleto",
+      items: [
+        { card: { code: "ST01-001" }, quantity: 7, section: "main" },
+        { card: { code: "ST01-RESOURCE" }, quantity: 3, section: "resource" },
+      ],
+    };
+    const list = buildDeckListFromUserDeck(shortDeck, { allowAnySize: true });
+    expect(list.main).toHaveLength(7);
+    expect(list.resources).toHaveLength(10);
+
+    const emptyDeck: UserDeckInput = { name: "Vazio", items: [{ card: { code: "ST01-RESOURCE" }, quantity: 10, section: "resource" }] };
+    expect(() => buildDeckListFromUserDeck(emptyDeck, { allowAnySize: true })).toThrow(UserDeckSimulatorError);
+  });
+
   it("executa partida de treino solo com o humano usando deck customizado contra o bot usando ST01", async () => {
     _resetAllMatchesForTests();
     const customDeck = createSampleUserDeck("Deck do Willen");

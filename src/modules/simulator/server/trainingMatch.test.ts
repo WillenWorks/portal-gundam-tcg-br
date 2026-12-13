@@ -142,6 +142,31 @@ describe("createTrainingMatch", () => {
   });
 });
 
+describe("createTrainingMatch — partida livre (freeDeck)", () => {
+  const full = () => VALIDATED_DECKS.ST01.build();
+
+  it("sem freeDeck, um deck incompleto é recusado pelo motor", () => {
+    const small = { main: full().main.slice(0, 20), resources: full().resources };
+    expect(() => createTrainingMatch({ deckId: "meu-deck", playerDeckList: small, botDeckList: full(), level: "facil", human: HUMAN })).toThrow(/50 cartas/);
+  });
+
+  it("com freeDeck aceita deck incompleto, marca a partida e a visão", () => {
+    const small = { main: full().main.slice(0, 20), resources: full().resources.slice(0, 4) };
+    const { matchId } = createTrainingMatch({ deckId: "meu-deck", playerDeckList: small, botDeckList: full(), level: "facil", human: HUMAN, seed: 3, freeDeck: true });
+    const match = getMatch(matchId)!;
+    expect(match.freeDeck).toBe(true);
+    expect(matchViewFor(match, "A").freeDeck).toBe(true);
+    driveHumanUntilNotActive(matchId);
+    expect(getMatch(matchId)!.state.gameOver).toBeFalsy();
+  });
+
+  it("com freeDeck aceita deck acima de 50 cartas", () => {
+    const big = { main: [...full().main, ...full().main.slice(0, 10)], resources: full().resources };
+    const { matchId } = createTrainingMatch({ deckId: "meu-deck", playerDeckList: big, botDeckList: full(), level: "facil", human: HUMAN, seed: 3, freeDeck: true });
+    expect(getMatch(matchId)!.state.players.A.deck.length + getMatch(matchId)!.state.players.A.hand.length).toBe(60);
+  });
+});
+
 describe("botSeatFromSeats", () => {
   it("acha o assento de bot num blob cru", () => {
     expect(botSeatFromSeats({ A: { userId: "x" }, B: { userId: "sim-bot", bot: { level: "normal" } } })).toBe("B");
