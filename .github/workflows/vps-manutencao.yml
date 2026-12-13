@@ -14,11 +14,6 @@ name: Manutenção da VPS
 #   baseline-aplicar  faz um backup e então troca o histórico de migrations (scripts/prisma-baseline.mjs --yes)
 #   inventario-migracao só leitura: o que precisa ir para uma VPS nova (domínios/DNS, certificados, uploads, Patanet,
 #                     Docker, serviços e agendamentos) — sem valores do .env, só nomes, tamanhos e sim/não
-#   migrar-ensaio     copia bancos, código, imagens, .env, nginx e certificados da VPS atual (só leitura nela) para a
-#                     nova e liga tudo lá com Instagram/Discord desligados (deploy/vps-nova/migrar.sh); repetível
-#   migrar-virada     a virada de verdade: mesma cópia, com ~1-2 min de site parado; testes ok → aposenta a VPS atual,
-#                     testes falharam → religa a VPS atual. Depois: DNS + secrets VPS_HOST/VPS_SSH_KEY
-#   nova-conferir     só leitura, para a VPS nova (vps: nova): confere o que o deploy/vps-nova/bootstrap.sh deixou pronto
 #   dns-conferir      só leitura: para onde os domínios apontam no DNS oficial (autoritativo) e no Google/Cloudflare
 #   seguranca-conferir só leitura: exposição de portas, firewall, SSH, backups (só sim/não e contagens)
 #   ssh-conferir      só leitura: por que o SSH do GitHub às vezes dá timeout — banimentos do fail2ban (quantos
@@ -61,13 +56,8 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, nova-conferir, migrar-ensaio, migrar-virada, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
         default: diagnostico
-      vps:
-        description: "Qual VPS (atual = produção de hoje; nova = a da conta nova, secrets NOVA_VPS_*)"
-        type: choice
-        options: [atual, nova]
-        default: atual
 
 # nunca junto com um deploy ou outra manutenção
 concurrency:
@@ -83,7 +73,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-        if: inputs.tarefa == 'nginx-aplicar' || startsWith(inputs.tarefa, 'migrar-')
+        if: inputs.tarefa == 'nginx-aplicar'
       - name: Envia a configuração do nginx
         if: inputs.tarefa == 'nginx-aplicar'
         uses: appleboy/scp-action@v1.0.0
@@ -96,39 +86,7 @@ jobs:
           target: /root/nginx-novo
           strip_components: 2
           overwrite: true
-      # VPS nova: mostra só as impressões digitais (não são segredo) da chave do secret e do servidor, para conferir
-      # com `ssh-keygen -lf /root/.ssh/github_actions.pub` e `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` na VPS
-      - name: Conferir chave da VPS nova
-        if: inputs.vps == 'nova'
-        env:
-          K: ${{ secrets.NOVA_VPS_SSH_KEY }}
-          H: ${{ secrets.NOVA_VPS_HOST }}
-          HA: ${{ secrets.VPS_HOST }}
-        run: |
-          umask 077; printf '%s\n' "$K" | tr -d '\r' > /tmp/k
-          echo "linhas no secret: $(grep -c '' /tmp/k) · começa com BEGIN: $(head -1 /tmp/k | grep -q 'BEGIN OPENSSH PRIVATE KEY' && echo sim || echo não) · termina com END: $(grep -v '^$' /tmp/k | tail -1 | grep -q 'END OPENSSH PRIVATE KEY' && echo sim || echo não)"
-          echo "chave do secret: $(ssh-keygen -y -f /tmp/k 2>&1 | ssh-keygen -lf - 2>&1)"
-          echo "host: $(printf %s "$H" | wc -c) caracteres · é o IP da VPS nova (189.24.18.58): $([ "$H" = "189.24.18.58" ] && echo sim || echo não) · igual ao VPS_HOST (a antiga): $([ "$H" = "$HA" ] && echo sim || echo não)"
-          echo "chave do servidor: $(ssh-keyscan -t ed25519 -T 10 "$H" 2>&1 | grep -v '^#' | ssh-keygen -lf - 2>&1)"
-          ssh -v -i /tmp/k -o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=15 root@"$H" 'echo LOGIN_OK; hostname' 2>&1 \
-            | grep -E "LOGIN_OK|srv|Remote protocol|Authenticat|Offering|Server accepts|Permission denied|Connection|banner" | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/IP/g' || true
-          rm -f /tmp/k
-      - name: Migração da VPS atual para a nova (${{ inputs.tarefa }})
-        if: startsWith(inputs.tarefa, 'migrar-')
-        env:
-          H_ATUAL: ${{ secrets.VPS_HOST }}
-          U_ATUAL: ${{ secrets.VPS_USER }}
-          P_ATUAL: ${{ secrets.VPS_PORT || 22 }}
-          KEY_ATUAL: ${{ secrets.VPS_SSH_KEY }}
-          H_NOVA: ${{ secrets.NOVA_VPS_HOST }}
-          KEY_NOVA: ${{ secrets.NOVA_VPS_SSH_KEY }}
-          MODO: ${{ inputs.tarefa == 'migrar-virada' && 'virada' || 'ensaio' }}
-        run: |
-          [ -n "$H_NOVA" ] && [ -n "$KEY_NOVA" ] || { echo "faltam os secrets NOVA_VPS_HOST / NOVA_VPS_SSH_KEY"; exit 1; }
-          [ "$H_NOVA" != "$H_ATUAL" ] || { echo "NOVA_VPS_HOST é igual ao VPS_HOST: nada feito"; exit 1; }
-          bash deploy/vps-nova/migrar.sh
       - name: ${{ inputs.tarefa }}
-        if: "!startsWith(inputs.tarefa, 'migrar-')"
         uses: appleboy/ssh-action@v1.2.5
         env:
           TAREFA: ${{ inputs.tarefa }}
@@ -139,11 +97,10 @@ jobs:
           # o segredo do OAuth do Discord só chega à VPS na tarefa que o grava
           DISCORD_SEGREDO: ${{ inputs.tarefa == 'discord-configurar' && secrets.DISCORD_CLIENT_SECRET || '' }}
         with:
-          # secret vazio NÃO pode cair no da VPS atual (o `||` do GitHub trata vazio como falso)
-          host: ${{ inputs.vps == 'nova' && (secrets.NOVA_VPS_HOST || 'falta-o-secret-NOVA_VPS_HOST') || secrets.VPS_HOST }}
-          username: ${{ inputs.vps == 'nova' && 'root' || secrets.VPS_USER }}
-          key: ${{ inputs.vps == 'nova' && (secrets.NOVA_VPS_SSH_KEY || 'falta-o-secret-NOVA_VPS_SSH_KEY') || secrets.VPS_SSH_KEY }}
-          port: ${{ inputs.vps == 'nova' && 22 || secrets.VPS_PORT || 22 }}
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
           envs: TAREFA,BACKUP_DRIVE_TOKEN,BACKUP_PASSPHRASE,DISCORD_SEGREDO
           command_timeout: 35m
           # sem script_stop: ele quebra funções e `case` multilinha (o script já usa `set -e`)
@@ -344,40 +301,6 @@ jobs:
               crontab -l 2>/dev/null | grep -vE '^\s*(#|$)' | awk '{prog=$6; for(i=6;i<=NF;i++) if($i ~ /\//){prog=$i; break}; print $1,$2,$3,$4,$5, prog}'
               ls -1 /etc/cron.d 2>/dev/null | sed 's/^/cron.d: /'
               systemctl list-timers --no-legend --plain 2>/dev/null | awk '{print $(NF-1)}' | tr '\n' ' '; echo
-            }
-
-            nova_conferir() {
-              ok() { if eval "$2" >/dev/null 2>&1; then echo "  ✅ $1"; else echo "  ❌ $1"; fi; }
-              secao "sistema"
-              . /etc/os-release && echo "$PRETTY_NAME · kernel $(uname -r) · $(nproc) vCPU"
-              free -m | sed -n '1,3p'; df -h / | tail -1
-              [ -f /var/run/reboot-required ] && echo "REINÍCIO PENDENTE" || echo "sem reinício pendente"
-              secao "segurança"
-              ok "SSH sem senha" "sshd -T | grep -qx 'passwordauthentication no'"
-              ok "root só com chave" "sshd -T | grep -qxE 'permitrootlogin (without-password|prohibit-password)'"
-              ok "firewall ligado" "ufw status | grep -q 'Status: active'"
-              echo "  regras: $(ufw status | awk 'NR>4 && $2=="ALLOW" {print $1}' | sort -u | tr '\n' ' ')"
-              ok "fail2ban ativo" "systemctl is-active --quiet fail2ban"
-              ok "atualizações automáticas" "grep -q 'Unattended-Upgrade \"1\"' /etc/apt/apt.conf.d/20auto-upgrades"
-              ok "cópia da chave privada do GitHub apagada" "[ ! -f /root/.ssh/github_actions ]"
-              echo "  chaves autorizadas no root: $(grep -cE '^(ssh-|ecdsa-)' /root/.ssh/authorized_keys)"
-              echo "  portas públicas abertas por processo: $(ss -Htlnp | awk '$4 !~ /^(127\.|\[::1\])/ {split($6,a,"\""); print a[2]}' | sort -u | tr '\n' ' ')"
-              secao "swap e kernel"
-              ok "swap ativo" "swapon --show | grep -q /swapfile"
-              echo "  swappiness=$(sysctl -n vm.swappiness) · congestionamento=$(sysctl -n net.ipv4.tcp_congestion_control)"
-              secao "PostgreSQL"
-              pg_lsclusters
-              ok "só em localhost" "! ss -Htln | grep -qE '^\S+\s+\S+\s+\S+\s+(0\.0\.0\.0|\*|\[::\]):5432'"
-              echo "  shared_buffers=$(runuser -u postgres -- psql -Atc 'show shared_buffers')"
-              secao "Docker"
-              docker --version && docker compose version
-              ok "portas de container presas ao localhost" "grep -q '\"ip\": \"127.0.0.1\"' /etc/docker/daemon.json"
-              ok "rede 'web' criada" "docker network inspect web"
-              secao "Node / pm2 / nginx"
-              echo "node $(node -v) · pnpm $(pnpm -v) · pm2 $(pm2 -v)"
-              ok "pm2 sobe no boot" "systemctl is-enabled --quiet pm2-root"
-              nginx -v 2>&1; nginx -t 2>&1 | tail -1
-              certbot --version 2>&1
             }
 
             dns_conferir() {
@@ -1128,7 +1051,6 @@ jobs:
               diagnostico) diagnostico ;;
               dns-conferir) dns_conferir ;;
               inventario-migracao) inventario_migracao ;;
-              nova-conferir) nova_conferir ;;
               seguranca-conferir) seguranca_conferir ;;
               ssh-conferir) ssh_conferir ;;
               upgrade-preparar) upgrade_preparar ;;
