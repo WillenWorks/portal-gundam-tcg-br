@@ -104,6 +104,10 @@ export type ApiDeck = {
   items: Array<{ id: string; cardId: string; quantity: number; section: string; card?: any }>;
   legality?: { valid: boolean; issues: Array<{ type: string; message: string; cardModelId?: string }> };
   featuredCards?: Array<{ id: string; code?: string; name: string; imageUrl: string | null; color?: string | null }>;
+  /** maybeboard, categorias e ordem manual do deckbuilder (src/lib/deck-layout.ts) */
+  builderLayout?: unknown;
+  /** impressões das cartas do maybeboard (só em /decks/me/:id e /decks/share/:shareId) */
+  maybeCards?: any[];
 };
 
 export type PopularLrCard = {

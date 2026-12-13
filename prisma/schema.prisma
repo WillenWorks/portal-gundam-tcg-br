@@ -456,6 +456,8 @@ model Deck {
   shareId           String         @unique @default(cuid())
   isPrimary         Boolean        @default(false)
   featuredCardIds   String[]       @default([])
+  /// maybeboard, categorias e ordem manual do deckbuilder (src/lib/deck-layout.ts); fora dos itens de propósito
+  builderLayout     Json?
   viewCount         Int            @default(0)
   likeCount         Int            @default(0)
   createdAt         DateTime       @default(now())

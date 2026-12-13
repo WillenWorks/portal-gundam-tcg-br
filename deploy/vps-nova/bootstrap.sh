@@ -2,7 +2,7 @@
 # Configuração inicial da VPS nova (Ubuntu 24.04/26.04 LTS), rodada UMA vez, como root, logo depois de criar a VPS.
 # Pode ser rodada de novo sem estragar nada (cada passo confere se já foi feito).
 #
-#   curl -fsSL https://raw.githubusercontent.com/WillenWorks/portal-gundam-tcg-br/claude/quirky-galileo-1pozhj/deploy/vps-nova/bootstrap.sh -o bootstrap.sh
+#   curl -fsSL https://raw.githubusercontent.com/WillenWorks/portal-gundam-tcg-br/dev/deploy/vps-nova/bootstrap.sh -o bootstrap.sh
 #   bash bootstrap.sh
 #
 # O que faz:
@@ -199,9 +199,9 @@ if [ ! -f "$K.pub" ]; then
   [ -n "$(tail -c1 /root/.ssh/authorized_keys)" ] && echo >> /root/.ssh/authorized_keys
   cat "$K.pub" >> /root/.ssh/authorized_keys
   echo
-  echo "Copie TODO o bloco abaixo (de -----BEGIN até -----END) e crie no GitHub o secret NOVA_VPS_SSH_KEY:"
+  echo "Copie TODO o bloco abaixo (de -----BEGIN até -----END) e guarde no GitHub como secret de SSH da VPS:"
   echo "  github.com/WillenWorks/portal-gundam-tcg-br → Settings → Secrets and variables → Actions → New repository secret"
-  echo "Crie também o secret NOVA_VPS_HOST com o IP desta VPS."
+  echo "(migração: a tarefa migrar-* saiu do workflow em dez/2026 — está no histórico do git; numa VPS só nova, use VPS_SSH_KEY e VPS_HOST)"
   echo "------------------------------------------------------------------------------"
   cat "$K"
   echo "------------------------------------------------------------------------------"
