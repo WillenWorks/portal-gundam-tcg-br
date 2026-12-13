@@ -39,7 +39,7 @@ passo "1. Sistema atualizado e pacotes básicos"
 apt-get update -q
 apt-get -y -q -o Dpkg::Options::=--force-confold full-upgrade
 apt-get -y -q install ca-certificates curl gnupg git ufw fail2ban unattended-upgrades \
-  nginx certbot python3-certbot-nginx rclone dnsutils htop jq zstd unzip build-essential
+  nginx certbot python3-certbot-nginx rclone dnsutils htop jq zstd unzip build-essential ffmpeg
 
 passo "2. Swap de ${SWAP_GB} GB e ajustes de kernel"
 if ! swapon --show | grep -q /swapfile; then

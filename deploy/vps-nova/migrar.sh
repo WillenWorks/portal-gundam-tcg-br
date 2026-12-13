@@ -139,6 +139,12 @@ else
   echo "virada: backups diários, backup externo (Drive) e agendamentos ligados nesta VPS"
   echo "  backup-externo.sh: $([ -x /usr/local/sbin/backup-externo.sh ] && echo ok || echo FALTA) · rclone: $([ -f /root/.config/rclone/rclone.conf ] && echo ok || echo FALTA) · linhas no crontab: $(crontab -l 2>/dev/null | grep -cvE '^\s*(#|$)')"
 fi
+# Chromium do Playwright (arte dos posts do Instagram) e ffmpeg (Reels): ficam fora da pasta do
+# app (~/.cache/ms-playwright), então não vêm com a cópia — sem eles, todo post aprovado falha
+# com "O post não tem imagem JPEG".
+command -v ffmpeg >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null || true
+(cd /root/portal-gundam-tcg-br && pnpm exec playwright install --with-deps chromium >/dev/null 2>&1 \
+  || pnpm exec playwright install chromium >/dev/null 2>&1) && echo "Chromium do Playwright: ok" || echo "Chromium do Playwright: FALHOU (rode a tarefa social-navegador)"
 cp /root/migracao/dump.pm2 /root/.pm2/dump.pm2
 # resurrect sobe com o ambiente salvo na VPS atual (NODE_ENV, API_HOST, NODE_OPTIONS...); o .env é lido no boot
 pm2 resurrect >/dev/null
