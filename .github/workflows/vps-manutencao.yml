@@ -47,6 +47,10 @@ name: Manutenção da VPS
 #                     IP_HASH_SALT aleatório se faltar (nunca mostra o valor), guarda cópia do .env e reinicia a API
 #   guias-publicar    publica/atualiza os guias de content/guias/*.md como artigos (pelo slug) e reinicia a API para
 #                     limpar o HTML guardado das páginas; mostra só slug e criado/atualizado
+#   post-avulso-estatisticas só leitura: roda scripts/posts-avulsos/curva-estatisticas.ts (números agregados das
+#                     listas de torneio para o post da Academia sobre rating e curva)
+#   post-avulso-aplicar roda scripts/posts-avulsos/rating-curva.ts: refaz o post pendente da Academia (carrossel,
+#                     Reel, stories e artigo do site) com o texto do instrutor e deixa aprovado no horário da agenda
 #   pg17-remover      depois do upgrade: confere 18 online + sites, faz backup e cópia do cluster 17, remove o 17 e
 #                     os pacotes do PostgreSQL 17 (só eles, sem autoremove)
 
@@ -56,7 +60,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -84,6 +88,20 @@ jobs:
           port: ${{ secrets.VPS_PORT || 22 }}
           source: deploy/nginx/anaheimhub.com.conf
           target: /root/nginx-novo
+          strip_components: 2
+          overwrite: true
+      - uses: actions/checkout@v7
+        if: startsWith(inputs.tarefa, 'post-avulso-')
+      - name: Envia os scripts de post avulso
+        if: startsWith(inputs.tarefa, 'post-avulso-')
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          source: scripts/posts-avulsos/*
+          target: /root/posts-avulsos
           strip_components: 2
           overwrite: true
       - name: ${{ inputs.tarefa }}
@@ -1030,7 +1048,21 @@ jobs:
               saude
             }
 
+            # scripts de um post só (scripts/posts-avulsos), enviados pelo passo anterior: rodam dentro do app (acham
+            # @prisma/client, playwright e server/services) e saem do diretório no fim, para o próximo deploy não tropeçar
+            post_avulso() { # $1 = arquivo .ts
+              [ -f "/root/posts-avulsos/$1" ] || { echo "script $1 não chegou"; exit 1; }
+              mkdir -p "$APP/scripts/posts-avulsos"
+              cp /root/posts-avulsos/*.ts "$APP/scripts/posts-avulsos/"
+              RC=0
+              ( set -o pipefail; cd "$APP" && timeout 1500 npx --no-install tsx "scripts/posts-avulsos/$1" 2>&1 | sed -E 's#/root[^ ]*#[caminho]#g; s#access_token=[^&[:space:]]+#access_token=[removido]#g' ) || RC=$?
+              rm -rf "$APP/scripts/posts-avulsos" /root/posts-avulsos
+              [ "$RC" = 0 ] || { echo "o script falhou"; exit 1; }
+            }
+
             case "$TAREFA" in
+              post-avulso-estatisticas) post_avulso curva-estatisticas.ts ;;
+              post-avulso-aplicar) post_avulso rating-curva.ts ;;
               bug-reports) bug_reports ;;
               social-conferir) social_conferir ;;
               pg17-remover) pg17_remover ;;

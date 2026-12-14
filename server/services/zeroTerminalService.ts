@@ -5,6 +5,7 @@ import { effectiveAp, effectiveHp, hasKeyword, otherPlayer } from "../../src/mod
 import { getMatch } from "../../src/modules/simulator/server/matchStore";
 import { getCardDefByCode } from "../../src/modules/simulator/content/allCardDefs";
 import { isNonStatsCard, isNonStatsCardType } from "../../src/lib/deck-legality";
+import { ratingCurveAdvice } from "../../src/lib/deck-rating-advice";
 
 export type PilotPersonaId = "amuro" | "char" | "heero" | "analyst" | "adaptive";
 export type ZeroPersonaId = "amuro" | "char" | "heero" | "oz_analyst" | "analyst" | "adaptive";
@@ -994,6 +995,11 @@ export function analyzeDeckConsistency(cardsInput: any[]): DeckConsistencyAnalys
     recommendations.push("Seu deck possui poucos efeitos Burst. Adicionar cartas com Burst aumenta a resiliência contra agressões rápidas.");
   }
 
+  // rating e curva (Academia "Rating e curva", 15/12/2026): limite por código, cartas caras demais, cópias espalhadas
+  const ratingAdvice = ratingCurveAdvice(normalizedCards);
+  warnings.push(...ratingAdvice.warnings);
+  recommendations.push(...ratingAdvice.recommendations);
+
   const suggestedTechCards: Array<{ code: string; name: string; reason: string }> = [];
   if (colorDistribution["blue"]) {
     suggestedTechCards.push(
@@ -1151,6 +1157,20 @@ export const OFFICIAL_GLOSSARY_RULES: GlossaryRuleEntry[] = [
     keyword: "Mulligan",
     aliases: ["mulligan", "trocar mao", "mao inicial"],
     explanation: "No início da partida, após comprar a mão inicial de 5 cartas, cada jogador tem a opção de fazer 1 Mulligan: devolver a mão e comprar 5 novas cartas.",
+    category: "CORE_MECHANIC",
+  },
+  {
+    keyword: "Rating",
+    aliases: ["rating", "copias", "cópias", "quantas copias", "quantas cópias", "4 copias", "4 cópias", "4x", "playset"],
+    explanation:
+      "Cada carta entra no deck com até 4 cópias, contadas pelo código da carta (versões com códigos diferentes contam separado). Num deck de 50, uma carta com 4 cópias está na mão inicial em 35% das partidas (58% com o mulligan); com 2 cópias, em 19%. Por isso a carta que precisa aparecer cedo merece as 4 cópias, e a carta cara e decisiva costuma ficar com 2 ou 3: aparece ao longo da partida sem travar a mão de abertura. Nas listas de torneio, 71% das Unidades de nível 1–3 usam 4 cópias; nas de nível 6+, só 39%. Carta com 1 cópia tem 12% de chance de ficar presa nos escudos: tenha um plano B para as peças-chave.",
+    category: "CORE_MECHANIC",
+  },
+  {
+    keyword: "Curva",
+    aliases: ["curva", "curve", "nivel e custo", "nível e custo", "custo alto", "carta cara", "cartas caras", "mao travada", "mão travada"],
+    explanation:
+      "O nível diz quantos recursos você precisa ter em jogo para jogar a carta; o custo diz quantos você gasta. Uma lista de torneio tem em média 22 cartas de nível 1–3, 21 de nível 4–5 e 7 de nível 6+ (8,5 na GD06). Com 12 cartas de nível 6+, a mão inicial vem com 2 ou mais delas em 35% das partidas. Nível alto nem sempre é custo alto: com 5 recursos, Silver Bullet (nível 5, custo 3) disputa a vez com duas Gundam Lfrith e um Guntank. Depende da mesa. Teste a curva tirando mãos iniciais e jogando partidas rápidas no simulador.",
     category: "CORE_MECHANIC",
   },
   {

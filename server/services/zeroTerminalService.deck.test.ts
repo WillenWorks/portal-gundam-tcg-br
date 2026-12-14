@@ -152,20 +152,33 @@ describe("zeroTerminalService — Hipergeométrica e Consistência de Deck", () 
     expect(hypergeometricPAtLeastK(50, 50, 5, 1)).toBe(1);
   });
 
+  it("avisa quando um código passa de 4 cópias (rating)", () => {
+    const deck = [
+      { code: "GD01-001", count: 4, cardType: "UNIT", cost: 1, level: 2, color: "Blue" },
+      { code: "GD01-001", count: 2, cardType: "UNIT", cost: 1, level: 2, color: "Blue" },
+    ];
+    const result = analyzeDeckConsistency(deck);
+    expect(result.warnings.some((w) => /GD01-001\) com 6/.test(w))).toBe(true);
+  });
+
   it("analisa deck equilibrado com nota S ou A", () => {
     const deck = [
       // 14 Unidades Custo 1 e 2
       { code: "GD01-001", count: 4, cardType: "UNIT", cost: 1, color: "Blue" },
       { code: "GD01-002", count: 4, cardType: "UNIT", cost: 2, color: "Blue" },
-      { code: "GD01-003", count: 6, cardType: "UNIT", cost: 2, color: "Blue" },
+      { code: "GD01-003", count: 4, cardType: "UNIT", cost: 2, color: "Blue" },
+      { code: "GD01-004", count: 2, cardType: "UNIT", cost: 2, color: "Blue" },
       // 8 Pilotos
       { code: "GD01-010", count: 4, cardType: "PILOT", cost: 1, color: "Blue" },
       { code: "GD01-011", count: 4, cardType: "PILOT", cost: 2, color: "Blue" },
       // 16 Unidades Midrange (custo 3-4)
-      { code: "GD01-012", count: 8, cardType: "UNIT", cost: 3, color: "Blue" },
-      { code: "GD01-013", count: 8, cardType: "UNIT", cost: 4, color: "Blue" },
+      { code: "GD01-012", count: 4, cardType: "UNIT", cost: 3, color: "Blue" },
+      { code: "GD01-015", count: 4, cardType: "UNIT", cost: 3, color: "Blue" },
+      { code: "GD01-013", count: 4, cardType: "UNIT", cost: 4, color: "Blue" },
+      { code: "GD01-016", count: 4, cardType: "UNIT", cost: 4, color: "Blue" },
       // 6 Finalizadores (custo 5)
-      { code: "GD01-014", count: 6, cardType: "UNIT", cost: 5, color: "Blue", hasBurst: true },
+      { code: "GD01-014", count: 4, cardType: "UNIT", cost: 5, color: "Blue", hasBurst: true },
+      { code: "GD01-017", count: 2, cardType: "UNIT", cost: 5, color: "Blue", hasBurst: true },
       // 2 Bases
       { code: "GD01-020", count: 2, cardType: "BASE", cost: 2, color: "Blue", hasBurst: true },
       // 4 Comandos
