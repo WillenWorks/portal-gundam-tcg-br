@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PostStatus, PostType, SocialPostType, UserRole, type PrismaClient } from "@prisma/client";
 import { ARTICLE_BYLINE } from "../../src/lib/articleByline.ts";
+import type { RichArticle } from "./socialArticleRich.ts";
 import type { WideCoverCard, WideCoverInput } from "./socialSlides.ts";
 
 /** Tipos que já têm o próprio artigo (ARTICLE nasce de um artigo; SPOILER_DIGEST publica o dele) ou não devem ter. */
@@ -101,6 +102,18 @@ export function socialArticleMarkdown(post: SocialArticlePost, opts: { ownCover?
   return { title, excerpt: firstLine.slice(0, 280), contentMd: parts.join("\n\n"), coverImage: images[0] ?? null };
 }
 
+/** Artigo em seções: o texto da legenda abre, o corpo rico segue e a assinatura fecha. */
+export function richMarkdown(post: SocialArticlePost, rich: Pick<RichArticle, "body">): ReturnType<typeof socialArticleMarkdown> {
+  const plain = socialArticleMarkdown(post);
+  const intro = plain.contentMd.split("\n\n## ")[0].replace(/\n\n\*Equipe[^\n]*\*$/, "").trim();
+  return { ...plain, contentMd: [intro, rich.body, `*${ARTICLE_BYLINE}. Este artigo acompanha um post do nosso Instagram.*`].join("\n\n") };
+}
+
+const defaultRich = async (prisma: PrismaClient, post: SocialArticlePost) => {
+  const mod = await import("./socialArticleRich.ts");
+  return mod.richArticleWanted(post.type) ? mod.richSocialArticle(prisma, post) : null;
+};
+
 async function uniqueSlug(prisma: PrismaClient, base: string): Promise<string> {
   for (let i = 0; i < 50; i += 1) {
     const slug = i ? `${base}-${i + 1}` : base;
@@ -185,18 +198,22 @@ function localImageDataUrl(url: string | null): string {
 }
 
 /** Dados da capa larga do artigo do post. Puro quanto ao desenho: o HTML sai de socialSlides.articleWideCoverHtml. */
-export async function wideCoverInput(prisma: PrismaClient, post: SocialArticlePost, title: string): Promise<WideCoverInput> {
+export async function wideCoverInput(prisma: PrismaClient, post: SocialArticlePost, title: string, override?: CoverOverride): Promise<WideCoverInput> {
   const meta = readMeta(post.metadata);
-  const cards = await coverCardsFor(prisma, post);
+  const cards = override?.cards.length ? override.cards : await coverCardsFor(prisma, post);
+  // artigo rico (Boletim do Meta, Últimas notícias): nunca o slide do post dentro da capa
+  const fallbackImage = cards.length || override ? null : localImageDataUrl(post.imageUrl);
   return {
     series: SERIES_LABEL[post.type] ?? "Anaheim Hub",
-    title: title.replace(/^(manual do piloto|deck em destaque|carta da semana)\s*[:·—-]\s*/i, ""),
-    subtitle: typeof meta.coverSubtitle === "string" ? meta.coverSubtitle : null,
+    title: override?.title ?? title.replace(/^(manual do piloto|deck em destaque|carta da semana)\s*[:·—-]\s*/i, ""),
+    subtitle: override?.subtitle ?? (typeof meta.coverSubtitle === "string" ? meta.coverSubtitle : null),
     accent: SERIES_ACCENT[post.type],
     cards,
-    fallbackImage: cards.length ? null : localImageDataUrl(post.imageUrl),
+    fallbackImage,
   };
 }
+
+export type CoverOverride = { title: string; subtitle: string; cards: WideCoverCard[] };
 
 export type RenderWideCover = (html: string, outputPath: string) => Promise<boolean>;
 
@@ -212,10 +229,11 @@ export async function renderSocialArticleCover(
   post: SocialArticlePost,
   title: string,
   render: RenderWideCover = defaultRenderWideCover,
+  override?: CoverOverride,
 ): Promise<string | null> {
   try {
     const { articleWideCoverHtml } = await import("./socialSlides.ts");
-    const html = articleWideCoverHtml(await wideCoverInput(prisma, post, title));
+    const html = articleWideCoverHtml(await wideCoverInput(prisma, post, title, override));
     const name = `${post.id.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40) || "post"}-${Date.now()}.jpg`;
     const dir = path.join(uploadRoot(), "capas-site");
     fs.mkdirSync(dir, { recursive: true });
@@ -231,10 +249,19 @@ export async function syncSocialArticle(
   prisma: PrismaClient,
   post: SocialArticlePost,
   now = new Date(),
-  deps: { renderCover?: RenderWideCover } = {},
+  deps: { renderCover?: RenderWideCover; rich?: (post: SocialArticlePost) => Promise<RichArticle | null> } = {},
 ): Promise<{ id: string; slug: string } | null> {
   if (!socialArticleWanted(post.type)) return null;
   const plain = socialArticleMarkdown(post);
+  // Boletim do Meta e Últimas notícias: artigo em seções, no padrão do artigo de rating e curva (socialArticleRich.ts)
+  const rich = await (deps.rich ?? ((p: SocialArticlePost) => defaultRich(prisma, p)))(post).catch((err: unknown) => {
+    console.warn("[socialArticle] artigo em seções não saiu (fica o simples):", err instanceof Error ? err.message : err);
+    return null;
+  });
+  if (rich?.articleImages?.length) {
+    const meta = readMeta(post.metadata);
+    await prisma.socialMediaPost.update({ where: { id: post.id }, data: { metadata: JSON.stringify({ ...meta, articleImages: rich.articleImages }) } }).catch(() => undefined);
+  }
   const note = post.instructorText?.trim() || null;
   const existing = post.articleId ? await prisma.post.findUnique({ where: { id: post.articleId }, select: { id: true, slug: true, coverImage: true } }) : null;
   const author = existing ? null : await prisma.user.findFirst({ where: { role: UserRole.ADMIN }, orderBy: { createdAt: "asc" }, select: { id: true } });
@@ -243,8 +270,8 @@ export async function syncSocialArticle(
   const postImages = new Set([post.imageUrl, ...(post.mediaUrls ?? [])]);
   const manualCover = existing?.coverImage && !postImages.has(existing.coverImage) && !existing.coverImage.startsWith("/uploads/capas-site/") ? existing.coverImage : null;
   // capa larga (16:9) para a página e o destaque da home; o slide 4:5 continua na galeria "As artes do post"
-  const wide = manualCover ? null : await renderSocialArticleCover(prisma, post, plain.title, deps.renderCover);
-  const draft = wide || manualCover ? socialArticleMarkdown(post, { ownCover: true }) : plain;
+  const wide = manualCover ? null : await renderSocialArticleCover(prisma, post, plain.title, deps.renderCover, rich?.cover);
+  const draft = rich ? richMarkdown(post, rich) : wide || manualCover ? socialArticleMarkdown(post, { ownCover: true }) : plain;
   const data = { title: draft.title, excerpt: draft.excerpt, contentMd: draft.contentMd, coverImage: manualCover ?? wide ?? draft.coverImage, instructorNote: note, aiDraft: true };
   if (existing) {
     await prisma.post.update({ where: { id: existing.id }, data });

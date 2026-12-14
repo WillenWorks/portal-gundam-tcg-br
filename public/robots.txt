@@ -16,5 +16,7 @@ Disallow: /recuperar-senha
 Disallow: /redefinir-senha
 Disallow: /confirmar-email
 Disallow: /zero
+# pedido de ocultar o perfil: um link por jogador, sem conteúdo para a busca
+Disallow: /privacidade/ocultar-perfil
 
 Sitemap: https://anaheimhub.com/sitemap.xml

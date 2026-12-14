@@ -51,6 +51,8 @@ name: Manutenção da VPS
 #                     listas de torneio para o post da Academia sobre rating e curva)
 #   post-avulso-aplicar roda scripts/posts-avulsos/rating-curva.ts: refaz o post pendente da Academia (carrossel,
 #                     Reel, stories e artigo do site) com o texto do instrutor e deixa aprovado no horário da agenda
+#   post-avulso-artigos roda scripts/posts-avulsos/artigos-em-secoes.ts: refaz os artigos do site do último Boletim
+#                     do Meta e das últimas Últimas notícias em seções (capa com arte de carta); mostra só contagens
 #   pg17-remover      depois do upgrade: confere 18 online + sites, faz backup e cópia do cluster 17, remove o 17 e
 #                     os pacotes do PostgreSQL 17 (só eles, sem autoremove)
 
@@ -60,7 +62,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, post-avulso-artigos, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -1063,6 +1065,7 @@ jobs:
             case "$TAREFA" in
               post-avulso-estatisticas) post_avulso curva-estatisticas.ts ;;
               post-avulso-aplicar) post_avulso rating-curva.ts ;;
+              post-avulso-artigos) post_avulso artigos-em-secoes.ts ;;
               bug-reports) bug_reports ;;
               social-conferir) social_conferir ;;
               pg17-remover) pg17_remover ;;
