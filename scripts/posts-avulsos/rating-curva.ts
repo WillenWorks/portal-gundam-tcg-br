@@ -77,8 +77,8 @@ const INSTRUCTOR_DRAFT = `Agora quando a questão é rating (quantidade de cópi
 /** texto do instrutor revisado (nota em destaque no artigo e slide "Dicas do instrutor") */
 const INSTRUCTOR_TEXT = `Rating (quantas cópias de cada carta) e curva (nível e custo) decidem o que você vê nos primeiros turnos e como responde à mesa.
 • O limite é de 4 cópias por código de carta. Versões diferentes da mesma unidade, como os vários RX-78, contam separado.
-• Carta que você precisa ver cedo vai de 4. Decks agressivos usam várias unidades baratas com papel parecido, todas no máximo, para nunca ficar sem jogada.
-• Carta cara e decisiva costuma ir de 2 ou 3: aparece na partida sem entupir a mão inicial.
+• Carta que você precisa ver cedo merece as 4 cópias. Decks agressivos usam várias unidades baratas com papel parecido, todas no máximo, para nunca ficar sem jogada.
+• Carta cara e decisiva costuma ficar com 2 ou 3 cópias: aparece na partida sem entupir a mão inicial.
 • Tenha um plano B: se a peça-chave cair nos escudos, outra carta precisa cumprir o papel dela.
 • Nível alto nem sempre é custo alto. Com 5 recursos, Silver Bullet (nível 5, custo 3) disputa a vez com duas Lfrith e um Guntank. Depende da mesa.
 • Na dúvida, teste: embaralhe, tire mãos iniciais e jogue partidas rápidas no simulador.`;
@@ -86,8 +86,8 @@ const INSTRUCTOR_TEXT = `Rating (quantas cópias de cada carta) e curva (nível 
 /** versão curta da nota para o slide de caderno (o slide corta em ~900 caracteres; a nota inteira vai no artigo) */
 const INSTRUCTOR_SLIDE = `Rating e curva decidem o que você vê nos primeiros turnos.
 • Até 4 cópias por código: os vários RX-78 contam separado.
-• Carta que precisa aparecer cedo vai de 4.
-• Carta cara e decisiva costuma ir de 2 ou 3: aparece sem entupir a mão inicial.
+• Carta que precisa aparecer cedo merece as 4 cópias.
+• Carta cara e decisiva costuma ficar com 2 ou 3 cópias: aparece sem entupir a mão inicial.
 • Tenha plano B para a peça-chave que cair nos escudos.
 • Nível alto nem sempre é custo alto: Silver Bullet (nível 5, custo 3) ou duas Lfrith e um Guntank? Depende da mesa.
 • Na dúvida, embaralhe e teste no simulador.`;
@@ -95,10 +95,10 @@ const INSTRUCTOR_SLIDE = `Rating e curva decidem o que você vê nos primeiros t
 function caption(link: string): string {
   const body = `🎓 ACADEMIA: 4 cópias de tudo? Nem sempre.
 
-O deck principal tem exatamente 50 cartas, essa é a regra. Mas o que decide partida é o que vai dentro delas: o rating (quantas cópias de cada carta) e a curva (nível e custo).
+O deck principal tem exatamente 50 cartas, essa é a regra. Mas o que decide partida é a escolha de cada uma delas: o rating (quantas cópias de cada carta) e a curva (nível e custo).
 
 Olhamos ${N_LISTAS} listas de torneio no Anaheim Hub:
-• Unidades de nível 1 a 3 vão de 4 cópias em 71% das listas
+• Unidades de nível 1 a 3 usam 4 cópias em 71% das listas
 • Nas de nível 6 ou mais, só 39%. As outras 61% ficam entre 1 e 3 cópias
 • A lista média tem 22 cartas de nível 1 a 3 e menos de 7 de nível 6+
 
@@ -118,12 +118,12 @@ function reelCaption(link: string): string {
   const body = `🎲 Qual a chance de abrir a partida com aquela carta?
 
 Deck de 50, mão inicial de 5:
-• 4 cópias: 35% (58% se você fizer o mulligan atrás dela)
+• 4 cópias: 35% (58% se você fizer o mulligan para procurá-la)
 • 3 cópias: 28%
 • 2 cópias: 19%
 • 1 cópia: 10%
 
-É por isso que, em ${N_LISTAS} listas de torneio, as unidades baratas quase sempre vão de 4 e as cartas caras e decisivas muitas vezes ficam em 2 ou 3.
+É por isso que, em ${N_LISTAS} listas de torneio, as unidades baratas quase sempre usam 4 cópias e as cartas caras e decisivas muitas vezes ficam com 2 ou 3.
 
 🎮 Quer sentir isso na prática? Tire mãos iniciais e jogue contra o Zero System no simulador do Anaheim Hub: ${SIMULADOR}
 
@@ -258,7 +258,7 @@ function buildSlides(cards: Record<string, CardImg>): string[] {
     slide(
       `<div class="sec">04 · O rating</div>
       <div class="h" style="font-size:50px;">Quantas cópias as Unidades levam</div>
-      <div class="sub">Cada linha é uma Unidade numa lista. Quanto mais alto o nível, menos vezes ela vai de 4.</div>
+      <div class="sub">Cada linha é uma Unidade numa lista. Quanto mais alto o nível, menos vezes ela usa 4 cópias.</div>
       ${copiesStack()}
       <div class="note">Nível 6+: 4 cópias ainda é a escolha mais comum (39%), mas 61% das linhas ficam entre 1 e 3. Em média, uma lista tem 2 a 3 cartas diferentes de nível 6+, com 2,9 cópias cada.</div>`,
       p(5),
@@ -270,7 +270,7 @@ function buildSlides(cards: Record<string, CardImg>): string[] {
       <table class="spec"><tr><th>Arquétipo</th><th>Listas</th><th>Nível 1–3</th><th>Nível 6+</th></tr>${ARQUETIPOS.map(
         ([a, n, lo, hi]) => `<tr><td>${escapeHtml(a)}</td><td class="n" style="color:#94a3b8;">${n}</td><td class="n">${lo}</td><td class="n">${hi}</td></tr>`,
       ).join("")}</table>
-      <div class="note">Média de cartas por lista. O Zaku do Char joga baixo e rápido; Sazabi divide o deck meio a meio. Não existe curva certa: existe a curva do seu plano de jogo.</div>`,
+      <div class="note">Média de cartas por lista. O Zaku do Char aposta em cartas baratas e velocidade; Sazabi divide o deck meio a meio. Não existe curva certa: existe a curva do seu plano de jogo.</div>`,
       p(6),
     ),
     // 7. probabilidade
@@ -388,7 +388,7 @@ Aqui está o coração do texto do instrutor. Olhando só as Unidades:
 
 ![Quantas cópias as Unidades levam](${img.copies})
 
-As baratas quase sempre vão de 4. Nas de nível 6+, 4 cópias ainda é a escolha mais comum, mas **61% das linhas ficam entre 1 e 3 cópias**. Em média, uma lista tem de 2 a 3 cartas diferentes de nível 6+, com 2,9 cópias cada: exatamente o "duas ou três cartas caras, com duas ou três cópias" que o instrutor descreve.
+As baratas quase sempre usam 4 cópias. Nas de nível 6+, 4 cópias ainda é a escolha mais comum, mas **61% das linhas ficam entre 1 e 3 cópias**. Em média, uma lista tem de 2 a 3 cartas diferentes de nível 6+, com 2,9 cópias cada: exatamente o "duas ou três cartas caras, com duas ou três cópias" que o instrutor descreve.
 
 ### Cada arquétipo, uma curva
 
@@ -412,8 +412,8 @@ ${PROB.map((r) => `| ${r.join(" | ")} |`).join("\n")}
 
 Leia assim:
 
-- **A carta que você precisa ver cedo vai de 4.** Ela aparece na mão inicial em 35% das partidas e, se você fizer o mulligan atrás dela, em 58%. É por isso que decks rápidos usam três ou quatro unidades com papel parecido, todas no máximo: qualquer uma delas resolve.
-- **Os escudos também comem cartas.** As 6 cartas do topo depois da mão viram escudos, e cada cópia tem 12% de chance de parar lá. Com 1 cópia, perder a carta para os escudos é comum; com 2 cópias, perder as duas acontece em pouco mais de 1% das partidas. Por isso vale ter um plano B: outra carta que cumpra o papel da peça-chave.
+- **A carta que você precisa ver cedo merece as 4 cópias.** Ela aparece na mão inicial em 35% das partidas e, se você fizer o mulligan para procurá-la, em 58%. É por isso que decks rápidos usam três ou quatro unidades com papel parecido, todas no máximo: qualquer uma delas resolve.
+- **Os escudos também prendem cartas.** As 6 cartas do topo depois da mão viram escudos, e cada cópia tem 12% de chance de parar lá. Com 1 cópia, perder a carta para os escudos é comum; com 2 cópias, perder as duas acontece em pouco mais de 1% das partidas. Por isso vale ter um plano B: outra carta que cumpra o papel da peça-chave.
 - **A carta cara em excesso trava o começo.** Com 7 cartas de nível 6+ no deck, a mão inicial vem com 2 ou mais delas em 14% das vezes. Com 12, em 35%. Com 16, em mais da metade. Cortar a carta cara para 2 ou 3 cópias reduz esse risco sem tirar a chance de vê-la ao longo da partida.
 
 ## Então, quantas cópias?
@@ -425,7 +425,7 @@ Um guia rápido, para usar com bom senso:
 3. **2 cópias**: finalizadores caros e respostas para situações específicas. Aparecem quando importa e não entopem a mão.
 4. **1 cópia**: tecnologia para um matchup, ou a carta que você busca com efeito.
 
-Claro, sempre existem exceções. Considere o arquétipo, a sinergia e as vantagens que cada carta traz para a estratégia. Um deck que busca cartas no deck ou compra muito pode se dar ao luxo de usar menos cópias.
+Claro, sempre existem exceções. Considere o arquétipo, a sinergia e as vantagens que cada carta traz para a estratégia. Um deck que busca cartas no deck ou compra muito pode se permitir usar menos cópias.
 
 ## Teste no simulador
 
@@ -622,7 +622,7 @@ async function main() {
       { label: "2 cópias", value: 0.192, display: "19%", delta: { text: "35% c/ mulligan", tone: "up" } },
       { label: "1 cópia", value: 0.1, display: "10%", delta: { text: "19% c/ mulligan", tone: "up" } },
     ],
-    footnote: `Nas ${N_LISTAS} listas de torneio, 71% das Unidades baratas vão de 4. Nas de nível 6+, só 39%.`,
+    footnote: `Nas ${N_LISTAS} listas de torneio, 71% das Unidades baratas usam 4 cópias. Nas de nível 6+, só 39%.`,
     cta: "Teste a sua curva no simulador",
     url: SIMULADOR,
   };
