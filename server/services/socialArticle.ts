@@ -260,7 +260,7 @@ export async function syncSocialArticle(
   });
   if (rich?.articleImages?.length) {
     const meta = readMeta(post.metadata);
-    await prisma.socialMediaPost.update({ where: { id: post.id }, data: { metadata: JSON.stringify({ ...meta, articleImages: rich.articleImages }) } }).catch(() => undefined);
+    await prisma.socialMediaPost.update({ where: { id: post.id }, data: { metadata: JSON.stringify({ ...meta, articleImages: rich.articleImages, articleImagesLists: rich.articleImagesLists }) } }).catch(() => undefined);
   }
   const note = post.instructorText?.trim() || null;
   const existing = post.articleId ? await prisma.post.findUnique({ where: { id: post.articleId }, select: { id: true, slug: true, coverImage: true } }) : null;

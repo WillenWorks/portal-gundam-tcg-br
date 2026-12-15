@@ -15,6 +15,8 @@ export type RichArticle = {
   cover: { title: string; subtitle: string; cards: WideCoverCard[] };
   /** artes desenhadas só para o artigo (o post saiu como Reel): gravadas na metadata para não redesenhar */
   articleImages?: string[];
+  /** total de listas das artes acima (artes de outro recálculo não são reaproveitadas) */
+  articleImagesLists?: number;
 };
 
 export type RichPost = { id: string; type: string; title: string | null; mediaUrls: string[]; imageUrl: string | null; metadata: string | null };
@@ -263,37 +265,77 @@ ${top.map((s) => {
   return parts.join("\n\n");
 }
 
+type MetaSnapshot = { from: string; to: string; lists: number; previousLists: number; shares: MetaShareRow[] };
+
+const isShareRow = (x: unknown): x is MetaShareRow =>
+  !!x && typeof (x as MetaShareRow).name === "string" && typeof (x as MetaShareRow).slug === "string" && typeof (x as MetaShareRow).lists === "number" && typeof (x as MetaShareRow).share === "number";
+
+/**
+ * Números do post: os gravados na geração (`metaSnapshot`) ou, nos posts de antes disso, os das linhas de `facts`
+ * que a legenda usou ("Nome: 19% das listas (24), +5 pontos contra o período anterior").
+ */
+export function metaSnapshotFromMeta(meta: Record<string, unknown>, slugOf: (name: string) => string): MetaSnapshot | null {
+  const saved = meta.metaSnapshot as Partial<MetaSnapshot> | undefined;
+  if (saved && typeof saved.lists === "number" && Array.isArray(saved.shares) && saved.shares.every(isShareRow) && typeof saved.from === "string" && typeof saved.to === "string") {
+    return { from: saved.from, to: saved.to, lists: saved.lists, previousLists: typeof saved.previousLists === "number" ? saved.previousLists : 0, shares: saved.shares };
+  }
+  const facts = Array.isArray(meta.facts) ? meta.facts.filter((f): f is string => typeof f === "string") : [];
+  const head = /^Período: (\d{4}-\d{2}-\d{2}) a (\d{4}-\d{2}-\d{2}) \(Brasil\), (\d+) listas com arquétipo; período anterior: (\d+) listas/.exec(facts[0] ?? "");
+  if (!head) return null;
+  const lists = Number(head[3]);
+  const shares: MetaShareRow[] = [];
+  for (const f of facts.slice(1)) {
+    const row = /^(.+): \d+% das listas \((\d+)\)(?:, ([+-]?\d+) pontos)?/.exec(f);
+    if (!row) continue;
+    const share = Number(row[2]) / Math.max(1, lists);
+    shares.push({ name: row[1], slug: slugOf(row[1]), lists: Number(row[2]), share, previousShare: row[3] == null ? null : Math.max(0, share - Number(row[3]) / 100) });
+  }
+  if (!shares.length) return null;
+  const rest = lists - shares.reduce((n, s) => n + s.lists, 0);
+  if (rest > 0) shares.push({ name: "Outros", slug: "outros", lists: rest, share: rest / lists, previousShare: null });
+  return { from: head[1], to: head[2], lists, previousLists: Number(head[4]), shares };
+}
+
 async function metaArticle(prisma: PrismaClient, ix: VedaIndex, post: RichPost, deps: RichDeps): Promise<RichArticle | null> {
   const meta = readMeta(post.metadata);
   if (typeof meta.to !== "string") return null;
   const series = await import("./socialSeries.ts");
-  const m = series.metaShares(ix, new Date(`${meta.to}T12:00:00Z`));
-  if (!m.shares.length) return null;
-  const top = m.shares.slice(0, 6);
+  // os números do dia do post (os mesmos da legenda); só sem eles, o recálculo pelo índice
+  const sources = Array.isArray(meta.sources) ? (meta.sources as Array<{ label?: unknown; url?: unknown }>) : [];
+  const slugOf = (name: string) => {
+    const hit = sources.find((s) => s.label === name && typeof s.url === "string" && String(s.url).startsWith("/arquetipos/"));
+    return hit ? String(hit.url).slice("/arquetipos/".length) : name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  };
+  const m: MetaSnapshot = metaSnapshotFromMeta(meta, slugOf) ?? series.metaShares(ix, new Date(`${meta.to}T12:00:00Z`));
+  const top = m.shares.filter((s) => s.slug !== "outros").slice(0, 6);
+  if (!top.length) return null;
   const entriesOf = (slug: string) => ix.entriesFor(filterTournaments(ix, { country: "brasil", from: m.from, to: m.to })).filter((e) => e.deckSnapshotId && ix.archetypeOf(e)?.slug === slug);
   const coreCards: MetaArticleInput["coreCards"] = {};
   const faces: Array<WideCoverCard | null> = [];
   for (const s of top.slice(0, 4)) {
     const entries = entriesOf(s.slug);
+    // capa: a carta do arquétipo pelas listas do Brasil; sem decklist aqui, pelas listas de 60 dias de todo lugar
+    faces.push((entries.length ? archetypeFace(ix, entries) : null) ?? faceOfArchetype(ix, s.slug, m.to));
     if (!entries.length) continue;
-    faces.push(archetypeFace(ix, entries));
     coreCards[s.slug] = cardInclusion(ix, entries)
       .filter((c) => c.tier === "core" && c.card.cardType !== "RESOURCE")
       .slice(0, 6)
       .map((c) => ({ code: c.card.code, name: c.card.name, copies: c.card.quantity }));
   }
-  // artes: o carrossel, se o post saiu em slides; senão as desenhadas antes para o artigo; senão desenha agora
+  // artes: o carrossel, se o post saiu em slides; senão as desenhadas antes para o artigo (com os mesmos números);
+  // senão desenha agora
   let images = slideImages(post);
   let articleImages: string[] | undefined;
   if (images.length < 2 || (post.mediaUrls ?? []).some((u) => /\.mp4$/i.test(u))) {
-    const saved = Array.isArray(meta.articleImages) ? meta.articleImages.filter((u): u is string => typeof u === "string") : [];
-    images = saved.length >= 2 ? saved : await deps.renderSlides(series.metaBulletinSlides(m), `meta-artigo-${m.to}`);
+    const saved = Array.isArray(meta.articleImages) && meta.articleImagesLists === m.lists ? meta.articleImages.filter((u): u is string => typeof u === "string") : [];
+    images = saved.length >= 2 ? saved : await deps.renderSlides(series.metaBulletinSlides({ lists: m.lists, shares: m.shares.map((s) => ({ ...s })) }), `meta-artigo-${m.to}`);
     if (!saved.length && images.length) articleImages = images;
   }
   return {
-    body: metaArticleBody({ ...m, images, coreCards }),
+    body: metaArticleBody({ ...m, shares: top, images, coreCards }),
     cover: { title: `${top[0].name} lidera o meta`, subtitle: `${m.lists} listas · Brasil · ${dayMonth(m.from)} a ${dayMonth(m.to)}`, cards: uniqueCards(faces) },
     articleImages,
+    articleImagesLists: m.lists,
   };
 }
 

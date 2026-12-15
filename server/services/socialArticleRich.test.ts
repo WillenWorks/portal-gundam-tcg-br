@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { richMarkdown } from "./socialArticle.ts";
-import { aceOfDeck, metaArticleBody, richArticleWanted, tournamentArticleBody } from "./socialArticleRich.ts";
+import { aceOfDeck, metaArticleBody, metaSnapshotFromMeta, richArticleWanted, tournamentArticleBody } from "./socialArticleRich.ts";
 import type { WeeklyReport } from "./socialContent.ts";
 
 const arch = (name: string) => ({ name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), colors: [] });
@@ -116,5 +116,33 @@ describe("peças do artigo em seções", () => {
     expect(out.contentMd).not.toContain("## As artes do post");
     expect(out.contentMd).not.toContain("## Fontes\n\n- [x]");
     expect(out.contentMd).toMatch(/\*Equipe[^*]*Instagram\.\*$/);
+  });
+});
+
+describe("números do Boletim congelados no dia do post", () => {
+  const slugOf = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+  it("post antigo: refaz as linhas a partir dos facts da legenda (+ Outros)", () => {
+    const snap = metaSnapshotFromMeta(
+      {
+        facts: [
+          "Período: 2026-11-14 a 2026-12-12 (Brasil), 129 listas com arquétipo; período anterior: 243 listas",
+          "Red / White MF: 19% das listas (24), +5 pontos contra o período anterior",
+          "Blue / Red Orb: 7% das listas (9)",
+        ],
+      },
+      slugOf,
+    )!;
+    expect(snap).toMatchObject({ from: "2026-11-14", to: "2026-12-12", lists: 129, previousLists: 243 });
+    expect(snap.shares[0]).toMatchObject({ name: "Red / White MF", slug: "red-white-mf", lists: 24 });
+    expect(Math.round(snap.shares[0].previousShare! * 100)).toBe(14);
+    expect(snap.shares[1].previousShare).toBeNull();
+    expect(snap.shares[2]).toMatchObject({ name: "Outros", lists: 96 });
+  });
+
+  it("post novo: usa o metaSnapshot gravado; sem dados, null", () => {
+    const metaSnapshot = { from: "a", to: "b", lists: 10, previousLists: 5, shares: [{ name: "X", slug: "x", lists: 10, share: 1, previousShare: null }] };
+    expect(metaSnapshotFromMeta({ metaSnapshot }, slugOf)).toEqual(metaSnapshot);
+    expect(metaSnapshotFromMeta({}, slugOf)).toBeNull();
   });
 });
