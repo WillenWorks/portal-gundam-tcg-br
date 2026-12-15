@@ -354,12 +354,35 @@ export function metaPie(shares: MetaShare[], top = 6): PieSlice[] {
   return rest > 0.004 ? [...head, { label: "Outros", share: rest, color: "#475569" }] : head;
 }
 
+export const metaDelta = (s: MetaShare) => (s.previousShare == null ? null : Math.round((s.share - s.previousShare) * 100));
+
+/** Os 2 slides do Boletim (pizza + subiu/caiu): o carrossel e as artes do artigo do site (o post pode sair como Reel). */
+export function metaBulletinSlides(m: { lists: number; shares: MetaShare[] }): string[] {
+  const top = m.shares.slice(0, 6);
+  return [
+    pieSlideHtml({ badge: "BOLETIM DO META", section: "Seção 1 · Participação", title: "Quem está no meta", subtitle: `${m.lists} listas · Brasil · últimos ${META_WINDOW_DAYS} dias`, slices: metaPie(m.shares), pager: "1/2", cta: "Meta completo em anaheimhub.com/metagame/regional" }),
+    specTableSlideHtml({
+      badge: "BOLETIM DO META",
+      section: "Seção 2 · Variação",
+      title: "Subiu ou caiu",
+      subtitle: `Pontos percentuais contra os ${META_WINDOW_DAYS} dias anteriores`,
+      head: ["Arquétipo", "Agora", "Variação"],
+      rows: top.map((s) => {
+        const d = metaDelta(s);
+        return [s.name, pct(s.share), d == null ? "novo" : { text: `${d >= 0 ? "+" : ""}${d}`, tone: d > 0 ? "up" : d < 0 ? "down" : undefined }];
+      }),
+      pager: "2/2",
+      cta: "Meta completo em anaheimhub.com/metagame/regional",
+    }),
+  ];
+}
+
 export async function draftMetaBulletin(prisma: PrismaClient, input: GeneratePostInput = {}, deps: { index?: VedaIndex; now?: Date } = {}): Promise<DraftContent> {
   const now = deps.now ?? input.scheduledFor ?? new Date();
   const m = metaShares(await index(prisma, deps), now);
   if (m.lists < META_MIN_LISTS) throw new NoMaterialError(`Só ${m.lists} listas com arquétipo nos últimos ${META_WINDOW_DAYS} dias.`);
   const top = m.shares.slice(0, 6);
-  const delta = (s: MetaShare) => (s.previousShare == null ? null : Math.round((s.share - s.previousShare) * 100));
+  const delta = metaDelta;
   const facts = [
     `Período: ${m.from} a ${m.to} (Brasil), ${m.lists} listas com arquétipo; período anterior: ${m.previousLists} listas`,
     ...top.map((s) => `${s.name}: ${pct(s.share)} das listas (${s.lists})${delta(s) != null ? `, ${delta(s)! >= 0 ? "+" : ""}${delta(s)} pontos contra o período anterior` : ""}`),
@@ -382,22 +405,7 @@ export async function draftMetaBulletin(prisma: PrismaClient, input: GeneratePos
     type: SocialPostType.META_INSIGHT,
     content,
     fileStem: `meta-${m.to}`,
-    slides: [
-      pieSlideHtml({ badge: "BOLETIM DO META", section: "Seção 1 · Participação", title: "Quem está no meta", subtitle: `${m.lists} listas · Brasil · últimos ${META_WINDOW_DAYS} dias`, slices: metaPie(m.shares), pager: "1/2", cta: "Meta completo em anaheimhub.com/metagame/regional" }),
-      specTableSlideHtml({
-        badge: "BOLETIM DO META",
-        section: "Seção 2 · Variação",
-        title: "Subiu ou caiu",
-        subtitle: `Pontos percentuais contra os ${META_WINDOW_DAYS} dias anteriores`,
-        head: ["Arquétipo", "Agora", "Variação"],
-        rows: top.map((s) => {
-          const d = delta(s);
-          return [s.name, pct(s.share), d == null ? "novo" : { text: `${d >= 0 ? "+" : ""}${d}`, tone: d > 0 ? "up" : d < 0 ? "down" : undefined }];
-        }),
-        pager: "2/2",
-        cta: "Meta completo em anaheimhub.com/metagame/regional",
-      }),
-    ],
+    slides: metaBulletinSlides(m),
     altTexts: [`Boletim do Meta de Gundam Card Game no Brasil: participação dos arquétipos (${m.from} a ${m.to}) — Anaheim Hub`, "Arquétipos que subiram e caíram no meta brasileiro — Anaheim Hub"],
     // vira Reel de dados (barras animadas); sem ffmpeg/navegador, sai o carrossel acima
     dataReel: {
