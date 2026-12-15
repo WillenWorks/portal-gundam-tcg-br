@@ -354,6 +354,14 @@ export function metaPie(shares: MetaShare[], top = 6): PieSlice[] {
   return rest > 0.004 ? [...head, { label: "Outros", share: rest, color: "#475569" }] : head;
 }
 
+/** Top 6 + "Outros" (o resto), o bastante para as tabelas e a pizza do artigo. */
+export function metaSnapshotOf(m: { from: string; to: string; lists: number; previousLists: number; shares: MetaShare[] }) {
+  const top = m.shares.slice(0, 6);
+  const rest = m.shares.slice(6);
+  const other = rest.length ? [{ name: "Outros", slug: "outros", lists: rest.reduce((n, s) => n + s.lists, 0), share: rest.reduce((n, s) => n + s.share, 0), previousShare: null }] : [];
+  return { from: m.from, to: m.to, lists: m.lists, previousLists: m.previousLists, shares: [...top, ...other] };
+}
+
 export const metaDelta = (s: MetaShare) => (s.previousShare == null ? null : Math.round((s.share - s.previousShare) * 100));
 
 /** Os 2 slides do Boletim (pizza + subiu/caiu): o carrossel e as artes do artigo do site (o post pode sair como Reel). */
@@ -425,7 +433,8 @@ export async function draftMetaBulletin(prisma: PrismaClient, input: GeneratePos
       cta: "Meta completo no site",
       url: "anaheimhub.com/metagame/regional",
     },
-    metadata: { facts, sources, from: m.from, to: m.to, lists: m.lists, ...meta },
+    // números congelados no dia do post: o artigo do site usa os mesmos da legenda, mesmo com listas registradas depois
+    metadata: { facts, sources, from: m.from, to: m.to, lists: m.lists, metaSnapshot: metaSnapshotOf(m), ...meta },
   };
 }
 
