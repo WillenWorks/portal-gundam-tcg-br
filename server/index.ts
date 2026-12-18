@@ -1980,7 +1980,7 @@ app.post("/api/posts", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDIT
   });
   if (post.status === PostStatus.PUBLISHED) {
     queueArticleInstagramPost(post.id);
-    publicContentChanged(articlePaths(post.slug));
+    publicContentChanged(articlePaths(post.slug, post.contentMd, post.instructorNote));
   }
   res.status(201).json(post);
 });
@@ -2025,7 +2025,10 @@ app.put("/api/posts/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole.E
   if (post.status === PostStatus.PUBLISHED && current.status !== PostStatus.PUBLISHED) queueArticleInstagramPost(post.id);
   // publicado, editado ou despublicado: HTML guardado e sitemap seguem o status novo (e o slug antigo, se mudou)
   if (post.status === PostStatus.PUBLISHED || current.status === PostStatus.PUBLISHED) {
-    publicContentChanged([...articlePaths(post.slug), ...(current.slug !== post.slug ? articlePaths(current.slug) : [])]);
+    publicContentChanged([
+      ...articlePaths(post.slug, post.contentMd, post.instructorNote, current.contentMd, current.instructorNote),
+      ...(current.slug !== post.slug ? articlePaths(current.slug) : []),
+    ]);
   }
   res.json(post);
 });
@@ -2033,7 +2036,7 @@ app.put("/api/posts/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole.E
 app.delete("/api/posts/:id", authRequired, roleRequired([UserRole.ADMIN]), async (req, res) => {
   const id = String(req.params.id);
   const removed = await prisma.post.delete({ where: { id } });
-  if (removed.status === PostStatus.PUBLISHED) publicContentChanged(articlePaths(removed.slug));
+  if (removed.status === PostStatus.PUBLISHED) publicContentChanged(articlePaths(removed.slug, removed.contentMd, removed.instructorNote));
   res.status(204).send();
 });
 

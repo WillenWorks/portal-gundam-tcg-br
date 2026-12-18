@@ -11,7 +11,7 @@ import type { PrismaClient } from "@prisma/client";
 import { cardPath } from "../src/lib/cardPath.ts";
 import { isHiddenPlayerSlug } from "../src/lib/hiddenPlayer.ts";
 import { DECK_MAIN_SIZE } from "../src/lib/deck-legality.ts";
-import { TOURNAMENT_SITEMAP_MIN_ENTRIES, articleIsIndexable, playerIsIndexable } from "../src/lib/seoRules.ts";
+import { articleIsIndexable, playerIsIndexable, tournamentIdsCitedIn, tournamentIsIndexable } from "../src/lib/seoRules.ts";
 import { SITE_URL } from "../src/lib/pageMetaRoutes.ts";
 import { playerRef, type VedaIndex } from "./vedaCore.ts";
 
@@ -76,7 +76,7 @@ export async function sitemapEntries(prisma: PrismaClient, vedaIndex?: () => Pro
     prisma.taxonomyEntry.findMany({ where: { kind: "SOURCE_TITLE", isActive: true }, select: { slug: true, updatedAt: true }, orderBy: { slug: "asc" } }),
     // rascunho e em revisão ficam fora: para o público a página deles é 404
     // texto do modelo sem nota do instrutor também fica fora (articleIsIndexable)
-    prisma.post.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true, publishedAt: true, status: true, aiDraft: true, instructorNote: true }, orderBy: { publishedAt: "desc" } }),
+    prisma.post.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true, publishedAt: true, status: true, aiDraft: true, instructorNote: true, contentMd: true }, orderBy: { publishedAt: "desc" } }),
     // torneio sem nenhum resultado cadastrado fica de fora (a página dele é noindex: não há o que mostrar)
     prisma.tournament.findMany({ where: { isActive: true, entries: { some: {} } }, select: { id: true, updatedAt: true, _count: { select: { entries: true } } }, orderBy: { dateStart: "desc" } }),
     prisma.deck.findMany({ where: { visibility: "PUBLIC" }, select: { id: true, shareId: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 10000 }),
@@ -87,17 +87,19 @@ export async function sitemapEntries(prisma: PrismaClient, vedaIndex?: () => Pro
     ? await prisma.deckItem.groupBy({ by: ["deckId"], where: { deckId: { in: decks.map((d) => d.id) }, section: "main" }, _sum: { quantity: true } })
     : [];
   const completeDecks = new Set(mainTotals.filter((row) => (row._sum.quantity ?? 0) >= DECK_MAIN_SIZE).map((row) => row.deckId));
+  const indexablePosts = posts.filter(articleIsIndexable);
+  const citedTournaments = new Set(indexablePosts.flatMap((p) => [...tournamentIdsCitedIn(p.contentMd), ...tournamentIdsCitedIn(p.instructorNote)]));
   const latest = (...dates: Array<Date | null | undefined>) =>
     dates.filter((d): d is Date => d instanceof Date).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
 
   return [
     ...STATIC_SITEMAP,
-    ...posts.filter(articleIsIndexable).map((p) => ({ path: `/articles/${encodeURIComponent(p.slug)}`, lastmod: latest(p.updatedAt, p.publishedAt), changefreq: "monthly", priority: "0.6" })),
+    ...indexablePosts.map((p) => ({ path: `/articles/${encodeURIComponent(p.slug)}`, lastmod: latest(p.updatedAt, p.publishedAt), changefreq: "monthly", priority: "0.6" })),
     ...sets.map((s) => ({ path: `/sets/${encodeURIComponent(s.code)}`, lastmod: s.updatedAt, changefreq: "weekly", priority: "0.7" })),
     ...series.map((s) => ({ path: `/series/${encodeURIComponent(s.slug)}`, lastmod: s.updatedAt, changefreq: "monthly", priority: "0.5" })),
-    // torneio pequeno fica fora do sitemap (a página continua indexável pelo link); ver src/lib/seoRules.ts
+    // só torneio citado por artigo indexável (a análise própria); o resto é noindex (src/lib/seoRules.ts)
     ...tournaments
-      .filter((t) => t._count.entries >= TOURNAMENT_SITEMAP_MIN_ENTRIES)
+      .filter((t) => tournamentIsIndexable({ entryCount: t._count.entries, citedByArticle: citedTournaments.has(t.id) }))
       .map((t) => ({ path: `/torneios/${encodeURIComponent(t.id)}`, lastmod: t.updatedAt, changefreq: "monthly", priority: "0.5" })),
     ...players,
     ...cards.map((c) => ({ path: cardPath(c), lastmod: c.updatedAt, changefreq: "monthly", priority: "0.6" })),
