@@ -41,10 +41,31 @@ const ROWS_JS = `[...document.querySelectorAll("tr")].map((tr) => {
   return { headers, cells: [...tr.querySelectorAll("td")].map((td) => td.innerText), href: a.href };
 }).filter(Boolean)`; // expressão (não função): o page.evaluate devolve o valor
 
-async function renderRows(page, format) {
-  await page.goto(`${SOURCE}?format=${format}&tab=all`, { waitUntil: "networkidle", timeout: 90_000 });
-  await page.waitForTimeout(2500);
-  return page.evaluate(ROWS_JS);
+const ATTEMPTS = 3;
+
+/**
+ * `networkidle` nunca chega quando o site mantém conexões abertas (analytics, polling) — foi o que
+ * derrubou o Dados do site em 17/12 (GD02). Espera o DOM e o primeiro link de deck; sem link no prazo,
+ * lê o que houver (temporada nova pode estar vazia). Timeout ou erro de rede: tenta de novo.
+ */
+async function renderRows(browser, format) {
+  let lastError;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const page = await browser.newPage({ userAgent: "Mozilla/5.0 (portal-gundam-tcg-br; coleta de meta)" });
+    try {
+      await page.goto(`${SOURCE}?format=${format}&tab=all`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      await page.waitForSelector('tr a[href*="?deck="]', { timeout: 45_000 }).catch(() => {});
+      await page.waitForTimeout(2500); // a tabela termina de preencher depois do primeiro link
+      return await page.evaluate(ROWS_JS);
+    } catch (err) {
+      lastError = err;
+      console.warn(`[meta-scrape] ${format}: tentativa ${attempt}/${ATTEMPTS} falhou — ${err.message.split("\n")[0]}`);
+      if (attempt < ATTEMPTS) await new Promise((r) => setTimeout(r, 5000 * attempt));
+    } finally {
+      await page.close();
+    }
+  }
+  throw lastError;
 }
 
 fs.mkdirSync(cacheDir, { recursive: true });
@@ -62,9 +83,7 @@ try {
       const { chromium } = await import("playwright");
       browser = await chromium.launch();
     }
-    const page = await browser.newPage({ userAgent: "Mozilla/5.0 (portal-gundam-tcg-br; coleta de meta)" });
-    const rows = await renderRows(page, format);
-    await page.close();
+    const rows = await renderRows(browser, format);
     // a temporada recém-lançada começa sem torneio; vazio em formato antigo é o site que mudou ou não carregou
     if (rows.length === 0 && format !== LATEST_SEASON) throw new Error(`${format}: nenhuma linha com deck — o site mudou ou não carregou`);
     if (rows.length === 0) console.warn(`[meta-scrape] ${format}: ainda sem torneios (temporada nova)`);

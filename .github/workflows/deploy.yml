@@ -95,7 +95,7 @@ jobs:
             fi
 
             # 3. Arquivos da versão anterior continuam disponíveis para abas abertas antes do deploy
-            if [ -n "$PREV_DIST" ] && [ -d "$PREV_DIST/assets" ]; then cp -rn "$PREV_DIST/assets/." "$REL/assets/"; fi
+            if [ -n "$PREV_DIST" ] && [ -d "$PREV_DIST/assets" ]; then cp -r --update=none "$PREV_DIST/assets/." "$REL/assets/"; fi
 
             # 4. Sitemap com as páginas de detalhe do banco (best-effort: nunca derruba o deploy)
             pnpm exec tsx scripts/generate-sitemap.ts --out="$REL/sitemap.xml" || true
