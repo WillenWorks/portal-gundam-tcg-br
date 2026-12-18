@@ -67,7 +67,7 @@ export function registerArticleAdminRoutes(
         },
         include: { author: { select: PUBLIC_USER_SELECT } },
       });
-      publicContentChanged(articlePaths(updated.slug));
+      publicContentChanged(articlePaths(updated.slug, updated.contentMd, updated.instructorNote));
 
       // #anúncios (ou #spoilers, se for artigo de spoiler) no Discord público — uma vez por artigo
       void import("../services/discordAnnouncements.ts").then(({ announcePublishedArticle, queueDiscordAnnouncement }) =>

@@ -12,7 +12,7 @@ function index(tournaments: ReturnType<typeof tournament>[], entries: ReturnType
 }
 
 describe("indexablePlayerEntries", () => {
-  it("só jogador com 3 ou mais torneios entra, com a data do torneio mais recente", () => {
+  it("perfil de jogador não entra no sitemap (noindex: src/lib/seoRules.ts)", () => {
     const ix = index(
       [tournament("t1", "2026-08-23T00:00:00.000Z"), tournament("t2", "2026-10-01T00:00:00.000Z"), tournament("t3", "2026-09-10T00:00:00.000Z")],
       [
@@ -21,9 +21,7 @@ describe("indexablePlayerEntries", () => {
         entry("Órfão", "sumiu", "snap-2"), entry("Órfão", "t1", null), entry("Órfão", "t2", null), // torneio fora do índice não conta
       ],
     );
-    const entries = indexablePlayerEntries(ix);
-    expect(entries.map((e) => e.path)).toEqual(["/jogadores/nyann"]);
-    expect(entries[0].lastmod).toBe("2026-10-01T00:00:00.000Z");
+    expect(indexablePlayerEntries(ix)).toEqual([]);
   });
 });
 
