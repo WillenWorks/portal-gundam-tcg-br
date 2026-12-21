@@ -42,6 +42,27 @@ export const defaultPredicateResolver: PredicateResolver = (predicate, ctx: Effe
   // W2b — reações de combate: a Unit inimiga da batalha ainda está em jogo / o nível dela
   // W2c — GD03-092/094 "Place the top N cards of your deck into your trash. If you placed a (X) card
   // with this effect, …": as N do topo AGORA são exatamente as que o `millToTrash` vai moer.
+  // W14a — GD07-062 "If you place a (Zeon) Unit card with this effect": o topo tem uma carta de UNIT com o trait (lido ANTES do mill)
+  const topOfDeckUnitHasAnyTrait = predicate.match(/^topOfDeckUnitHasAnyTrait:(\d+):(.+)$/);
+  if (topOfDeckUnitHasAnyTrait) {
+    const n = Number(topOfDeckUnitHasAnyTrait[1]);
+    const traits = topOfDeckUnitHasAnyTrait[2].split(",");
+    return ctx.state.players[ctx.controller].deck
+      .slice(0, n)
+      .some((c) => c.def.cardType === "UNIT" && traits.some((t) => hasTrait(c, t, ctx.state)));
+  }
+  // W14a — GD07-064 "If a damaged enemy Unit is in play"
+  if (predicate === "enemyDamagedUnitInPlay") {
+    return ctx.state.players[otherPlayer(ctx.controller)].battleArea.some((c) => c.def.cardType === "UNIT" && c.damage > 0);
+  }
+  // W14a — GD07-122 "if you have an attacking (MF) Unit with \"Burning Gundam\" in its card name in play"
+  const attackingUnitNameContains = predicate.match(/^controllerAttackingUnitNameContains:(.+)$/);
+  if (attackingUnitNameContains) {
+    const combat = ctx.state.combat;
+    if (!combat) return false;
+    const attacker = findCard(ctx.state, combat.attackerId);
+    return attacker.owner === ctx.controller && attacker.zone === "battleArea" && attacker.def.nameEn.includes(attackingUnitNameContains[1]);
+  }
   const topOfDeckHasAnyTrait = predicate.match(/^topOfDeckHasAnyTrait:(\d+):(.+)$/);
   if (topOfDeckHasAnyTrait) {
     const n = Number(topOfDeckHasAnyTrait[1]);
@@ -433,9 +454,13 @@ export const defaultPredicateResolver: PredicateResolver = (predicate, ctx: Effe
     const traits = controllerOtherUnitCountWithAnyTraitAtLeast[1].split(",");
     const min = Number(controllerOtherUnitCountWithAnyTraitAtLeast[2]);
     const owner = ctx.state.players[ctx.controller];
+    // W14a — num Piloto ("this Unit" = a pareada), "other Units" também não conta a Unit pareada (mesma regra E12 das condições de board)
+    const source = owner.battleArea.find((c) => c.instanceId === ctx.sourceInstanceId);
+    const pairedUnitId = source?.def.cardType === "PILOT" ? source.pairedUnitId : undefined;
     const count = owner.battleArea.filter(
       (c) =>
         c.instanceId !== ctx.sourceInstanceId &&
+        c.instanceId !== pairedUnitId &&
         c.def.cardType === "UNIT" &&
         traits.some((t) => hasTrait(c, t, ctx.state)),
     ).length;
@@ -964,6 +989,17 @@ export const defaultTargetFilterResolver: TargetFilterResolver = (filter, candid
     if (!ctx.sourceInstanceId) return false;
     const selfUnit = resolveSelfUnit(ctx.state, ctx.sourceInstanceId);
     return !!selfUnit && effectiveAp(candidate, ctx.state) <= effectiveAp(selfUnit, ctx.state);
+  }
+  // W14a — GD07-111 "Choose 1 of your Units battling an enemy Unit with <Blocker>": o candidato (amigo) batalha um inimigo com a keyword
+  const battlingEnemyHasKeyword = filter.match(/^battlingEnemyHasKeyword:(.+)$/);
+  if (battlingEnemyHasKeyword) {
+    const combat = ctx.state.combat;
+    if (!combat || combat.currentTarget === "player") return false;
+    const targetId = combat.currentTarget.unitId;
+    const opposingId = combat.attackerId === candidate.instanceId ? targetId : targetId === candidate.instanceId ? combat.attackerId : undefined;
+    if (!opposingId) return false;
+    const opposing = findCard(ctx.state, opposingId);
+    return opposing.owner !== candidate.owner && opposing.zone === "battleArea" && hasKeyword(opposing, battlingEnemyHasKeyword[1], ctx.state);
   }
   const battlingFriendlyHasKeyword = filter.match(/^battlingFriendlyHasKeyword:(.+)$/);
   if (battlingFriendlyHasKeyword) {

@@ -49,6 +49,8 @@ const SEM_RASTRO_NO_TABULEIRO: string[] = [
   "GD03-024", "ST06-001", "ST09-003", "ST10-007",
   // "Choose 1 … (enemy <Blocker>, damaged enemy, other (X) Unit)" sem alvo que case
   "GD02-087", "GD04-009", "GD04-092", "GD04-095",
+  // W14a — "If this Unit is damaged" — a Unit do tabuleiro está sem dano
+  "GD07-101",
 ];
 
 describe(`【When Linked】 gerado — ${LINKED_CARDS.length} cartas, caminho do jogador`, () => {

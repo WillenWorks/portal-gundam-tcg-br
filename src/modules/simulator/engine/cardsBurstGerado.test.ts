@@ -61,7 +61,10 @@ function expectedOnActivate(specs: EffectSpec[]): "hand" | "deployed" | "changed
 
 /* Bursts que, neste tabuleiro, não deixam rastro visível no fingerprint (efeito condicional sem a condição,
  * proteção que só vale num evento futuro, …). A lista é cobrada: entrar ou sair dela é decisão consciente. */
-const SEM_RASTRO_NO_TABULEIRO: string[] = [];
+const SEM_RASTRO_NO_TABULEIRO: string[] = [
+  // W14a — "Choose 1 enemy Unit with <Blocker>": o atacante deste tabuleiro não tem <Blocker>
+  "GD07-111",
+];
 
 describe(`【Burst】 gerado — ${BURST_CARDS.length} cartas, caminho do jogador`, () => {
   it("toda carta com 【Burst】 é oferecida ao defensor quando a shield quebra (com a carta à vista)", () => {

@@ -9,7 +9,7 @@ const jsonPath = fileURLToPath(
 );
 const mdPath = fileURLToPath(new URL("../docs/_generated/coverage.md", import.meta.url));
 
-const GATED_SETS = ["ST01", "ST02", "ST03", "ST04", "ST05", "ST06", "ST07", "ST08", "ST09", "ST10", "GD01", "GD02", "GD03", "GD04", "GD05", "EB01", "ST11", "ST12", "ST13", "ST14", "GD06"];
+const GATED_SETS = ["ST01", "ST02", "ST03", "ST04", "ST05", "ST06", "ST07", "ST08", "ST09", "ST10", "GD01", "GD02", "GD03", "GD04", "GD05", "EB01", "ST11", "ST12", "ST13", "ST14", "GD06", "GD07"];
 const EXPECTED_SET_LENGTHS = {
   ST01: 16,
   ST02: 16,
@@ -32,6 +32,8 @@ const EXPECTED_SET_LENGTHS = {
   ST13: 16,
   ST14: 16,
   GD06: 130,
+  // prévia: só as cartas já reveladas (data/gcg-official-cards.json com `preview: true`)
+  GD07: 52,
 };
 
 function generate() {
@@ -69,7 +71,7 @@ describe("gundam-coverage — coverage.json", () => {
     expect(json.generatedFrom).toMatch(/^\d+ specs$/);
   });
 
-  it("cobre ST01–ST14, GD01–GD06 e EB01 com a contagem esperada de cartas por set, ordenadas por code", () => {
+  it("cobre ST01–ST14, GD01–GD07 (prévia) e EB01 com a contagem esperada de cartas por set, ordenadas por code", () => {
     expect(Object.keys(json.sets)).toEqual(GATED_SETS);
     for (const set of GATED_SETS) {
       const codes = json.sets[set].cards.map((c) => c.code);

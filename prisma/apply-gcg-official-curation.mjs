@@ -67,7 +67,8 @@ export function normalizeSourceTitle(raw) {
 
 async function loadOfficialCards() {
   const raw = JSON.parse(await readFile(officialPath, "utf8"));
-  return raw.cards;
+  // cartas em prévia (spoiler, ex.: GD07 antes do lançamento) não são texto oficial — o catálogo delas vem do pipeline de spoilers
+  return raw.cards.filter((c) => !c.preview);
 }
 
 async function loadOurCodes() {

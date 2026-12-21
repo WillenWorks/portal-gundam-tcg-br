@@ -65,6 +65,8 @@ const SEM_RASTRO_NO_TABULEIRO: string[] = [
   "GD06-108",
   // "recovers 3 HP" na 1ª Unit escolhida, sem dano
   "ST01-013",
+  // W14a — "for every 4 (MF) Unit cards in your trash" (0 → sem dano) / trash do oponente sem carta de Unit
+  "GD07-117", "GD07-125",
 ];
 
 describe(`【Main】 de Command gerado — ${MAIN_CARDS.length} cartas, caminho do jogador`, () => {

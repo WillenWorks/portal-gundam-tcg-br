@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "1256 specs",
+  "generatedFrom": "1310 specs",
   "sets": {
     "ST01": {
       "cards": [
@@ -6746,6 +6746,339 @@
         "impl": 112,
         "implStar": 0,
         "vanilla": 18,
+        "deferida": 0,
+        "faltando": 0
+      }
+    },
+    "GD07": {
+      "cards": [
+        {
+          "code": "GD07-001",
+          "name": "Gundam Ez8",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-005",
+          "name": "Kshatriya Repaired",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-006",
+          "name": "Ξ Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-007",
+          "name": "Ahead Quantum Brainwave Type (Smultron)",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-009",
+          "name": "Gundam Ground Type (GM Head)",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-010",
+          "name": "Gundam GP03S Stamen",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-015",
+          "name": "GM Ground Type",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-019",
+          "name": "Gouf Custom",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-020",
+          "name": "Gundam AGE-3 Normal",
+          "status": "implementada*",
+          "deferredClauses": [
+            "【During Link】【Activate･Main】【Once per Turn】①：Pair the Pilot paired with this Unit with one of your (AGE System) Units without \"Gundam AGE-3 Normal\" in its card name."
+          ]
+        },
+        {
+          "code": "GD07-023",
+          "name": "Gundam AGE-1 Glansa",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-026",
+          "name": "Hamma-Hamma",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-028",
+          "name": "Gundam AGE-1 Full Glansa",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-031",
+          "name": "Apsaras I",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-032",
+          "name": "Dom",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-033",
+          "name": "Gouf Flight Type",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-038",
+          "name": "Noble Gundam (Berserker Mode)",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-039",
+          "name": "00 Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-042",
+          "name": "Gundam Virsago Chest Break",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-046",
+          "name": "Gundam Exia",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-048",
+          "name": "0 Gundam (Type A.C.D.)",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-051",
+          "name": "Noble Gundam",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-052",
+          "name": "Mandala Gundam",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-058",
+          "name": "Gerbera Tetra",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-061",
+          "name": "Fawn Farsia",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-062",
+          "name": "Anavel Gato's Gelgoog",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-063",
+          "name": "Gelgoog Marine Commander Type",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-064",
+          "name": "Cherudim Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-066",
+          "name": "Ghirarga Custom",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-072",
+          "name": "Jilsbain",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-073",
+          "name": "Unicorn Gundam 02 Banshee Norn (Awakened)",
+          "status": "implementada*",
+          "deferredClauses": [
+            "When playing this card from your hand, you may exile 1 to 5 Command cards in your trash from the game. If you do, play this card with Lv.-1 and cost-1 for each card exiled."
+          ]
+        },
+        {
+          "code": "GD07-074",
+          "name": "Burning Gundam",
+          "status": "implementada*",
+          "deferredClauses": [
+            "【Attack】You may choose 1 (Special Move) Command card from your trash. Activate its 【Main】/【Action】. After its activation, exile that card in the trash from the game."
+          ]
+        },
+        {
+          "code": "GD07-079",
+          "name": "Jesta Cannon",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-086",
+          "name": "Shining Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-087",
+          "name": "Hurricane Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-089",
+          "name": "Graham's Union Flag",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-091",
+          "name": "G-Exes Jackedge",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-093",
+          "name": "Louise Halevy",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-094",
+          "name": "Shiro Amada",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-096",
+          "name": "Kio Asuno",
+          "status": "implementada*",
+          "deferredClauses": [
+            "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units."
+          ]
+        },
+        {
+          "code": "GD07-097",
+          "name": "Norris Packard",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-099",
+          "name": "Allenby Beardsley",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-101",
+          "name": "Fram Nara",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-103",
+          "name": "Cima Garahau",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-108",
+          "name": "Senior Noncom",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-111",
+          "name": "Difference in Ability",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-117",
+          "name": "Mandala-Enjin Gokurakuojo",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-119",
+          "name": "Betrayal",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-121",
+          "name": "Marie's Memories",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-122",
+          "name": "Erupting Burning Finger",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-125",
+          "name": "Anti Federation Group",
+          "status": "implementada*",
+          "deferredClauses": [
+            "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck."
+          ]
+        },
+        {
+          "code": "GD07-127",
+          "name": "Lhasa Base",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-130",
+          "name": "13th Gundam Fight Tournament Finals Arena",
+          "status": "implementada",
+          "deferredClauses": []
+        }
+      ],
+      "counts": {
+        "impl": 36,
+        "implStar": 5,
+        "vanilla": 11,
         "deferida": 0,
         "faltando": 0
       }

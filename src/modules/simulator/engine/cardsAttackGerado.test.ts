@@ -85,6 +85,8 @@ const SEM_RASTRO_NO_TABULEIRO: string[] = [
   "GD06-046", "GD06-099", "GD06-066",
   // W13b — "If you have paid a total of ③ or more for your Units' effects this turn"
   "GD06-070",
+  // W14a — "You may choose 1 (Vagan) card from your trash" sem a carta no trash
+  "GD07-061",
 ];
 
 describe(`【Attack】 gerado — ${ATTACK_CARDS.length} cartas, caminho do jogador`, () => {

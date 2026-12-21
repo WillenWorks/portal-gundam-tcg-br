@@ -70,6 +70,8 @@ const NAO_OFERECIDAS_NO_TABULEIRO: string[] = [
   "GD06-128",
   // W13b — custo "Destroy 2 of your (Gundam Team) Units with unique card names that are Lv.3" sem as Units
   "GD06-039",
+  // W14a — "choose 1 of your rested Resources" sem Resource descansado
+  "GD07-130",
 ];
 
 /* 【Activate･Main】 sem rastro além do custo, neste tabuleiro, por motivo. A lista é cobrada. */

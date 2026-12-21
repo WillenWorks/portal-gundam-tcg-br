@@ -169,6 +169,38 @@ export const DEFERRED_CLAUSES: readonly DeferredClause[] = [
     blockedBy: "engine:heal-reaction-choice (aproximação aceita)",
     kind: "approximation",
   },
+  // W14a — GD07 (prévia): cláusulas que pedem motor novo (W14b) ou texto oficial em inglês
+  {
+    cardCode: "GD07-020",
+    clause: "【During Link】【Activate･Main】【Once per Turn】①：Pair the Pilot paired with this Unit with one of your (AGE System) Units without \"Gundam AGE-3 Normal\" in its card name.",
+    reason: "o motor ainda não move um Piloto pareado de uma Unit para outra (re-parear sem passar pela mão/trash)",
+    blockedBy: "engine:move-paired-pilot",
+  },
+  {
+    cardCode: "GD07-073",
+    clause: "When playing this card from your hand, you may exile 1 to 5 Command cards in your trash from the game. If you do, play this card with Lv.-1 and cost-1 for each card exiled.",
+    reason: "o custo alternativo de jogar da mão só existe com valor fixo (ST10-014); falta o desconto variável por carta exilada",
+    blockedBy: "engine:variable-play-cost-by-exile",
+  },
+  {
+    cardCode: "GD07-074",
+    clause: "【Attack】You may choose 1 (Special Move) Command card from your trash. Activate its 【Main】/【Action】. After its activation, exile that card in the trash from the game.",
+    reason: "o motor ativa o 【Main】 de Command pareada ou recém-descartada (GD05-097), mas ainda não escolhe uma Command no trash para ativar e exilar depois",
+    blockedBy: "engine:activate-command-from-trash",
+  },
+  {
+    cardCode: "GD07-096",
+    clause: "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units.",
+    reason: "carta revelada só em japonês; o texto em inglês veio da tradução automática e a contagem (\"for each of your Lv.4 Units\") precisa ser confirmada no card oficial",
+    blockedBy: "engine:aguarda-texto-oficial-em-ingles",
+  },
+  {
+    cardCode: "GD07-125",
+    clause: "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck.",
+    reason: "o motor devolve a carta de Unit mais antiga do trash do oponente; a escolha no trash do oponente ainda não tem tela",
+    blockedBy: "engine:choose-card-in-opponent-trash (aproximação aceita)",
+    kind: "approximation",
+  },
   // W8.5 (2026-10-05) — saíram daqui: ST06-015, ST08-011, GD02-073, GD03-079/097/099 (eram sem efeito) e
   // GD04-033, GD04-069, GD05-049 (eram aproximações). W9 — a escolha no "exilar N do trash" virou regra (`trashExile`); sobra só a ordem dos automáticos simultâneos.
 ] as const;

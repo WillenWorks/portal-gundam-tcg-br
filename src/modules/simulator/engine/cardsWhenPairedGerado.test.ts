@@ -54,7 +54,7 @@ const SEM_RASTRO_NO_TABULEIRO: string[] = [
   // "Choose … (keyword/HP/nível/trait de outra Unit)" sem alvo que case no tabuleiro
   "EB01-045", "EB01-072", "GD01-032", "GD02-089", "GD05-036", "GD05-083", "ST14-012",
   // "If you have 2 or more other (X) Units" / "All friendly (Marine) Units" — nenhuma Unit do trait
-  "ST05-012", "ST11-011",
+  "ST05-012", "ST11-011", "GD07-094",
   // "You may deploy 1 (Zeon) Unit … from your hand" — mão sem a carta
   "ST03-010",
 ];

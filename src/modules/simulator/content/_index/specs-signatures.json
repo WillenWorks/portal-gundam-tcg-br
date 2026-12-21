@@ -12265,6 +12265,671 @@
     "sourceText": "【Deploy】Add 1 of your Shields to your hand. Then, choose 1 enemy Unit with no paired Pilot. Reduce its AP by an amount equal to the number of friendly (Dianna Counter)/(Militia) Units during this turn."
   },
   {
+    "id": "GD07-001-Deploy",
+    "cardCode": "GD07-001",
+    "trigger": "Deploy",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": "level<=4",
+    "predicate": "controllerOtherUnitCountWithAnyTraitAtLeast:Southeast Asian Battlefront:2",
+    "sourceText": "【Deploy】If you have 2 or more other (Southeast Asian Battlefront) Units in play, you may choose 1 enemy Unit that is Lv.4 or lower. Return it to its owner's hand."
+  },
+  {
+    "id": "GD07-005-Deploy",
+    "cardCode": "GD07-005",
+    "trigger": "Deploy",
+    "ops": [
+      "draw"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "controllerTrashCardTypeCountAtLeast:COMMAND:4",
+    "sourceText": "【Deploy】If there are 4 or more Command cards in your trash, draw 1."
+  },
+  {
+    "id": "GD07-019-Deploy",
+    "cardCode": "GD07-019",
+    "trigger": "Deploy",
+    "ops": [
+      "grantAttackTargetRelax"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Deploy】Choose 1 of your Units. It gains the following effect during this turn:\n■This Unit may choose an active enemy Unit whose Lv. is equal to or lower than this Unit as its attack target."
+  },
+  {
+    "id": "GD07-019-WhenPaired",
+    "cardCode": "GD07-019",
+    "trigger": "When Paired",
+    "ops": [
+      "grantKeyword"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "pairedPilotHasTrait:Southeast Asian Battlefront",
+    "sourceText": "【When Paired･(Southeast Asian Battlefront) Pilot】This Unit gains <Breach 3> during this turn."
+  },
+  {
+    "id": "GD07-020-WhenPaired",
+    "cardCode": "GD07-020",
+    "trigger": "When Paired",
+    "ops": [
+      "spawnToken",
+      "grantDamageModifier"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【When Paired】【Once per Turn】Place 1 EX Resource. Then, reduce the next battle damage this Unit receives this turn by 2."
+  },
+  {
+    "id": "GD07-023-EndOfTurn",
+    "cardCode": "GD07-023",
+    "trigger": "Reaction:endOfTurn",
+    "ops": [
+      "pairFromTrashSearch"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "selfNotPaired",
+    "sourceText": "At the end of your turn, if a Pilot is not paired with this Unit, you may choose 1 Pilot card with \"Flit Asuno\" in its card name from your trash. Pair it with this Unit. If you do, discard 1."
+  },
+  {
+    "id": "GD07-023-Then",
+    "cardCode": "GD07-023",
+    "trigger": "Then:1",
+    "ops": [
+      "discardNamed"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "If you do, discard 1."
+  },
+  {
+    "id": "GD07-026-Deploy",
+    "cardCode": "GD07-026",
+    "trigger": "Deploy",
+    "ops": [
+      "grantKeyword"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": "trait:Neo Zeon",
+    "predicate": null,
+    "sourceText": "【Deploy】Choose 1 of your (Neo Zeon) Units. It gains <Breach 1> during this turn."
+  },
+  {
+    "id": "GD07-031-Deploy",
+    "cardCode": "GD07-031",
+    "trigger": "Deploy",
+    "ops": [
+      "moveWithinDeck",
+      "moveWithinDeck"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Deploy】Look at the top 2 cards of your deck and return 1 to the top and 1 to the bottom."
+  },
+  {
+    "id": "GD07-038-ActivateMain",
+    "cardCode": "GD07-038",
+    "trigger": "Activate·Main",
+    "ops": [
+      "moveZone",
+      "grantAttackTargetRelax"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Activate･Main】【Once per Turn】Exile 1 (MF) Unit card in your trash from the game：During this turn, this Unit may choose an active enemy Unit that is Lv.4 or lower as its attack target."
+  },
+  {
+    "id": "GD07-038-Deploy",
+    "cardCode": "GD07-038",
+    "trigger": "Deploy",
+    "ops": [
+      "lookAtTopFilterReveal"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Deploy】Look at the top card of your deck. If it is an (MF)/(Special Move) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck."
+  },
+  {
+    "id": "GD07-039-Attack",
+    "cardCode": "GD07-039",
+    "trigger": "Attack",
+    "ops": [
+      "damageUnit"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Attack】Choose 1 enemy Unit. Deal 1 damage to it."
+  },
+  {
+    "id": "GD07-039-WhenLinked",
+    "cardCode": "GD07-039",
+    "trigger": "When Linked",
+    "ops": [
+      "grantKeyword"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【When Linked】All your (CB) Units gain the following effect during this turn:\n■Damaged enemy Units can't activate <Blocker> while this Unit is attacking."
+  },
+  {
+    "id": "GD07-042-WhenPaired",
+    "cardCode": "GD07-042",
+    "trigger": "When Paired",
+    "ops": [
+      "damageUnit"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": "ap<=5",
+    "predicate": "enemyShieldCountAtMost:3",
+    "sourceText": "【When Paired】If there is an enemy player with 3 or less Shields, choose 1 to 2 enemy Units with 5 or less AP. Deal 2 damage to them."
+  },
+  {
+    "id": "GD07-058-WhenPaired",
+    "cardCode": "GD07-058",
+    "trigger": "When Paired",
+    "ops": [
+      "grantKeyword",
+      "spawnToken"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【When Paired】This Unit gains <Breach 3> during this turn. Then, choose 1 enemy player. That player places 1 EX Resource."
+  },
+  {
+    "id": "GD07-061-Attack",
+    "cardCode": "GD07-061",
+    "trigger": "Attack",
+    "ops": [
+      "moveZone",
+      "setActive"
+    ],
+    "targetScope": "ownResource",
+    "targetFilter": "rested",
+    "predicate": "controllerTrashCardCountWithTraitAtLeast:Vagan:1",
+    "sourceText": "【Attack】【Once per Turn】You may choose 1 (Vagan) card from your trash. Exile it from the game. If you do, choose 1 of your rested Resources. Set it as active."
+  },
+  {
+    "id": "GD07-062-Attack",
+    "cardCode": "GD07-062",
+    "trigger": "Attack",
+    "ops": [
+      "modifyStat",
+      "millToTrash"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "topOfDeckUnitHasAnyTrait:1:Zeon",
+    "sourceText": "【Attack】Place the top card of your deck into your trash. If you place a (Zeon) Unit card with this effect, this Unit gets AP+1 during this turn."
+  },
+  {
+    "id": "GD07-063-Destroyed",
+    "cardCode": "GD07-063",
+    "trigger": "Destroyed",
+    "ops": [
+      "draw",
+      "draw"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【During Pair】【Destroyed】All players draw 1."
+  },
+  {
+    "id": "GD07-064-Deploy",
+    "cardCode": "GD07-064",
+    "trigger": "Deploy",
+    "ops": [
+      "grantDamageModifier"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": "trait:CB",
+    "predicate": "enemyDamagedUnitInPlay",
+    "sourceText": "【Deploy】If a damaged enemy Unit is in play, choose 1 of your (CB) Units. Reduce the next battle damage it receives this turn by 2."
+  },
+  {
+    "id": "GD07-072-Deploy",
+    "cardCode": "GD07-072",
+    "trigger": "Deploy",
+    "ops": [
+      "draw",
+      "discardNamed"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "controllerHasPilotWithTrait:X-Rounder",
+    "sourceText": "【Deploy】If you have an (X-Rounder) Pilot in play, draw 1. If you do, discard 1."
+  },
+  {
+    "id": "GD07-073-Deploy",
+    "cardCode": "GD07-073",
+    "trigger": "Deploy",
+    "ops": [
+      "searchTrashToHand"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Deploy】Choose 1 white Command card from your trash. Add it to your hand."
+  },
+  {
+    "id": "GD07-086-Destroyed",
+    "cardCode": "GD07-086",
+    "trigger": "Destroyed",
+    "ops": [
+      "draw",
+      "discardNamed"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Destroyed】Draw 1. Then, discard 1."
+  },
+  {
+    "id": "GD07-087-Attack",
+    "cardCode": "GD07-087",
+    "trigger": "Attack",
+    "ops": [
+      "modifyStat"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Attack】This Unit gets AP-4 during this turn."
+  },
+  {
+    "id": "GD07-093-Burst",
+    "cardCode": "GD07-093",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-093-DestroyedEnemy",
+    "cardCode": "GD07-093",
+    "trigger": "Reaction:destroyedEnemyInBattle",
+    "ops": [
+      "heal"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": "trait:A-Laws",
+    "predicate": null,
+    "sourceText": "【Once per Turn】During your turn, when this Unit destroys an enemy Unit with battle damage, choose 1 of your (A-Laws) Units. It recovers 2 HP."
+  },
+  {
+    "id": "GD07-094-Burst",
+    "cardCode": "GD07-094",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-094-WhenPaired",
+    "cardCode": "GD07-094",
+    "trigger": "When Paired",
+    "ops": [
+      "draw"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "controllerOtherUnitCountWithAnyTraitAtLeast:Southeast Asian Battlefront:2",
+    "sourceText": "【When Paired】If you have 2 or more other (Southeast Asian Battlefront) Units in play, draw 1."
+  },
+  {
+    "id": "GD07-096-Burst",
+    "cardCode": "GD07-096",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-097-Burst",
+    "cardCode": "GD07-097",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-099-Burst",
+    "cardCode": "GD07-099",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-101-Burst",
+    "cardCode": "GD07-101",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-101-WhenLinked",
+    "cardCode": "GD07-101",
+    "trigger": "When Linked",
+    "ops": [
+      "draw"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "selfIsDamaged",
+    "sourceText": "【When Linked】If this Unit is damaged, draw 1."
+  },
+  {
+    "id": "GD07-103-Burst",
+    "cardCode": "GD07-103",
+    "trigger": "Burst",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Add this card to your hand."
+  },
+  {
+    "id": "GD07-103-WhenPaired",
+    "cardCode": "GD07-103",
+    "trigger": "When Paired",
+    "ops": [
+      "modifyStat",
+      "millToTrash"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": "topOfDeckHasAnyTrait:1:Zeon",
+    "sourceText": "【When Paired】Place the top card of your deck into your trash. If you place a (Zeon) card with this effect, this Unit gets AP+1 during this turn."
+  },
+  {
+    "id": "GD07-108-Main",
+    "cardCode": "GD07-108",
+    "trigger": "Main",
+    "ops": [
+      "damageUnit",
+      "damageUnit"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": "rested",
+    "predicate": "controllerOtherUnitCountAtLeast:3",
+    "sourceText": "【Main】Choose 1 rested enemy Unit. Deal 1 damage to it. If you have 3 or more Units in play, deal 2 damage instead."
+  },
+  {
+    "id": "GD07-111-Action",
+    "cardCode": "GD07-111",
+    "trigger": "Action",
+    "ops": [
+      "grantKeyword"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": "battlingEnemyHasKeyword:Blocker",
+    "predicate": null,
+    "sourceText": "【Action】Choose 1 of your Units battling an enemy Unit with <Blocker>. It gains <First Strike> during this battle."
+  },
+  {
+    "id": "GD07-111-Burst",
+    "cardCode": "GD07-111",
+    "trigger": "Burst",
+    "ops": [
+      "damageUnit"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": "hasKeyword:Blocker",
+    "predicate": null,
+    "sourceText": "【Burst】Choose 1 enemy Unit with <Blocker>. Deal 2 damage to it."
+  },
+  {
+    "id": "GD07-117-Action",
+    "cardCode": "GD07-117",
+    "trigger": "Action",
+    "ops": [
+      "damageUnit"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash."
+  },
+  {
+    "id": "GD07-117-Main",
+    "cardCode": "GD07-117",
+    "trigger": "Main",
+    "ops": [
+      "damageUnit"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash."
+  },
+  {
+    "id": "GD07-119-Main",
+    "cardCode": "GD07-119",
+    "trigger": "Main",
+    "ops": [
+      "destroy",
+      "thenTrigger"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Main】Choose 1 of your Units. Destroy it."
+  },
+  {
+    "id": "GD07-119-Then",
+    "cardCode": "GD07-119",
+    "trigger": "Then:1",
+    "ops": [
+      "destroy"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "If you do, choose 1 enemy player. That player chooses 1 of their Units. Destroy it."
+  },
+  {
+    "id": "GD07-121-Action",
+    "cardCode": "GD07-121",
+    "trigger": "Action",
+    "ops": [
+      "grantDamageModifier",
+      "grantDamageModifier"
+    ],
+    "targetScope": "friendlyUnit",
+    "targetFilter": null,
+    "predicate": "chosenIsLinkUnit:target;chosenHasTrait:target:CB",
+    "sourceText": "【Action】Choose 1 friendly Unit. During this battle, reduce damage it receives by 2. If it is a (CB) Link Unit, reduce it by 3 instead."
+  },
+  {
+    "id": "GD07-122-Action",
+    "cardCode": "GD07-122",
+    "trigger": "Action",
+    "ops": [
+      "thenTrigger",
+      "modifyStat"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": "controllerAttackingUnitNameContains:Burning Gundam",
+    "sourceText": "【Main】/【Action】Choose 1 enemy Unit. It gets AP-3 during this turn."
+  },
+  {
+    "id": "GD07-122-Burst",
+    "cardCode": "GD07-122",
+    "trigger": "Burst",
+    "ops": [
+      "thenTrigger",
+      "modifyStat"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": "controllerAttackingUnitNameContains:Burning Gundam",
+    "sourceText": "【Burst】Activate this card's 【Main】."
+  },
+  {
+    "id": "GD07-122-Main",
+    "cardCode": "GD07-122",
+    "trigger": "Main",
+    "ops": [
+      "thenTrigger",
+      "modifyStat"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": null,
+    "predicate": "controllerAttackingUnitNameContains:Burning Gundam",
+    "sourceText": "【Main】/【Action】Choose 1 enemy Unit. It gets AP-3 during this turn."
+  },
+  {
+    "id": "GD07-122-Then",
+    "cardCode": "GD07-122",
+    "trigger": "Then:1",
+    "ops": [
+      "destroy"
+    ],
+    "targetScope": "enemyUnit",
+    "targetFilter": "ap<=0",
+    "predicate": null,
+    "sourceText": "Then, if you have an attacking (MF) Unit with \"Burning Gundam\" in its card name in play, choose 1 enemy Unit with 0 AP. Destroy it."
+  },
+  {
+    "id": "GD07-125-Action",
+    "cardCode": "GD07-125",
+    "trigger": "Action",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck."
+  },
+  {
+    "id": "GD07-125-Main",
+    "cardCode": "GD07-125",
+    "trigger": "Main",
+    "ops": [
+      "moveZone"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck."
+  },
+  {
+    "id": "GD07-127-AllyDestroyedEnemy",
+    "cardCode": "GD07-127",
+    "trigger": "Reaction:destroyedEnemyInBattle",
+    "ops": [
+      "heal"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Once per Turn】During your turn, when a friendly (Southeast Asian Battlefront) Unit destroys an enemy Unit with battle damage, that friendly Unit may recover 1 HP."
+  },
+  {
+    "id": "GD07-127-Burst",
+    "cardCode": "GD07-127",
+    "trigger": "Burst",
+    "ops": [
+      "deployThisCard"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Deploy this card."
+  },
+  {
+    "id": "GD07-127-Deploy",
+    "cardCode": "GD07-127",
+    "trigger": "Deploy",
+    "ops": [
+      "addShieldToHand"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Deploy】Add 1 of your Shields to your hand."
+  },
+  {
+    "id": "GD07-130-ActivateMain",
+    "cardCode": "GD07-130",
+    "trigger": "Activate·Main",
+    "ops": [
+      "rest",
+      "setActive"
+    ],
+    "targetScope": "ownResource",
+    "targetFilter": "rested",
+    "predicate": "controllerActivatedCommandTraitThisTurn:Special Move",
+    "sourceText": "【Activate･Main】【Once per Turn】Rest this Base：If you have activated a (Special Move) Command's 【Main】/【Action】 during this turn, choose 1 of your rested Resources. Set it as active."
+  },
+  {
+    "id": "GD07-130-Burst",
+    "cardCode": "GD07-130",
+    "trigger": "Burst",
+    "ops": [
+      "deployThisCard"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Burst】Deploy this card."
+  },
+  {
+    "id": "GD07-130-Deploy",
+    "cardCode": "GD07-130",
+    "trigger": "Deploy",
+    "ops": [
+      "addShieldToHand"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【Deploy】Add 1 of your Shields to your hand."
+  },
+  {
     "id": "ST01-002-WhenPaired",
     "cardCode": "ST01-002",
     "trigger": "When Paired",
