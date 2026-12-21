@@ -1707,6 +1707,9 @@ export const api = {
   addCardPrint: (modelId: string, payload: any) => mutate<any>(`/cards/${modelId}/prints`, { method: "POST", body: JSON.stringify(payload) }, ["/cards", "/cards/filters"]),
   updateCardPrint: (printId: string, payload: any) => mutate<any>(`/cards/prints/${printId}`, { method: "PUT", body: JSON.stringify(payload) }, ["/cards", "/cards/filters"]),
   deleteCardPrint: (printId: string) => mutate<void>(`/cards/prints/${printId}`, { method: "DELETE" }, ["/cards", "/cards/filters"]),
+  listCardTrash: (q = "") => request<AdminCardTrash>(`/admin/cards/trash${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
+  restoreCard: (id: string) => mutate<{ restored: number }>(`/admin/cards/${id}/restore`, { method: "POST" }, ["/cards", "/cards/filters", "/sets", "/stats", "/admin/cards/trash"]),
+  restoreCardPrint: (printId: string) => mutate<{ restored: number }>(`/admin/cards/prints/${printId}/restore`, { method: "POST" }, ["/cards", "/cards/filters", "/admin/cards/trash"]),
   uploadCardImage: (formData: FormData) => request<{ imageUrl: string; publicUrl?: string; imageSourceUrl: string; storageDriver?: string; storageBucket?: string; storageKey?: string; originalName?: string; mimeType?: string; size?: number }>("/cards/upload-image", { method: "POST", body: formData }),
   uploadAssetImage: (formData: FormData) => request<{ imageUrl: string; publicUrl?: string; imageSourceUrl: string; storageDriver?: string; storageBucket?: string; storageKey?: string; originalName?: string; mimeType?: string; size?: number }>("/uploads/image", { method: "POST", body: formData }),
   importCards: (payload: any) => mutate<{ imported: number; setId: string | null }>("/import/cards", { method: "POST", body: JSON.stringify(payload) }, ["/cards", "/cards/filters", "/sets", "/stats"]),
@@ -2148,6 +2151,12 @@ export function mapApiRule(rule: any): RuleEntry {
 
 export type PlayabilityStatus = "apta" | "revisao" | "fora";
 
+export interface CardStatusRessalva {
+  tipo: "aproximacao" | "adiada";
+  clausula: string;
+  comportamento: string;
+}
+
 export interface CardStatusEntry {
   code: string;
   name?: string;
@@ -2157,6 +2166,8 @@ export interface CardStatusEntry {
   missingClauses?: string[];
   totalClauses?: number;
   implementedClauses?: number;
+  /** Carta apta, mas com cláusula aproximada ou adiada (content/deferred.ts). */
+  ressalvas?: CardStatusRessalva[];
 }
 
 export interface SetStatusSummary {
@@ -2197,5 +2208,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit, options?: Re
   return request<T>(path, init, options);
 }
 
-
-
+/** Lixeira de cartas do admin (server/routes/cardTrashRoutes.ts) */
+export interface AdminCardTrash {
+  models: Array<{ id: string; code: string; nameEn: string; namePt: string | null; cardType: string; deletedAt: string | null; imageUrl: string | null; setCode: string | null; printCount: number }>;
+  prints: Array<{ id: string; code: string; nameEn: string; rarity: string | null; imageUrl: string | null; deletedAt: string | null; setCode: string | null }>;
+}
