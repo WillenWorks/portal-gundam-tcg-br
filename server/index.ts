@@ -129,7 +129,7 @@ import {
   fetchEligibleDecks,
 } from "./metaAnalyticsService.ts";
 import { getPowerRankingsWithProvenance, getMatchupMatrix, getWeeklyTrends } from "./tournamentIntelligenceService.ts";
-import { getMetagameStats } from "./metagameTrendsService.ts";
+import { getMetagameStats, parseMetagameSource } from "./metagameTrendsService.ts";
 import { getAvailableFormats, getFormatMetaBreakdown, getFormatsEvolution } from "./seasonFormatMetaService.ts";
 import { runZeroForesightSimulationCached } from "./services/zeroForesightService.ts";
 import { getRegionalMetagame } from "./services/regionalMetaService.ts";
@@ -2873,8 +2873,9 @@ app.get("/api/stats/metagame", async (req, res) => {
   if (!resolved) return res.status(404).json({ error: "Temporada não encontrada." });
   const { seasonId, season } = resolved;
 
-  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate });
-  res.json({ season, ...stats });
+  const source = parseMetagameSource(req.query.source);
+  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate, source });
+  res.json({ season, source, ...stats });
 });
 
 // Resolve o parâmetro seasonId da mesma forma que /api/stats/metagame ("current" ->

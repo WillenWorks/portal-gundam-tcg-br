@@ -209,7 +209,12 @@ export interface TournamentProvenanceItem {
   tier: string;
   sourceUrl: string | null;
   deckCount: number;
+  /** report = torneio reportado pelo admin; system = evento ao vivo rodado no site */
+  source?: MetagameSource;
 }
+
+export type MetagameSource = "report" | "system";
+export type MetagameSourceFilter = MetagameSource | "all";
 
 export interface MetagameProvenance {
   totalDecks: number;
@@ -217,6 +222,8 @@ export interface MetagameProvenance {
   startDate: string | null;
   endDate: string | null;
   tournaments: TournamentProvenanceItem[];
+  /** decks da amostra por fonte (só em /stats/metagame) */
+  bySource?: Record<MetagameSource, number>;
 }
 
 export interface SourceDeckEntry {
@@ -304,6 +311,7 @@ export interface MetagameTrendCard {
 
 export interface MetagameStatsResponse {
   season: { id: string; code: string; name: string } | null;
+  source?: MetagameSourceFilter;
   setId: string | null;
   totalDecks: number;
   provenance?: MetagameProvenance;
@@ -1647,7 +1655,7 @@ export const api = {
   // públicos. seasonId: "current" (default), "all", ou o id de uma season específica.
   // color/trait/series: deck elegível = tem >=1 carta batendo o filtro (mesmo critério
   // de setId). startDate/endDate (ISO): recorta pela data real do evento.
-  getMetagameStats: (params: { seasonId?: string; setId?: string; color?: string; trait?: string; series?: string; startDate?: string; endDate?: string } = {}) =>
+  getMetagameStats: (params: { seasonId?: string; setId?: string; color?: string; trait?: string; series?: string; startDate?: string; endDate?: string; source?: MetagameSourceFilter } = {}) =>
     request<MetagameStatsResponse>(`/stats/metagame${toQuery(params)}`, undefined, { ttlMs: 60_000 }),
   // Fase 2 -- Power Rankings semanal (só resultado real de torneio reportado, ver
   // PLANO_METAGAME_TORNEIOS_TELEMETRIA.md §2.3).
