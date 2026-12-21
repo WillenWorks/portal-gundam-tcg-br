@@ -243,6 +243,7 @@ import { deckCenter, handCardPoint, handCenter, handLandingPoint, rectCenter, ri
 import { errorMessage, findPublicCard, hasHighManeuverInView, isHidden, isLinkedInViews } from "@/modules/simulator/ui/match/viewCards";
 import { buildTurn1StagedViews, buildTurnStagedViews, endOfTurnBanners, heldFromMenu, isPostSetupView } from "@/modules/simulator/ui/match/stagedViews";
 import { useMediaQuery } from "@/modules/simulator/ui/match/useMediaQuery";
+import { usePhaseBannerQueue } from "@/modules/simulator/ui/match/usePhaseBannerQueue";
 import type { HandPlayMode, HandPreview, PendingAction } from "@/modules/simulator/ui/match/matchTypes";
 
 // Auxiliares, constantes e tipos da tela estão em `modules/simulator/ui/match/`.
@@ -423,33 +424,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
     introStageResolveRef.current = null;
   }, [introStage]);
 
-  const [phaseBannerQueue, setPhaseBannerQueue] = useState<string[]>([]);
-  const phaseBannerQueueRef = useRef<string[]>([]);
-  const phaseBannerResolveRef = useRef<(() => void) | null>(null);
-
-  // A fila é lida pela espera (`waitForPhaseBanners`) logo depois de enfileirar: o ref muda NA HORA. Atualizar dentro
-  // do updater do setState deixava o ref vazio até o React renderizar, e a espera liberava sem banner nenhum (os
-  // banners do começo de turno tocavam por cima das fases — spec simulador-cadencia-de-mesa, P3).
-  const enqueuePhaseBanners = useCallback((banners: string[]) => {
-    const next = [...phaseBannerQueueRef.current, ...banners];
-    phaseBannerQueueRef.current = next;
-    setPhaseBannerQueue(next);
-  }, []);
-
-  const waitForPhaseBanners = useCallback(() => {
-    if (phaseBannerQueueRef.current.length === 0) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const prev = phaseBannerResolveRef.current;
-      phaseBannerResolveRef.current = () => {
-        prev?.();
-        resolve();
-      };
-      // Timeout de segurança proporcional à fila pra nunca travar
-      const safetyMs = Math.max(3500, phaseBannerQueueRef.current.length * 1200);
-      setTimeout(resolve, safetyMs);
-    });
-  }, []);
-
+  const { phaseBannerQueue, enqueuePhaseBanners, waitForPhaseBanners, hasQueuedPhaseBanners, handlePhaseBannerDone } = usePhaseBannerQueue();
 
   // Confirmação explícita de encerramento de turno sob demanda (não trava a tela no idle)
   const [showEndTurnConfirm, setShowEndTurnConfirm] = useState(false);
@@ -1295,7 +1270,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
           ]);
         }
 
-        if (phaseBannerQueueRef.current.length > 0) {
+        if (hasQueuedPhaseBanners()) {
           await waitForPhaseBanners();
         }
         const next = viewQueueRef.current.shift()!;
@@ -1325,7 +1300,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       setSceneLocked(false);
      
     }
-  }, [processIncomingView, waitForPhaseBanners]);
+  }, [processIncomingView, waitForPhaseBanners, hasQueuedPhaseBanners]);
 
   const applyIncomingView = useCallback(
     (incoming: SimulatorMatchView) => {
@@ -1811,17 +1786,6 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       setIntroStage("ex-reveal");
     }
   }, [introStage]);
-
-  // Callback de término de cada banner de fase
-  const handlePhaseBannerDone = useCallback(() => {
-    const next = phaseBannerQueueRef.current.slice(1);
-    phaseBannerQueueRef.current = next;
-    setPhaseBannerQueue(next);
-    if (next.length === 0) {
-      phaseBannerResolveRef.current?.();
-      phaseBannerResolveRef.current = null;
-    }
-  }, []);
 
   // Sincronização de Mulligan: quando o oponente conclui o mulligan dele,
   // se o jogador local estava em waiting-opponent-mulligan, avança para deal-shields
