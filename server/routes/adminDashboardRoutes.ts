@@ -20,6 +20,7 @@ export function registerAdminDashboardRoutes(
     const config = getSiteConfig();
     res.json({
       announcement: config.announcement,
+      popup: config.popup,
       seo: {
         metaTitleDefault: config.seo.metaTitleDefault,
         metaDescriptionDefault: config.seo.metaDescriptionDefault,

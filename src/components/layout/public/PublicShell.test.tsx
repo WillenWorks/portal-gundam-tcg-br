@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/components/layout/shared/AppTopNav", () => ({ AppTopNav: () => null }));
 vi.mock("@/components/layout/shared/AppFooter", () => ({ AppFooter: () => null }));
 vi.mock("@/components/layout/shared/SiteAnnouncementBanner", () => ({ SiteAnnouncementBanner: () => null }));
+vi.mock("@/components/layout/shared/SitePopup", () => ({ SitePopup: () => null }));
 
 import { PublicShell } from "./PublicShell";
 

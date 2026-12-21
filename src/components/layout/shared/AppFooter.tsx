@@ -15,6 +15,9 @@ import anaheimLogo from "@/assets/anaheim-logo-transparent.webp";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
 import { DISCORD_URL, INSTAGRAM_URL } from "@/lib/supportLinks";
 
+/** versão do package.json, injetada pelo Vite (vite.config.ts) */
+const APP_VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? "dev";
+
 
 export function AppFooter({ className }: { className?: string }) {
   const [supportModalOpen, setSupportModalOpen] = useState(false);
@@ -154,7 +157,7 @@ export function AppFooter({ className }: { className?: string }) {
                   </a>
                 </li>
                 <li>
-                  <span className="text-slate-500">{tr("Versão 2.2.0 (Produção)", "Version 2.2.0 (Production)")}</span>
+                  <span className="text-slate-500">{tr(`Versão ${APP_VERSION}`, `Version ${APP_VERSION}`)}</span>
                 </li>
               </ul>
             </div>

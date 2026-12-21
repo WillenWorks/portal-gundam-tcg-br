@@ -1357,7 +1357,22 @@ function computeClientSideZeroChat(message: string, persona: PilotPersonaId = "a
   };
 }
 
+export interface SitePopupConfig {
+  active: boolean;
+  id: string;
+  badge?: string;
+  title: string;
+  message: string;
+  link?: string;
+  linkText?: string;
+  secondaryLink?: string;
+  secondaryLinkText?: string;
+  updatedAt?: string;
+}
+
 export interface PublicSiteConfig {
+  /** popup de visão única (SitePopup.tsx) */
+  popup?: SitePopupConfig;
   announcement: {
     active: boolean;
     message: string;
@@ -1390,6 +1405,7 @@ export interface PublicSiteConfig {
 }
 
 export interface SiteConfig {
+  popup: SitePopupConfig;
   announcement: {
     active: boolean;
     message: string;

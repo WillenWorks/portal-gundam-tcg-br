@@ -35,11 +35,12 @@ export default function RankingPage() {
               <p className="text-xs uppercase tracking-[0.24em] text-primary">{tr("Simulador · Ranqueada", "Simulator · Ranked")}</p>
               <h1 className="mt-1 flex items-center gap-2 font-heading text-3xl uppercase heading-portal">
                 <Trophy className="size-6 text-amber-300" aria-hidden /> Ranking
+                <span className="border border-amber-400/60 px-2 py-0.5 font-mono text-xs tracking-[0.2em] text-amber-300">BETA</span>
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-soft">
                 {tr(
-                  "Elo da fila ranqueada: começa em 1000 e muda mais rápido nas 10 primeiras partidas. A cada temporada nova, todo mundo é puxado para perto de 1000 e o ranking anterior fica arquivado.",
-                  "Ranked queue Elo: starts at 1000 and moves faster in your first 10 games. Each new season pulls everyone towards 1000 and the previous leaderboard is archived.",
+                  "Elo da fila ranqueada: começa em 1000 e muda mais rápido nas 10 primeiras partidas. A cada temporada nova, todo mundo é puxado para perto de 1000 e o ranking anterior fica arquivado. Em beta: números e regras podem ser ajustados com o feedback da comunidade.",
+                  "Ranked queue Elo: starts at 1000 and moves faster in your first 10 games. Each new season pulls everyone towards 1000 and the previous leaderboard is archived. In beta: numbers and rules may change based on community feedback.",
                 )}
               </p>
             </div>
@@ -70,7 +71,8 @@ export default function RankingPage() {
           {data && !data.entries.length ? (
             <p className="text-sm text-muted-portal">
               {tr("Ninguém jogou a ranqueada nesta temporada ainda.", "Nobody has played ranked this season yet.")}{" "}
-              <Link href="/simulador" className="text-primary hover:underline">{tr("Seja o primeiro.", "Be the first.")}</Link>
+              <Link href="/simulador" className="text-primary hover:underline">{tr("Seja o primeiro.", "Be the first.")}</Link>{" "}
+              <Link href="/articles/ranqueada-no-simulador-beta" className="text-primary hover:underline">{tr("Como funciona", "How it works")}</Link>
             </p>
           ) : null}
 

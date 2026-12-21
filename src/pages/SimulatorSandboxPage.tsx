@@ -469,6 +469,7 @@ export default function SimulatorSandboxPage() {
               >
                 {joining ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Trophy className="mr-2 size-4" />}
                 {tr("Ranqueada (Fila Online)", "Ranked (Online Queue)")}
+                <span className="ml-2 border border-amber-400/60 px-1.5 py-px font-mono text-[9px] tracking-[0.2em] text-amber-300">BETA</span>
               </Button>
               <RankedRatingCard me={rankedMe} />
               <p className="text-[11px] leading-5 text-muted-portal">
