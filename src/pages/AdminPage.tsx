@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { SeasonFormatPicker } from "@/components/admin/SeasonFormatPicker";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type ApiDeck } from "@/lib/api";
 import { extractLinkSuggestions, getKeywordIcon, getKeywordStyleClass, parseCardEffects } from "@/lib/gundam-card-effects";
@@ -101,7 +102,7 @@ const RELATION_TYPE_HINTS: Record<string, string> = {
 };
  
 const emptySetForm = { id: "", code: "", nameEn: "", namePt: "", officialUrl: "", coverImage: "", galleryImages: [] as string[], releaseDate: "", shortDescription: "", setType: "BOOSTER_PACK", productCodeAlt: "", msrpUsd: "", contentSummaryPt: "", contentSummaryEn: "", raritySummary: "", productNotes: "", sourceTitles: "", seasonId: "" };
-const emptySeasonForm = { id: "", code: "", name: "", startDate: "", endDate: "", notes: "" };
+const emptySeasonForm = { id: "", code: "", name: "", startDate: "", endDate: "", notes: "", legalSetCodes: [] as string[] };
 const emptyTaxonomyForm = { id: "", kind: "TRAIT" as "TRAIT" | "SOURCE_TITLE", name: "", description: "", coverImage: "", galleryImages: [] as string[], officialUrl: "" };
 const emptyRuleForm = { title: "", sourceType: "OFFICIAL_RULES", questionPt: "", answerPt: "", questionEn: "", answerEn: "", relatedKeyword: "", originalUrl: "", cardId: "" };
 const emptyTournamentForm = { id: "", name: "", organizer: "", country: "", city: "", format: "constructed", season: "", seasonId: "", sourceUrl: "", participantCount: "", roundCount: "", topCutSize: "", dateStart: "", dateEnd: "", tier: "SMALL_OFFICIAL", vodUrls: "" };
@@ -167,7 +168,7 @@ function mapSetToForm(set?: AdminSet) {
 
 function mapSeasonToForm(season?: any) {
   if (!season) return emptySeasonForm;
-  return { id: season.id, code: season.code || "", name: season.name || "", startDate: season.startDate ? new Date(season.startDate).toISOString().slice(0, 10) : "", endDate: season.endDate ? new Date(season.endDate).toISOString().slice(0, 10) : "", notes: season.notes || "" };
+  return { id: season.id, code: season.code || "", name: season.name || "", startDate: season.startDate ? new Date(season.startDate).toISOString().slice(0, 10) : "", endDate: season.endDate ? new Date(season.endDate).toISOString().slice(0, 10) : "", notes: season.notes || "", legalSetCodes: Array.isArray(season.legalSetCodes) ? season.legalSetCodes : [] };
 }
 
 function mapTaxonomyToForm(entry?: AdminTaxonomy) {
@@ -644,6 +645,7 @@ export default function AdminPage() {
         startDate: seasonForm.startDate ? new Date(`${seasonForm.startDate}T00:00:00.000Z`).toISOString() : null,
         endDate: seasonForm.endDate ? new Date(`${seasonForm.endDate}T00:00:00.000Z`).toISOString() : null,
         notes: seasonForm.notes.trim() || null,
+        legalSetCodes: seasonForm.legalSetCodes,
       };
       if (seasonForm.id) await api.updateSeason(seasonForm.id, payload); else await api.createSeason(payload);
       setSeasonForm(emptySeasonForm);
@@ -977,6 +979,7 @@ export default function AdminPage() {
                     <FieldBlock label="Fim (opcional)"><Input type="date" value={seasonForm.endDate} onChange={(e) => setSeasonForm((s) => ({ ...s, endDate: e.target.value }))} className="rounded-none" /></FieldBlock>
                   </div>
                   <Textarea value={seasonForm.notes} onChange={(e) => setSeasonForm((s) => ({ ...s, notes: e.target.value }))} placeholder="Notas (produtos incluídos, contexto de meta, etc.)" className="min-h-24 rounded-none" />
+                  <SeasonFormatPicker sets={sets} value={seasonForm.legalSetCodes} onChange={(legalSetCodes) => setSeasonForm((s) => ({ ...s, legalSetCodes }))} />
                   <div className="flex justify-end gap-3">
                     {seasonForm.id ? <Button variant="outline" className="rounded-none" onClick={() => setSeasonForm(emptySeasonForm)}>Cancelar edição</Button> : null}
                     <Button className="rounded-none bg-primary text-primary-foreground hover:bg-primary/90" onClick={saveSeason} disabled={saving}>{saving ? "Salvando…" : seasonForm.id ? "Salvar alterações" : "Criar temporada"}</Button>

@@ -76,6 +76,8 @@ type HostedEvent = {
   seasonRef?: { id: string; code: string; name: string } | null;
   tier?: string;
   vodUrls?: string[];
+  /** exige deck no formato da temporada atual (rotação) no check-in e na trava de deck */
+  requireCurrentFormat?: boolean;
   participants?: HostedEventParticipant[];
   rounds?: HostedEventRound[];
 };
@@ -104,7 +106,7 @@ const MATCH_RESULT_LABEL: Record<HostedEventMatchResult, string> = {
   BYE: "Bye (folga)",
 };
 
-const emptyForm = { id: "", name: "", description: "", format: "constructed", venueName: "", city: "", country: "", dateStart: "", maxPlayers: "", status: "DRAFT" as HostedEvent["status"], seasonId: "", tier: "UNOFFICIAL", vodUrls: "" };
+const emptyForm = { id: "", name: "", description: "", format: "constructed", venueName: "", city: "", country: "", dateStart: "", maxPlayers: "", status: "DRAFT" as HostedEvent["status"], seasonId: "", tier: "UNOFFICIAL", vodUrls: "", requireCurrentFormat: false };
 
 function FieldBlock({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -188,6 +190,7 @@ export default function OrganizerPage() {
       seasonId: event.seasonId || "",
       tier: event.tier || "UNOFFICIAL",
       vodUrls: (event.vodUrls || []).join("\n"),
+      requireCurrentFormat: Boolean(event.requireCurrentFormat),
     } : emptyForm);
     setModalOpen(true);
   };
@@ -208,6 +211,7 @@ export default function OrganizerPage() {
       seasonId: form.seasonId || null,
       tier: form.tier,
       vodUrls: form.vodUrls.split("\n").map((line) => line.trim()).filter(Boolean),
+      requireCurrentFormat: form.requireCurrentFormat,
     };
     try {
       if (form.id) await api.updateHostedEvent(form.id, payload);
@@ -577,6 +581,18 @@ export default function OrganizerPage() {
               </select>
             </FieldBlock>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.requireCurrentFormat}
+              onChange={(e) => setForm((s) => ({ ...s, requireCurrentFormat: e.target.checked }))}
+              className="mt-1"
+            />
+            <span>
+              Exigir deck no formato da temporada atual
+              <span className="block text-xs text-slate-500">Check-in e trava de deck recusam cartas de coleções fora da rotação. Sem rotação configurada no admin, não muda nada.</span>
+            </span>
+          </label>
           <FieldBlock label="Links de VOD (YouTube, um por linha)">
             <Textarea value={form.vodUrls} onChange={(e) => setForm((s) => ({ ...s, vodUrls: e.target.value }))} placeholder={"https://youtube.com/watch?v=...\nhttps://youtube.com/watch?v=... (parte 2)"} className="min-h-16 rounded-none" />
             <p className="mt-1 text-xs text-slate-500">Cada linha vira uma parte da cobertura na visão detalhada pública do evento.</p>

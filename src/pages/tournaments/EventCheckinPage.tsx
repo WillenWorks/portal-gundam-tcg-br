@@ -24,6 +24,8 @@ interface CheckinEventData {
     venueName?: string | null;
     city?: string | null;
     format: string;
+    /** exige deck no formato da temporada atual (rotação) */
+    requireCurrentFormat?: boolean;
     status: string;
     dateStart: string;
     maxPlayers?: number | null;
@@ -190,9 +192,16 @@ export function EventCheckinPage({ eventId: propEventId }: EventCheckinPageProps
                       {data.event.name}
                     </h1>
                   </div>
-                  <Badge variant="outline" className="rounded-none border-primary/50 text-primary uppercase text-xs">
-                    {data.event.format}
-                  </Badge>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge variant="outline" className="rounded-none border-primary/50 text-primary uppercase text-xs">
+                      {data.event.format}
+                    </Badge>
+                    {data.event.requireCurrentFormat ? (
+                      <Badge variant="outline" className="rounded-none border-amber-400/50 text-amber-300 text-[10px] uppercase">
+                        Formato da temporada atual
+                      </Badge>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-sm text-muted-portal border-t border-primary/10">

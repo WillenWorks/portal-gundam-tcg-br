@@ -1,3 +1,4 @@
+import type { FormatRule } from "@/lib/format-rotation";
 import type { PilotAggregate, PilotItemType, PilotQuestion, PilotReportMode } from "@/lib/pilotReportQuestions";
 import type { ZeroCounterSummary } from "@/modules/simulator/engine/bot/zeroCounter";
 import type { BotDeckEntryView } from "@/modules/simulator/ui/ZeroCounterDeckSummary";
@@ -1640,10 +1641,12 @@ export const api = {
   updateSet: (id: string, payload: any) => mutate<any>(`/sets/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/sets", "/cards", "/cards/filters"]),
   deleteSet: (id: string) => mutate<void>(`/sets/${id}`, { method: "DELETE" }, ["/sets", "/cards", "/cards/filters"]),
   // Season -- temporada de metagame de verdade (código/nome/datas + flag "atual").
-  listSeasons: () => request<Array<{ id: string; code: string; name: string; startDate?: string | null; endDate?: string | null; isCurrent: boolean; notes?: string | null }>>("/seasons", undefined, { ttlMs: 30_000 }),
-  createSeason: (payload: any) => mutate<any>("/seasons", { method: "POST", body: JSON.stringify(payload) }, ["/seasons"]),
-  updateSeason: (id: string, payload: any) => mutate<any>(`/seasons/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/seasons"]),
-  setCurrentSeason: (id: string) => mutate<any>(`/seasons/${id}/set-current`, { method: "PUT" }, ["/seasons", "/stats", "/tournaments", "/hosted-events"]),
+  listSeasons: () => request<Array<{ id: string; code: string; name: string; startDate?: string | null; endDate?: string | null; isCurrent: boolean; notes?: string | null; legalSetCodes?: string[] }>>("/seasons", undefined, { ttlMs: 30_000 }),
+  /** formato da temporada atual (rotação): legalSetCodes vazio = tudo legal */
+  getCurrentFormat: () => request<FormatRule>("/format/current", undefined, { ttlMs: 60_000 }),
+  createSeason: (payload: any) => mutate<any>("/seasons", { method: "POST", body: JSON.stringify(payload) }, ["/seasons", "/format"]),
+  updateSeason: (id: string, payload: any) => mutate<any>(`/seasons/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/seasons", "/format"]),
+  setCurrentSeason: (id: string) => mutate<any>(`/seasons/${id}/set-current`, { method: "PUT" }, ["/seasons", "/stats", "/tournaments", "/hosted-events", "/format"]),
   deleteSeason: (id: string) => mutate<void>(`/seasons/${id}`, { method: "DELETE" }, ["/seasons", "/sets", "/tournaments", "/hosted-events"]),
   listTaxonomies: (kind?: "TRAIT" | "SOURCE_TITLE") => request<TaxonomyEntry[]>(`/taxonomies${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`, undefined, { ttlMs: 60_000 }),
   // Mesma lógica de listAdminSets, mas pra Traits/Séries.

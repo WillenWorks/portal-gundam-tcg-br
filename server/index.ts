@@ -152,6 +152,7 @@ import { normalizeUserTags } from "../src/lib/supporters.ts";
 import { registerSocialRoutes } from "./routes/socialRoutes.ts";
 import { registerDiscordInteractionRoute } from "./routes/discordInteractionRoute.ts";
 import { registerArticleSocialRoutes } from "./routes/articleSocialRoutes.ts";
+import { NO_ROTATION, formatIssues, formatIssuesMessage, hasRotation, normalizeLegalSetCodes, type FormatIssue, type FormatRule } from "../src/lib/format-rotation.ts";
 import { registerArticleAdminRoutes } from "./routes/articleAdminRoutes.ts";
 import { attachSocialSocket } from "./socialSocket.ts";
 import { createMailer, registerAuthEmailRoutes, sendVerificationEmail, validatePasswordRequirements } from "./authEmailService.ts";
@@ -585,6 +586,8 @@ type SeasonInput = {
   startDate?: string | Date | null;
   endDate?: string | Date | null;
   notes?: string | null;
+  /** rotação: coleções legais nesta Season (vazio = tudo legal) */
+  legalSetCodes?: string[];
 };
 
 type RulingImportInput = {
@@ -2149,6 +2152,40 @@ app.delete("/api/sets/:id", authRequired, roleRequired([UserRole.ADMIN]), async 
  * metagame (GET /api/stats/metagame), sem precisar mover ou apagar nada.
  * ------------------------------------------------------------------------- */
 
+/* Rotação por Season (src/lib/format-rotation.ts): o formato do site é o `legalSetCodes` da Season atual.
+ * Em cache por 1 min e invalidado quando o admin mexe numa Season. */
+let formatRuleCache: { rule: FormatRule; at: number } | null = null;
+function invalidateFormatRule() {
+  formatRuleCache = null;
+}
+async function loadFormatRule(): Promise<FormatRule> {
+  if (formatRuleCache && Date.now() - formatRuleCache.at < 60_000) return formatRuleCache.rule;
+  const current = await prisma.season.findFirst({ where: { isCurrent: true }, select: { code: true, name: true, legalSetCodes: true } });
+  const rule: FormatRule = current
+    ? { seasonCode: current.code, seasonName: current.name, legalSetCodes: normalizeLegalSetCodes(current.legalSetCodes) }
+    : NO_ROTATION;
+  formatRuleCache = { rule, at: Date.now() };
+  return rule;
+}
+/** cartas de um deck salvo fora do formato atual (com a coleção de cada impressão usada) */
+async function deckFormatIssues(deckId: string): Promise<{ rule: FormatRule; issues: FormatIssue[] }> {
+  const rule = await loadFormatRule();
+  if (!hasRotation(rule)) return { rule, issues: [] };
+  const items = await prisma.deckItem.findMany({
+    where: { deckId },
+    select: { section: true, card: { select: { code: true, nameEn: true, cardType: true, set: { select: { code: true } } } } },
+  });
+  const cards = items
+    .filter((i) => i.card)
+    .map((i) => ({ code: i.card!.code, name: i.card!.nameEn, cardType: i.card!.cardType, printSetCodes: [i.card!.set?.code] }));
+  return { rule, issues: formatIssues(cards, rule) };
+}
+
+app.get("/api/format/current", async (_req, res) => {
+  setPublicCache(res, 60, 300);
+  res.json(await loadFormatRule());
+});
+
 app.get("/api/seasons", async (_req, res) => {
   setPublicCache(res, 60, 300);
   const seasons = await prisma.season.findMany({ orderBy: [{ isCurrent: "desc" }, { startDate: "desc" }] });
@@ -2165,8 +2202,10 @@ app.post("/api/seasons", authRequired, roleRequired([UserRole.ADMIN, UserRole.ED
       startDate: toDateOrNull(body.startDate),
       endDate: toDateOrNull(body.endDate),
       notes: body.notes || null,
+      legalSetCodes: normalizeLegalSetCodes(body.legalSetCodes),
     },
   });
+  invalidateFormatRule();
   res.status(201).json(season);
 });
 
@@ -2183,8 +2222,10 @@ app.put("/api/seasons/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole
       startDate: body.startDate === undefined ? existing.startDate : toDateOrNull(body.startDate),
       endDate: body.endDate === undefined ? existing.endDate : toDateOrNull(body.endDate),
       notes: body.notes === undefined ? existing.notes : (body.notes || null),
+      legalSetCodes: body.legalSetCodes === undefined ? existing.legalSetCodes : normalizeLegalSetCodes(body.legalSetCodes),
     },
   });
+  invalidateFormatRule();
   res.json(season);
 });
 
@@ -2200,6 +2241,7 @@ app.put("/api/seasons/:id/set-current", authRequired, roleRequired([UserRole.ADM
     prisma.season.updateMany({ where: { isCurrent: true, id: { not: id } }, data: { isCurrent: false } }),
     prisma.season.update({ where: { id }, data: { isCurrent: true } }),
   ]);
+  invalidateFormatRule();
   res.json(season);
 });
 
@@ -3641,7 +3683,7 @@ app.get("/api/hosted-events/public", async (_req, res) => {
   const events = await prisma.hostedEvent.findMany({
     where: { isActive: true, status: HostedEventStatus.COMPLETED },
     select: {
-      id: true, name: true, description: true, format: true, venueName: true, city: true, country: true,
+      id: true, name: true, description: true, format: true, requireCurrentFormat: true, venueName: true, city: true, country: true,
       dateStart: true, dateEnd: true, status: true, seasonId: true, tier: true, vodUrls: true,
       hoster: { select: { id: true, username: true, displayName: true } },
       seasonRef: true,
@@ -3665,7 +3707,7 @@ app.post("/api/hosted-events", authRequired, hosterRequired, async (req: Request
     name?: string; description?: string | null; format?: string; venueName?: string | null;
     city?: string | null; country?: string | null; dateStart?: string; dateEnd?: string | null;
     maxPlayers?: number | null; status?: HostedEventStatus; seasonId?: string | null;
-    tier?: TournamentTier; vodUrls?: string[];
+    tier?: TournamentTier; vodUrls?: string[]; requireCurrentFormat?: boolean;
   };
   if (!body.name?.trim()) return res.status(400).json({ error: "Nome do evento é obrigatório." });
   if (!body.dateStart) return res.status(400).json({ error: "Data/hora de início é obrigatória." });
@@ -3685,6 +3727,7 @@ app.post("/api/hosted-events", authRequired, hosterRequired, async (req: Request
       seasonId: body.seasonId || null,
       tier: body.tier ?? TournamentTier.UNOFFICIAL,
       vodUrls: Array.isArray(body.vodUrls) ? body.vodUrls.filter(Boolean) : [],
+      requireCurrentFormat: body.requireCurrentFormat === true,
     },
     include: hostedEventOwnerInclude,
   });
@@ -3699,7 +3742,7 @@ app.put("/api/hosted-events/:id", authRequired, hosterRequired, async (req: Requ
     name?: string; description?: string | null; format?: string; venueName?: string | null;
     city?: string | null; country?: string | null; dateStart?: string; dateEnd?: string | null;
     maxPlayers?: number | null; status?: HostedEventStatus; seasonId?: string | null;
-    tier?: TournamentTier; vodUrls?: string[];
+    tier?: TournamentTier; vodUrls?: string[]; requireCurrentFormat?: boolean;
   };
   const event = await prisma.hostedEvent.update({
     where: { id: existing.id },
@@ -3717,6 +3760,7 @@ app.put("/api/hosted-events/:id", authRequired, hosterRequired, async (req: Requ
       seasonId: body.seasonId === undefined ? existing.seasonId : (body.seasonId || null),
       tier: body.tier ?? existing.tier,
       vodUrls: Array.isArray(body.vodUrls) ? body.vodUrls.filter(Boolean) : existing.vodUrls,
+      requireCurrentFormat: typeof body.requireCurrentFormat === "boolean" ? body.requireCurrentFormat : existing.requireCurrentFormat,
     },
     include: hostedEventOwnerInclude,
   });
@@ -3794,6 +3838,10 @@ app.post("/api/hosted-events/:id/participants/:participantId/deck", authRequired
   // acesso a decks privados de terceiros (mesma regra do perfil público /u/:username).
   if (!deck || deck.userId !== participant.userId || deck.visibility !== "PUBLIC") {
     return res.status(404).json({ error: "Deck não encontrado no perfil público deste jogador." });
+  }
+  if (event.requireCurrentFormat) {
+    const { rule, issues } = await deckFormatIssues(deck.id);
+    if (issues.length) return res.status(400).json({ error: formatIssuesMessage(issues, rule), formatIssues: issues });
   }
   const deckSnapshotId = await createDeckSnapshot(deck.id);
   const updated = await prisma.hostedEventParticipant.update({
@@ -4265,6 +4313,7 @@ app.get("/api/hosted-events/:id/tv", async (req, res) => {
       city: event.city,
       country: event.country,
       format: event.format,
+      requireCurrentFormat: event.requireCurrentFormat,
       status: event.status,
       dateStart: event.dateStart,
       dateEnd: event.dateEnd,
@@ -4318,6 +4367,7 @@ app.get("/api/hosted-events/:id/checkin-status", authOptional, async (req: Reque
       venueName: true,
       city: true,
       format: true,
+      requireCurrentFormat: true,
       status: true,
       dateStart: true,
       maxPlayers: true,
@@ -4381,6 +4431,11 @@ app.post("/api/hosted-events/:id/checkin", authRequired, async (req: RequestWith
     return res.status(400).json({
       error: `Deck ilegal para torneio: ${legality.issues.map((issue) => issue.message).join("; ")}`,
     });
+  }
+
+  if (event.requireCurrentFormat) {
+    const { rule, issues } = await deckFormatIssues(deck.id);
+    if (issues.length) return res.status(400).json({ error: formatIssuesMessage(issues, rule), formatIssues: issues });
   }
 
   let participant = await prisma.hostedEventParticipant.findFirst({
