@@ -2140,6 +2140,12 @@ export function mapApiRule(rule: any): RuleEntry {
 
 export type PlayabilityStatus = "apta" | "revisao" | "fora";
 
+export interface CardStatusRessalva {
+  tipo: "aproximacao" | "adiada";
+  clausula: string;
+  comportamento: string;
+}
+
 export interface CardStatusEntry {
   code: string;
   name?: string;
@@ -2149,6 +2155,8 @@ export interface CardStatusEntry {
   missingClauses?: string[];
   totalClauses?: number;
   implementedClauses?: number;
+  /** Carta apta, mas com cláusula aproximada ou adiada (content/deferred.ts). */
+  ressalvas?: CardStatusRessalva[];
 }
 
 export interface SetStatusSummary {

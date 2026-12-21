@@ -29,18 +29,23 @@ export function CardInspectorPlayabilityBadge({
   const { status, missingClauses } = entry;
 
   if (status === "apta") {
+    const temRessalva = (entry.ressalvas?.length ?? 0) > 0;
     return (
       <Link
         href="/rules"
         onClick={(e) => e.stopPropagation()}
-        title={tr("Carta 100% implementada no motor do simulador", "Card fully implemented in the simulator engine")}
+        title={
+          temRessalva
+            ? tr("Apta, com ressalva: parte do texto é aproximada ou ainda não acontece no simulador", "Playable, with a caveat: part of the text is approximated or not in effect yet")
+            : tr("Carta 100% implementada no motor do simulador", "Card fully implemented in the simulator engine")
+        }
         className={cn(
           "inline-flex items-center gap-1 border border-emerald-400/40 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300 transition-colors hover:bg-emerald-500/20",
           className,
         )}
       >
         {showIcon ? <CheckCircle2 className="size-2.5" /> : null}
-        <span>{tr("Apta no simulador", "Simulator-ready")}</span>
+        <span>{temRessalva ? tr("Apta no simulador*", "Simulator-ready*") : tr("Apta no simulador", "Simulator-ready")}</span>
       </Link>
     );
   }
