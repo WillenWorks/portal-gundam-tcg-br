@@ -139,6 +139,7 @@ import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaSer
 import { archetypeRows, player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
+import { registerCardTrashRoutes } from "./routes/cardTrashRoutes.ts";
 import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
 import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
@@ -1691,6 +1692,9 @@ registerSupporterRoutes(app, {
   invalidateSession: (userId) => sessions.invalidate(userId),
   currentUserId: (req) => (req as RequestWithUser).user?.userId,
 });
+
+// Lixeira de cartas do admin (restaurar carta/impressão ocultada): server/routes/cardTrashRoutes.ts
+registerCardTrashRoutes(app, { prisma, authRequired, roleRequired, pickRepresentativePrint });
 
 // Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
 registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
