@@ -238,7 +238,12 @@ export interface TournamentProvenanceItem {
   tier: string;
   sourceUrl: string | null;
   deckCount: number;
+  /** report = torneio reportado pelo admin; system = evento ao vivo rodado no site */
+  source?: MetagameSource;
 }
+
+export type MetagameSource = "report" | "system";
+export type MetagameSourceFilter = MetagameSource | "all";
 
 export interface MetagameProvenance {
   totalDecks: number;
@@ -246,6 +251,8 @@ export interface MetagameProvenance {
   startDate: string | null;
   endDate: string | null;
   tournaments: TournamentProvenanceItem[];
+  /** decks da amostra por fonte (só em /stats/metagame) */
+  bySource?: Record<MetagameSource, number>;
 }
 
 export interface SourceDeckEntry {
@@ -333,6 +340,7 @@ export interface MetagameTrendCard {
 
 export interface MetagameStatsResponse {
   season: { id: string; code: string; name: string } | null;
+  source?: MetagameSourceFilter;
   setId: string | null;
   totalDecks: number;
   provenance?: MetagameProvenance;
@@ -485,6 +493,17 @@ export interface WeeklyTrendsResponse {
 }
 
 // Fase 3 -- Matriz de Confrontos (SCAFFOLD, ver §2.4).
+/** Taxa de vitória de uma carta contra um arquétipo adversário (só eventos rodados no site). */
+export interface CardOpponentArchetypeRow {
+  archetype: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  matches: number;
+  /** null abaixo de 3 partidas */
+  winRate: number | null;
+}
+
 export interface MatchupCell {
   archetypeA: string;
   archetypeB: string;
@@ -1673,12 +1692,12 @@ export const api = {
     request<any>(`/cards/${encodeURIComponent(printId)}?print=${encodeURIComponent(printId)}`, undefined, { ttlMs: 30_000 }),
   getCardRelations: (id: string) => request<{ outgoing: any[]; incoming: any[] }>(`/cards/${id}/relations`, undefined, { ttlMs: 20_000 }),
   getCardStats: (id: string) =>
-    request<{ cardModelId: string; hasEnoughData: boolean; deckAppearances: number; totalDecks: number; usageRate: number | null; wins: number; losses: number; draws: number; totalMatches: number; winRate: number | null }>(`/cards/${id}/stats`, undefined, { ttlMs: 60_000 }),
+    request<{ cardModelId: string; hasEnoughData: boolean; deckAppearances: number; totalDecks: number; usageRate: number | null; wins: number; losses: number; draws: number; totalMatches: number; winRate: number | null; byOpponent?: CardOpponentArchetypeRow[]; byOpponentMatches?: number }>(`/cards/${id}/stats`, undefined, { ttlMs: 60_000 }),
   // Metagame sourced só de decks travados em evento (DeckSnapshot) -- nunca de decks
   // públicos. seasonId: "current" (default), "all", ou o id de uma season específica.
   // color/trait/series: deck elegível = tem >=1 carta batendo o filtro (mesmo critério
   // de setId). startDate/endDate (ISO): recorta pela data real do evento.
-  getMetagameStats: (params: { seasonId?: string; setId?: string; color?: string; trait?: string; series?: string; startDate?: string; endDate?: string } = {}) =>
+  getMetagameStats: (params: { seasonId?: string; setId?: string; color?: string; trait?: string; series?: string; startDate?: string; endDate?: string; source?: MetagameSourceFilter } = {}) =>
     request<MetagameStatsResponse>(`/stats/metagame${toQuery(params)}`, undefined, { ttlMs: 60_000 }),
   // Fase 2 -- Power Rankings semanal (só resultado real de torneio reportado, ver
   // PLANO_METAGAME_TORNEIOS_TELEMETRIA.md §2.3).
@@ -1730,6 +1749,9 @@ export const api = {
   addCardPrint: (modelId: string, payload: any) => mutate<any>(`/cards/${modelId}/prints`, { method: "POST", body: JSON.stringify(payload) }, ["/cards", "/cards/filters"]),
   updateCardPrint: (printId: string, payload: any) => mutate<any>(`/cards/prints/${printId}`, { method: "PUT", body: JSON.stringify(payload) }, ["/cards", "/cards/filters"]),
   deleteCardPrint: (printId: string) => mutate<void>(`/cards/prints/${printId}`, { method: "DELETE" }, ["/cards", "/cards/filters"]),
+  listCardTrash: (q = "") => request<AdminCardTrash>(`/admin/cards/trash${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
+  restoreCard: (id: string) => mutate<{ restored: number }>(`/admin/cards/${id}/restore`, { method: "POST" }, ["/cards", "/cards/filters", "/sets", "/stats", "/admin/cards/trash"]),
+  restoreCardPrint: (printId: string) => mutate<{ restored: number }>(`/admin/cards/prints/${printId}/restore`, { method: "POST" }, ["/cards", "/cards/filters", "/admin/cards/trash"]),
   uploadCardImage: (formData: FormData) => request<{ imageUrl: string; publicUrl?: string; imageSourceUrl: string; storageDriver?: string; storageBucket?: string; storageKey?: string; originalName?: string; mimeType?: string; size?: number }>("/cards/upload-image", { method: "POST", body: formData }),
   uploadAssetImage: (formData: FormData) => request<{ imageUrl: string; publicUrl?: string; imageSourceUrl: string; storageDriver?: string; storageBucket?: string; storageKey?: string; originalName?: string; mimeType?: string; size?: number }>("/uploads/image", { method: "POST", body: formData }),
   importCards: (payload: any) => mutate<{ imported: number; setId: string | null }>("/import/cards", { method: "POST", body: JSON.stringify(payload) }, ["/cards", "/cards/filters", "/sets", "/stats"]),
@@ -2177,6 +2199,12 @@ export function mapApiRule(rule: any): RuleEntry {
 
 export type PlayabilityStatus = "apta" | "revisao" | "fora";
 
+export interface CardStatusRessalva {
+  tipo: "aproximacao" | "adiada";
+  clausula: string;
+  comportamento: string;
+}
+
 export interface CardStatusEntry {
   code: string;
   name?: string;
@@ -2186,6 +2214,8 @@ export interface CardStatusEntry {
   missingClauses?: string[];
   totalClauses?: number;
   implementedClauses?: number;
+  /** Carta apta, mas com cláusula aproximada ou adiada (content/deferred.ts). */
+  ressalvas?: CardStatusRessalva[];
 }
 
 export interface SetStatusSummary {
@@ -2226,5 +2256,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit, options?: Re
   return request<T>(path, init, options);
 }
 
-
-
+/** Lixeira de cartas do admin (server/routes/cardTrashRoutes.ts) */
+export interface AdminCardTrash {
+  models: Array<{ id: string; code: string; nameEn: string; namePt: string | null; cardType: string; deletedAt: string | null; imageUrl: string | null; setCode: string | null; printCount: number }>;
+  prints: Array<{ id: string; code: string; nameEn: string; rarity: string | null; imageUrl: string | null; deletedAt: string | null; setCode: string | null }>;
+}

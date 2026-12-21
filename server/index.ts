@@ -129,7 +129,7 @@ import {
   fetchEligibleDecks,
 } from "./metaAnalyticsService.ts";
 import { getPowerRankingsWithProvenance, getMatchupMatrix, getWeeklyTrends } from "./tournamentIntelligenceService.ts";
-import { getMetagameStats } from "./metagameTrendsService.ts";
+import { getMetagameStats, parseMetagameSource } from "./metagameTrendsService.ts";
 import { getAvailableFormats, getFormatMetaBreakdown, getFormatsEvolution } from "./seasonFormatMetaService.ts";
 import { runZeroForesightSimulationCached } from "./services/zeroForesightService.ts";
 import { getRegionalMetagame } from "./services/regionalMetaService.ts";
@@ -139,11 +139,13 @@ import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaSer
 import { archetypeRows, player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
+import { registerCardTrashRoutes } from "./routes/cardTrashRoutes.ts";
 import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
 import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
 import { registerPilotReportRoutes } from "./routes/pilotReportRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
+import { opponentMatchesOf, tallyByOpponentArchetype, type OpponentArchetypeRow, type OpponentMatch } from "./cardMatchupStats.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
 import { normalizeUserTags } from "../src/lib/supporters.ts";
@@ -1702,6 +1704,9 @@ registerSupporterRoutes(app, {
   currentUserId: (req) => (req as RequestWithUser).user?.userId,
 });
 
+// Lixeira de cartas do admin (restaurar carta/impressão ocultada): server/routes/cardTrashRoutes.ts
+registerCardTrashRoutes(app, { prisma, authRequired, roleRequired, pickRepresentativePrint });
+
 // Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
 registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
 // Mesa do instrutor (dicas de jogadas nos posts de análise): server/routes/instructorDeskRoutes.ts
@@ -2825,7 +2830,7 @@ app.get("/api/cards/:id/stats", async (req, res) => {
   const prints = await prisma.card.findMany({ where: { cardModelId: model.id }, select: { id: true } });
   const printIds = prints.map((print) => print.id);
 
-  const emptyStats = { cardModelId: model.id, hasEnoughData: false, deckAppearances: 0, totalDecks: 0, usageRate: null as number | null, wins: 0, losses: 0, draws: 0, totalMatches: 0, winRate: null as number | null };
+  const emptyStats = { cardModelId: model.id, hasEnoughData: false, deckAppearances: 0, totalDecks: 0, usageRate: null as number | null, wins: 0, losses: 0, draws: 0, totalMatches: 0, winRate: null as number | null, byOpponent: [] as OpponentArchetypeRow[], byOpponentMatches: 0 };
   if (!printIds.length) return res.json(emptyStats);
 
   // Snapshots (de qualquer um dos dois sistemas) que realmente incluem essa carta em
@@ -2838,6 +2843,7 @@ app.get("/api/cards/:id/stats", async (req, res) => {
   const snapshotIdsWithCard = snapshotsWithCard.map((item) => item.deckSnapshotId);
 
   let wins = 0, losses = 0, draws = 0, deckAppearances = 0;
+  const opponentMatches: OpponentMatch[] = [];
 
   if (snapshotIdsWithCard.length) {
     const reportEntries = await prisma.tournamentEntry.findMany({
@@ -2855,10 +2861,14 @@ app.get("/api/cards/:id/stats", async (req, res) => {
     // em GET /api/hosted-events/public, pra não misturar resultado parcial/em andamento.
     const hostedParticipants = await prisma.hostedEventParticipant.findMany({
       where: { deckSnapshotId: { in: snapshotIdsWithCard }, event: { status: HostedEventStatus.COMPLETED } },
-      select: { matchesAsA: { select: { result: true } }, matchesAsB: { select: { result: true } } },
+      select: {
+        matchesAsA: { select: { result: true, participantB: { select: { archetype: true } } } },
+        matchesAsB: { select: { result: true, participantA: { select: { archetype: true } } } },
+      },
     });
     for (const participant of hostedParticipants) {
       deckAppearances += 1;
+      opponentMatches.push(...opponentMatchesOf(participant));
       for (const m of participant.matchesAsA) {
         if (m.result === HostedEventMatchResult.PLAYER_A_WIN || m.result === HostedEventMatchResult.BYE) wins += 1;
         else if (m.result === HostedEventMatchResult.PLAYER_B_WIN) losses += 1;
@@ -2892,6 +2902,9 @@ app.get("/api/cards/:id/stats", async (req, res) => {
     draws,
     totalMatches,
     winRate: totalMatches > 0 ? Number(((wins / totalMatches) * 100).toFixed(1)) : null,
+    // por arquétipo do adversário: só eventos rodados no site (server/cardMatchupStats.ts)
+    byOpponent: tallyByOpponentArchetype(opponentMatches),
+    byOpponentMatches: opponentMatches.length,
   });
 });
 
@@ -2922,8 +2935,9 @@ app.get("/api/stats/metagame", async (req, res) => {
   if (!resolved) return res.status(404).json({ error: "Temporada não encontrada." });
   const { seasonId, season } = resolved;
 
-  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate });
-  res.json({ season, ...stats });
+  const source = parseMetagameSource(req.query.source);
+  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate, source });
+  res.json({ season, source, ...stats });
 });
 
 // Resolve o parâmetro seasonId da mesma forma que /api/stats/metagame ("current" ->

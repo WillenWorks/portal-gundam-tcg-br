@@ -77,6 +77,26 @@ describe("CardPlayabilityDetailBox — Painel detalhado de jogabilidade para Car
     expect(screen.getByText(/todas as regras, gatilhos e efeitos/i)).toBeInTheDocument();
   });
 
+  it("carta apta com ressalva não diz 100% e mostra a cláusula e o comportamento no simulador", () => {
+    render(
+      <CardPlayabilityDetailBox
+        code="GD07-074"
+        entry={{
+          code: "GD07-074",
+          status: "apta",
+          set: "GD07",
+          ressalvas: [{ tipo: "adiada", clausula: "【Attack】You may choose 1 (Special Move)", comportamento: "ainda não escolhe a Command no trash" }],
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/carta 100% pronta para jogar/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/carta jogável, com ressalva/i)).toBeInTheDocument();
+    expect(screen.getByText(/ainda não acontece/i)).toBeInTheDocument();
+    expect(screen.getByText(/ainda não escolhe a Command no trash/i)).toBeInTheDocument();
+    expect(screen.getByText(/apta\*/i)).toBeInTheDocument();
+  });
+
   it("renderiza lista de cláusulas pendentes para carta em revisão", () => {
     render(
       <CardPlayabilityDetailBox
