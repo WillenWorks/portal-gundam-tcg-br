@@ -9,6 +9,11 @@ import { Input } from "@/components/ui/input";
 import type { MetagameProvenance, TournamentProvenanceItem } from "@/lib/api";
 import { TOURNAMENT_TIER_OPTIONS } from "@/lib/gundam-catalog";
 
+export const SOURCE_LABEL: Record<"report" | "system", string> = {
+  report: "Torneio reportado",
+  system: "Evento no site",
+};
+
 const tierLabel = (tier?: string | null) =>
   TOURNAMENT_TIER_OPTIONS.find((t) => t.value === tier)?.label || tier || "Torneio Registrado";
 
@@ -253,6 +258,12 @@ export function DataSourceNote({
               <p className="mt-1 font-heading text-lg dark:text-slate-200 light:text-slate-800 truncate">{periodText || "Histórico consolidado"}</p>
             </div>
           </div>
+          {provenance?.bySource ? (
+            <p className="text-xs dark:text-slate-400 light:text-slate-600" data-testid="provenance-by-source">
+              Listas por fonte: <strong className="dark:text-slate-200 light:text-slate-800">{provenance.bySource.report}</strong> de torneios reportados ·{" "}
+              <strong className="dark:text-slate-200 light:text-slate-800">{provenance.bySource.system}</strong> de eventos rodados no site
+            </p>
+          ) : null}
 
           <div className="flex items-start gap-2 rounded-none border border-accent/20 dark:bg-accent/5 light:bg-accent/10 p-3 text-xs dark:text-slate-300 light:text-slate-700">
             <Info className="size-4 shrink-0 text-accent mt-0.5" />
@@ -362,6 +373,17 @@ export function DataSourceNote({
                         <Badge className="rounded-none border border-primary/40 bg-primary/10 text-primary text-[10px] font-mono uppercase">
                           {tierLabel(t.tier)}
                         </Badge>
+                        {t.source ? (
+                          <Badge
+                            className={`rounded-none border text-[10px] font-mono uppercase ${
+                              t.source === "system"
+                                ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+                                : "border-slate-400/40 bg-slate-400/10 dark:text-slate-300 light:text-slate-700"
+                            }`}
+                          >
+                            {SOURCE_LABEL[t.source]}
+                          </Badge>
+                        ) : null}
                         {t.date && (
                           <span className="text-[11px] font-mono dark:text-slate-400 light:text-slate-600">
                             {formatDatePtBr(t.date)}

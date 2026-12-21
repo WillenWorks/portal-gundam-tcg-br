@@ -50,7 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 
-import { api, type MetagameStatsResponse } from "@/lib/api";
+import { api, type MetagameSourceFilter, type MetagameStatsResponse } from "@/lib/api";
 
 import {
 
@@ -127,6 +127,9 @@ export default function StatsPage() {
   const [startDate, setStartDate] = useState<string>("");
 
   const [endDate, setEndDate] = useState<string>("");
+
+  // Fonte do metagame: torneios reportados pelo admin × eventos rodados no site (HostedEvent)
+  const [selectedSource, setSelectedSource] = useState<MetagameSourceFilter>("all");
 
 
 
@@ -210,13 +213,15 @@ export default function StatsPage() {
 
       endDate: endDate || undefined,
 
+      source: selectedSource === "all" ? undefined : selectedSource,
+
     })
 
       .then(setMetagame)
 
       .catch(() => setMetagame(null));
 
-  }, [selectedFormat, selectedSetId, selectedColor, selectedTrait, selectedSeries, startDate, endDate]);
+  }, [selectedFormat, selectedSetId, selectedColor, selectedTrait, selectedSeries, startDate, endDate, selectedSource]);
 
 
 
@@ -282,7 +287,9 @@ export default function StatsPage() {
 
     selectedSetId !== ALL_VALUE ||
 
-    Boolean(selectedColor || selectedTrait || selectedSeries || startDate || endDate);
+    Boolean(selectedColor || selectedTrait || selectedSeries || startDate || endDate) ||
+
+    selectedSource !== "all";
 
 
 
@@ -301,6 +308,8 @@ export default function StatsPage() {
     setStartDate("");
 
     setEndDate("");
+
+    setSelectedSource("all");
 
   };
 
@@ -705,6 +714,28 @@ export default function StatsPage() {
 
 
 
+                <div role="group" aria-label="Fonte dos dados" title="Vale para o metagame competitivo: torneios cadastrados pela equipe ou eventos rodados aqui no site" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.2em] dark:text-slate-400 light:text-slate-600">
+                  <span>Fonte:</span>
+                  {([
+                    ["all", "Todas"],
+                    ["report", "Torneios reportados"],
+                    ["system", "Eventos no site"],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={selectedSource === value}
+                      onClick={() => setSelectedSource(value)}
+                      className={`h-8 border px-2 text-[11px] normal-case tracking-normal transition-colors ${
+                        selectedSource === value
+                          ? "border-primary bg-primary/20 dark:text-white light:text-primary font-semibold"
+                          : "dark:border-white/15 light:border-slate-300 hover:border-primary/50"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.2em] dark:text-slate-400 light:text-slate-600">
 
                   <span>Período:</span>
