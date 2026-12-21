@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { AppFooter } from "@/components/layout/shared/AppFooter";
 import { SiteAnnouncementBanner } from "@/components/layout/shared/SiteAnnouncementBanner";
+import { SitePopup } from "@/components/layout/shared/SitePopup";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -150,6 +151,7 @@ export function PortalShell({ children, breadcrumbs }: { children: ReactNode; br
   return (
     <div className="min-h-screen text-white dark:text-white light:text-slate-900">
       <SiteAnnouncementBanner />
+      <SitePopup />
       <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/92 backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-[2400px] items-center justify-between gap-4 px-4 py-4 sm:px-6 xl:px-8 2xl:px-10 3xl:px-12">
           <div className="flex min-w-0 items-center gap-3">
