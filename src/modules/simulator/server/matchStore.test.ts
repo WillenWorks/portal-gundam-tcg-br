@@ -230,6 +230,27 @@ describe("queuePositionFor", () => {
   });
 });
 
+describe("fila por modo (ranqueada não pareia com casual)", () => {
+  it("casual e ranqueada esperam em filas separadas; pareia quando chega alguém do mesmo modo", () => {
+    const st01 = buildSt01DeckList();
+    expect(joinQueue({ userId: "c1", displayName: "C1", deckKey: "ST01", deckList: st01 }).matched).toBe(false);
+    expect(joinQueue({ userId: "r1", displayName: "R1", deckKey: "ST01", deckList: st01, mode: "ranked" }).matched).toBe(false);
+    expect(queuePositionFor("r1").position).toBe(1);
+
+    const r2 = joinQueue({ userId: "r2", displayName: "R2", deckKey: "ST01", deckList: st01, mode: "ranked" });
+    expect(r2.matched).toBe(true);
+    const match = getMatch(r2.matchId!)!;
+    expect(match.mode).toBe("ranked");
+    expect([match.seats.A?.userId, match.seats.B?.userId].sort()).toEqual(["r1", "r2"]);
+    // a casual continua esperando
+    expect(queueStatusFor("c1")).toEqual({ queued: true, matched: false });
+
+    const c2 = joinQueue({ userId: "c2", displayName: "C2", deckKey: "ST01", deckList: st01 });
+    expect(c2.matched).toBe(true);
+    expect(getMatch(c2.matchId!)!.mode).toBe("casual");
+  });
+});
+
 describe("deleteMatch", () => {
   it("remove a partida da memória", () => {
     const match = newMatch();

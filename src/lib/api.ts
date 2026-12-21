@@ -201,6 +201,34 @@ export interface ClassifiedMetaCard {
   quadrant: MetaQuadrant;
 }
 
+export interface RankedMe {
+  seasonCode: string;
+  rating: number;
+  peak: number | null;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  rank: number | null;
+  provisional: boolean;
+}
+
+export interface RankedLeaderboard {
+  seasonCode: string;
+  currentSeasonCode: string;
+  seasonCodes: string[];
+  entries: Array<{
+    rank: number;
+    user: { id: string; username: string; displayName: string | null; avatarUrl: string | null };
+    rating: number;
+    peak: number;
+    games: number;
+    wins: number;
+    losses: number;
+    draws: number;
+  }>;
+}
+
 export interface TournamentProvenanceItem {
   id: string;
   name: string;
@@ -1861,7 +1889,13 @@ export const api = {
   getSharedBinder: (shareId: string) => request<ApiBinder>(`/binders/share/${shareId}`, undefined, { ttlMs: 20_000 }),
   // Simulador Beta — fila de matchmaking (docs/18, expansão 2026-08-30): 1 botão só,
   // sem escolher assento/adversário manualmente; cada lado escolhe o próprio deck.
-  joinSimulatorQueue: (deck: string) => request<SimulatorQueueStatus>("/simulator/queue/join", { method: "POST", body: JSON.stringify({ deck }) }),
+  joinSimulatorQueue: (deck: string, mode: "casual" | "ranked" = "casual") =>
+    request<SimulatorQueueStatus>("/simulator/queue/join", { method: "POST", body: JSON.stringify({ deck, mode }) }),
+  /** ranqueada: rating da própria conta na temporada atual (Elo; provisional nas 10 primeiras partidas) */
+  getRankedMe: () => request<RankedMe>("/ranked/me", undefined, { bypassCache: true }),
+  /** ranqueada: top 100 da temporada (season = código; padrão a atual) */
+  getRankedLeaderboard: (season?: string) =>
+    request<RankedLeaderboard>(`/ranked/leaderboard${season ? `?season=${encodeURIComponent(season)}` : ""}`, undefined, { ttlMs: 30_000 }),
   leaveSimulatorQueue: () => request<{ ok: true }>("/simulator/queue/leave", { method: "POST" }),
   getSimulatorQueueStatus: () => request<SimulatorQueueStatus>("/simulator/queue/status", undefined, { bypassCache: true }),
   /** Decks salvos do usuário + veredito de cobertura do simulador (verde/vermelho na UI de escolha de deck). */
