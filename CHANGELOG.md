@@ -11,8 +11,20 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
+_Nada ainda._
+
+---
+
+## [2.4.1] — 2026-12-21
+
+**Anúncio da ranqueada**: popup de novidade e selo de beta.
+
+### Portal
 - **Popup de novidade**: uma janela que cada navegador vê uma vez só, editável no Painel do admin. A primeira anuncia a ranqueada em beta.
 - **Ranqueada marcada como beta** no lobby da Arena e no ranking, com link para o artigo "como funciona".
+- **Versão no rodapé** agora acompanha a versão do site (estava parada em 2.2.0).
+
+### Interno
 - **Post avulso da ranqueada** (tarefa `post-avulso-ranqueada` da Manutenção da VPS): artigo no site, carrossel com 2 stories e Reel no Instagram.
 
 ---
