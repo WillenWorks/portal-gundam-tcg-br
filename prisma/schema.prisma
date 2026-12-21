@@ -224,6 +224,9 @@ model Season {
   endDate   DateTime?
   isCurrent Boolean   @default(false)
   notes     String?   @db.Text
+  /// Rotação (src/lib/format-rotation.ts): códigos das coleções legais no formato desta Season.
+  /// Vazio = tudo legal (comportamento de antes da rotação). Escolhido pelo admin; a Bandai ainda não tem rotação oficial.
+  legalSetCodes String[] @default([])
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -703,6 +706,8 @@ model HostedEvent {
   name        String
   description String?           @db.Text
   format      String            @default("constructed")
+  /// Exige deck no formato da Season atual (rotação) no check-in e na trava de deck pelo hoster.
+  requireCurrentFormat Boolean @default(false)
   // Season "de verdade" do evento -- opcional (organizador de loja pode não saber
   // classificar na hora), mas é o que passa a alimentar os filtros de metagame por
   // temporada, no lugar do texto livre que o Tournament legado usava.
@@ -1413,4 +1418,42 @@ model PilotReport {
   @@unique([itemType, itemKey, mode, season, userId])
   @@index([itemType, itemKey, mode, season])
   @@index([tipStatus, createdAt])
+}
+
+/// Ranqueada do simulador (server/rankedRating.ts): Elo por conta e temporada (Season.code, ou "ABERTA" sem
+/// temporada atual). Reset parcial: a 1ª partida numa temporada nova parte de 1000 + (último rating − 1000) / 2.
+model PlayerRating {
+  id         String   @id @default(cuid())
+  userId     String
+  seasonCode String
+  rating     Int      @default(1000)
+  peak       Int      @default(1000)
+  games      Int      @default(0)
+  wins       Int      @default(0)
+  losses     Int      @default(0)
+  draws      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, seasonCode])
+  @@index([seasonCode, rating])
+}
+
+/// Uma linha por partida ranqueada já contada no rating (chave = id da partida, deixa a contagem idempotente).
+model RankedMatchResult {
+  matchId       String   @id
+  seasonCode    String
+  playerAId     String
+  playerBId     String
+  /// "A" | "B" | "DRAW"
+  winner        String
+  ratingABefore Int
+  ratingBBefore Int
+  deltaA        Int
+  deltaB        Int
+  createdAt     DateTime @default(now())
+
+  @@index([seasonCode, createdAt])
+  @@index([playerAId])
+  @@index([playerBId])
 }

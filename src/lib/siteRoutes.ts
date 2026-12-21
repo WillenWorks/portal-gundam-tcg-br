@@ -30,6 +30,7 @@ export const SITE_ROUTES: Array<{ path: string; detail?: DetailKind }> = [
   { path: "/privacidade" }, { path: "/privacidade/ocultar-perfil" },
   { path: "/profile" },
   { path: "/recuperar-senha" }, { path: "/redefinir-senha" },
+  { path: "/ranking" },
   { path: "/rules" }, { path: "/rules/:id" },
   { path: "/series" }, { path: "/series/:slug", detail: "series" },
   { path: "/sets" }, { path: "/sets/:code", detail: "set" },

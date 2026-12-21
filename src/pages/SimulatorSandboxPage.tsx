@@ -24,10 +24,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
-import { Copy, Loader2, Swords, Users, Bot, CircleCheck, CircleX, PlusCircle } from "lucide-react";
+import { Copy, Loader2, Swords, Users, Bot, CircleCheck, CircleX, PlusCircle, Trophy } from "lucide-react";
 
-import { api } from "@/lib/api";
+import { api, type RankedMe } from "@/lib/api";
 import { simulatorSocket } from "@/modules/simulator/network/socketClient";
+import { RankedRatingCard } from "@/components/ranked/RankedRatingCard";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -110,6 +111,12 @@ export default function SimulatorSandboxPage() {
   const deckBlocked = !selectedOwnDeck || !selectedOwnDeck.simulatorValid;
   const deckLabel = selectedOwnDeck?.name ?? deckKey;
   const [joining, setJoining] = useState(false);
+  // ranqueada (server/rankedRating.ts): modo da fila escolhida e o rating da conta na temporada
+  const [queueMode, setQueueMode] = useState<"casual" | "ranked">("casual");
+  const [rankedMe, setRankedMe] = useState<RankedMe | null>(null);
+  useEffect(() => {
+    api.getRankedMe().then(setRankedMe).catch(() => setRankedMe(null));
+  }, []);
   const [leavingQueue, setLeavingQueue] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [challengeCode, setChallengeCode] = useState<string | null>(null);
@@ -171,7 +178,7 @@ export default function SimulatorSandboxPage() {
     };
   }, [screen, enterMatch]);
 
-  const enterQueue = async () => {
+  const enterQueue = async (mode: "casual" | "ranked" = "casual") => {
     if (deckBlocked) {
       if (selectedOwnDeck) {
         toast.error(tr(`"${selectedOwnDeck.name}" tem carta sem cobertura no simulador — veja o aviso abaixo e troque de deck.`, `"${selectedOwnDeck.name}" has a card the simulator doesn't support — see the notice below and pick another deck.`));
@@ -182,7 +189,8 @@ export default function SimulatorSandboxPage() {
     }
     setJoining(true);
     try {
-      const status = await api.joinSimulatorQueue(deckKey);
+      const status = await api.joinSimulatorQueue(deckKey, mode);
+      setQueueMode(mode);
       // Se este clique foi o 2º jogador a entrar, o pareamento já aconteceu na mesma chamada --
       // vai direto pra partida sem passar pela tela de espera.
       if (status.matched && status.matchId) enterMatch(status.matchId);
@@ -346,7 +354,9 @@ export default function SimulatorSandboxPage() {
             <CardContent className="flex flex-col items-center gap-4 p-10 text-center">
               <Loader2 className="size-8 animate-spin text-primary" />
               <div>
-                <p className="text-xs uppercase tracking-[0.24em] text-muted-portal">{tr("Duelo Oficial Asticassia · Fila Online", "Asticassia Official Duel · Online Queue")}</p>
+                <p className="text-xs uppercase tracking-[0.24em] text-muted-portal">
+                  {queueMode === "ranked" ? tr("Ranqueada · Fila Online", "Ranked · Online Queue") : tr("Duelo Oficial Asticassia · Fila Online", "Asticassia Official Duel · Online Queue")}
+                </p>
                 <h1 className="mt-2 font-heading text-3xl uppercase heading-portal">{tr("Aguardando oponente", "Waiting for an opponent")}</h1>
                 <p className="mt-3 text-sm leading-7 text-soft">
                   {tr("Deck de combate:", "Your deck:")} <strong>{deckLabel}</strong>. {tr("Assim que outro piloto conectar à Arena, o duelo terá início.", "The duel starts as soon as another player joins.")}
@@ -445,10 +455,29 @@ export default function SimulatorSandboxPage() {
 
             {deckPicker}
 
-            <Button className="w-full rounded-arena bg-primary text-primary-foreground hover:bg-primary/90" disabled={joining || deckBlocked} onClick={enterQueue}>
+            <Button className="w-full rounded-arena bg-primary text-primary-foreground hover:bg-primary/90" disabled={joining || deckBlocked} onClick={() => enterQueue("casual")}>
               {joining ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Swords className="mr-2 size-4" />}
               {tr("Duelo Oficial Asticassia (Fila Online)", "Asticassia Official Duel (Online Queue)")}
             </Button>
+
+            <div className="space-y-2">
+              <Button
+                variant="outline"
+                className="w-full rounded-arena border-amber-400/50 text-amber-200 hover:bg-amber-500/10"
+                disabled={joining || deckBlocked}
+                onClick={() => enterQueue("ranked")}
+              >
+                {joining ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Trophy className="mr-2 size-4" />}
+                {tr("Ranqueada (Fila Online)", "Ranked (Online Queue)")}
+              </Button>
+              <RankedRatingCard me={rankedMe} />
+              <p className="text-[11px] leading-5 text-muted-portal">
+                {tr(
+                  "Só pareia com quem também está na ranqueada. O deck precisa estar no formato da temporada atual.",
+                  "Only matches players also in ranked. Your deck must be in the current season's format.",
+                )}
+              </p>
+            </div>
 
             <Button
               variant="outline"

@@ -129,7 +129,7 @@ import {
   fetchEligibleDecks,
 } from "./metaAnalyticsService.ts";
 import { getPowerRankingsWithProvenance, getMatchupMatrix, getWeeklyTrends } from "./tournamentIntelligenceService.ts";
-import { getMetagameStats } from "./metagameTrendsService.ts";
+import { getMetagameStats, parseMetagameSource } from "./metagameTrendsService.ts";
 import { getAvailableFormats, getFormatMetaBreakdown, getFormatsEvolution } from "./seasonFormatMetaService.ts";
 import { runZeroForesightSimulationCached } from "./services/zeroForesightService.ts";
 import { getRegionalMetagame } from "./services/regionalMetaService.ts";
@@ -139,21 +139,25 @@ import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaSer
 import { archetypeRows, player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
+import { registerCardTrashRoutes } from "./routes/cardTrashRoutes.ts";
 import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
 import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
 import { registerPilotReportRoutes } from "./routes/pilotReportRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
+import { opponentMatchesOf, tallyByOpponentArchetype, type OpponentArchetypeRow, type OpponentMatch } from "./cardMatchupStats.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
 import { normalizeUserTags } from "../src/lib/supporters.ts";
 import { registerSocialRoutes } from "./routes/socialRoutes.ts";
 import { registerDiscordInteractionRoute } from "./routes/discordInteractionRoute.ts";
 import { registerArticleSocialRoutes } from "./routes/articleSocialRoutes.ts";
+import { NO_ROTATION, formatIssues, formatIssuesMessage, hasRotation, normalizeLegalSetCodes, type FormatIssue, type FormatRule } from "../src/lib/format-rotation.ts";
 import { registerArticleAdminRoutes } from "./routes/articleAdminRoutes.ts";
 import { attachSocialSocket } from "./socialSocket.ts";
 import { createMailer, registerAuthEmailRoutes, sendVerificationEmail, validatePasswordRequirements } from "./authEmailService.ts";
 import { recaptchaVerifier } from "./recaptchaService.ts";
+import { applyRankedResult, OPEN_SEASON, PROVISIONAL_GAMES, seasonStartRating } from "./rankedRating.ts";
 import { captureServerError, initServerErrorMonitoring } from "./errorMonitoring.ts";
 import { createAuth, type AuthPayload, type RequestWithUser } from "./auth.ts";
 import { prismaWhereGuardExtension, whereGuardMode } from "./prismaWhereGuard.ts";
@@ -392,6 +396,12 @@ setMatchLogSink((log) => {
         createdAt: new Date(log.createdAt),
       },
     });
+    // Ranqueada (server/rankedRating.ts): Elo da temporada atual; idempotente por partida
+    if (log.mode === "ranked") {
+      const seasonCode = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+      const result = await applyRankedResult(prisma, { matchId: log.matchId, playerAId: log.playerAId, playerBId: log.playerBId, winner: log.winner }, seasonCode);
+      if (!result.applied && result.reason !== "already_applied") console.info(`[SIMULADOR][RANQUEADA] partida ${log.matchId} não contou: ${result.reason}`);
+    }
   })().catch((err) => {
     console.warn(`[SIMULADOR][MATCH-LOG] falha ao gravar log da partida ${log.matchId}:`, err instanceof Error ? err.message : err);
   });
@@ -583,6 +593,8 @@ type SeasonInput = {
   startDate?: string | Date | null;
   endDate?: string | Date | null;
   notes?: string | null;
+  /** rotação: coleções legais nesta Season (vazio = tudo legal) */
+  legalSetCodes?: string[];
 };
 
 type RulingImportInput = {
@@ -1692,6 +1704,9 @@ registerSupporterRoutes(app, {
   currentUserId: (req) => (req as RequestWithUser).user?.userId,
 });
 
+// Lixeira de cartas do admin (restaurar carta/impressão ocultada): server/routes/cardTrashRoutes.ts
+registerCardTrashRoutes(app, { prisma, authRequired, roleRequired, pickRepresentativePrint });
+
 // Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
 registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
 // Mesa do instrutor (dicas de jogadas nos posts de análise): server/routes/instructorDeskRoutes.ts
@@ -2144,6 +2159,40 @@ app.delete("/api/sets/:id", authRequired, roleRequired([UserRole.ADMIN]), async 
  * metagame (GET /api/stats/metagame), sem precisar mover ou apagar nada.
  * ------------------------------------------------------------------------- */
 
+/* Rotação por Season (src/lib/format-rotation.ts): o formato do site é o `legalSetCodes` da Season atual.
+ * Em cache por 1 min e invalidado quando o admin mexe numa Season. */
+let formatRuleCache: { rule: FormatRule; at: number } | null = null;
+function invalidateFormatRule() {
+  formatRuleCache = null;
+}
+async function loadFormatRule(): Promise<FormatRule> {
+  if (formatRuleCache && Date.now() - formatRuleCache.at < 60_000) return formatRuleCache.rule;
+  const current = await prisma.season.findFirst({ where: { isCurrent: true }, select: { code: true, name: true, legalSetCodes: true } });
+  const rule: FormatRule = current
+    ? { seasonCode: current.code, seasonName: current.name, legalSetCodes: normalizeLegalSetCodes(current.legalSetCodes) }
+    : NO_ROTATION;
+  formatRuleCache = { rule, at: Date.now() };
+  return rule;
+}
+/** cartas de um deck salvo fora do formato atual (com a coleção de cada impressão usada) */
+async function deckFormatIssues(deckId: string): Promise<{ rule: FormatRule; issues: FormatIssue[] }> {
+  const rule = await loadFormatRule();
+  if (!hasRotation(rule)) return { rule, issues: [] };
+  const items = await prisma.deckItem.findMany({
+    where: { deckId },
+    select: { section: true, card: { select: { code: true, nameEn: true, cardType: true, set: { select: { code: true } } } } },
+  });
+  const cards = items
+    .filter((i) => i.card)
+    .map((i) => ({ code: i.card!.code, name: i.card!.nameEn, cardType: i.card!.cardType, printSetCodes: [i.card!.set?.code] }));
+  return { rule, issues: formatIssues(cards, rule) };
+}
+
+app.get("/api/format/current", async (_req, res) => {
+  setPublicCache(res, 60, 300);
+  res.json(await loadFormatRule());
+});
+
 app.get("/api/seasons", async (_req, res) => {
   setPublicCache(res, 60, 300);
   const seasons = await prisma.season.findMany({ orderBy: [{ isCurrent: "desc" }, { startDate: "desc" }] });
@@ -2160,8 +2209,10 @@ app.post("/api/seasons", authRequired, roleRequired([UserRole.ADMIN, UserRole.ED
       startDate: toDateOrNull(body.startDate),
       endDate: toDateOrNull(body.endDate),
       notes: body.notes || null,
+      legalSetCodes: normalizeLegalSetCodes(body.legalSetCodes),
     },
   });
+  invalidateFormatRule();
   res.status(201).json(season);
 });
 
@@ -2178,8 +2229,10 @@ app.put("/api/seasons/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole
       startDate: body.startDate === undefined ? existing.startDate : toDateOrNull(body.startDate),
       endDate: body.endDate === undefined ? existing.endDate : toDateOrNull(body.endDate),
       notes: body.notes === undefined ? existing.notes : (body.notes || null),
+      legalSetCodes: body.legalSetCodes === undefined ? existing.legalSetCodes : normalizeLegalSetCodes(body.legalSetCodes),
     },
   });
+  invalidateFormatRule();
   res.json(season);
 });
 
@@ -2195,6 +2248,7 @@ app.put("/api/seasons/:id/set-current", authRequired, roleRequired([UserRole.ADM
     prisma.season.updateMany({ where: { isCurrent: true, id: { not: id } }, data: { isCurrent: false } }),
     prisma.season.update({ where: { id }, data: { isCurrent: true } }),
   ]);
+  invalidateFormatRule();
   res.json(season);
 });
 
@@ -2776,7 +2830,7 @@ app.get("/api/cards/:id/stats", async (req, res) => {
   const prints = await prisma.card.findMany({ where: { cardModelId: model.id }, select: { id: true } });
   const printIds = prints.map((print) => print.id);
 
-  const emptyStats = { cardModelId: model.id, hasEnoughData: false, deckAppearances: 0, totalDecks: 0, usageRate: null as number | null, wins: 0, losses: 0, draws: 0, totalMatches: 0, winRate: null as number | null };
+  const emptyStats = { cardModelId: model.id, hasEnoughData: false, deckAppearances: 0, totalDecks: 0, usageRate: null as number | null, wins: 0, losses: 0, draws: 0, totalMatches: 0, winRate: null as number | null, byOpponent: [] as OpponentArchetypeRow[], byOpponentMatches: 0 };
   if (!printIds.length) return res.json(emptyStats);
 
   // Snapshots (de qualquer um dos dois sistemas) que realmente incluem essa carta em
@@ -2789,6 +2843,7 @@ app.get("/api/cards/:id/stats", async (req, res) => {
   const snapshotIdsWithCard = snapshotsWithCard.map((item) => item.deckSnapshotId);
 
   let wins = 0, losses = 0, draws = 0, deckAppearances = 0;
+  const opponentMatches: OpponentMatch[] = [];
 
   if (snapshotIdsWithCard.length) {
     const reportEntries = await prisma.tournamentEntry.findMany({
@@ -2806,10 +2861,14 @@ app.get("/api/cards/:id/stats", async (req, res) => {
     // em GET /api/hosted-events/public, pra não misturar resultado parcial/em andamento.
     const hostedParticipants = await prisma.hostedEventParticipant.findMany({
       where: { deckSnapshotId: { in: snapshotIdsWithCard }, event: { status: HostedEventStatus.COMPLETED } },
-      select: { matchesAsA: { select: { result: true } }, matchesAsB: { select: { result: true } } },
+      select: {
+        matchesAsA: { select: { result: true, participantB: { select: { archetype: true } } } },
+        matchesAsB: { select: { result: true, participantA: { select: { archetype: true } } } },
+      },
     });
     for (const participant of hostedParticipants) {
       deckAppearances += 1;
+      opponentMatches.push(...opponentMatchesOf(participant));
       for (const m of participant.matchesAsA) {
         if (m.result === HostedEventMatchResult.PLAYER_A_WIN || m.result === HostedEventMatchResult.BYE) wins += 1;
         else if (m.result === HostedEventMatchResult.PLAYER_B_WIN) losses += 1;
@@ -2843,6 +2902,9 @@ app.get("/api/cards/:id/stats", async (req, res) => {
     draws,
     totalMatches,
     winRate: totalMatches > 0 ? Number(((wins / totalMatches) * 100).toFixed(1)) : null,
+    // por arquétipo do adversário: só eventos rodados no site (server/cardMatchupStats.ts)
+    byOpponent: tallyByOpponentArchetype(opponentMatches),
+    byOpponentMatches: opponentMatches.length,
   });
 });
 
@@ -2873,8 +2935,9 @@ app.get("/api/stats/metagame", async (req, res) => {
   if (!resolved) return res.status(404).json({ error: "Temporada não encontrada." });
   const { seasonId, season } = resolved;
 
-  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate });
-  res.json({ season, ...stats });
+  const source = parseMetagameSource(req.query.source);
+  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate, source });
+  res.json({ season, source, ...stats });
 });
 
 // Resolve o parâmetro seasonId da mesma forma que /api/stats/metagame ("current" ->
@@ -3627,7 +3690,7 @@ app.get("/api/hosted-events/public", async (_req, res) => {
   const events = await prisma.hostedEvent.findMany({
     where: { isActive: true, status: HostedEventStatus.COMPLETED },
     select: {
-      id: true, name: true, description: true, format: true, venueName: true, city: true, country: true,
+      id: true, name: true, description: true, format: true, requireCurrentFormat: true, venueName: true, city: true, country: true,
       dateStart: true, dateEnd: true, status: true, seasonId: true, tier: true, vodUrls: true,
       hoster: { select: { id: true, username: true, displayName: true } },
       seasonRef: true,
@@ -3651,7 +3714,7 @@ app.post("/api/hosted-events", authRequired, hosterRequired, async (req: Request
     name?: string; description?: string | null; format?: string; venueName?: string | null;
     city?: string | null; country?: string | null; dateStart?: string; dateEnd?: string | null;
     maxPlayers?: number | null; status?: HostedEventStatus; seasonId?: string | null;
-    tier?: TournamentTier; vodUrls?: string[];
+    tier?: TournamentTier; vodUrls?: string[]; requireCurrentFormat?: boolean;
   };
   if (!body.name?.trim()) return res.status(400).json({ error: "Nome do evento é obrigatório." });
   if (!body.dateStart) return res.status(400).json({ error: "Data/hora de início é obrigatória." });
@@ -3671,6 +3734,7 @@ app.post("/api/hosted-events", authRequired, hosterRequired, async (req: Request
       seasonId: body.seasonId || null,
       tier: body.tier ?? TournamentTier.UNOFFICIAL,
       vodUrls: Array.isArray(body.vodUrls) ? body.vodUrls.filter(Boolean) : [],
+      requireCurrentFormat: body.requireCurrentFormat === true,
     },
     include: hostedEventOwnerInclude,
   });
@@ -3685,7 +3749,7 @@ app.put("/api/hosted-events/:id", authRequired, hosterRequired, async (req: Requ
     name?: string; description?: string | null; format?: string; venueName?: string | null;
     city?: string | null; country?: string | null; dateStart?: string; dateEnd?: string | null;
     maxPlayers?: number | null; status?: HostedEventStatus; seasonId?: string | null;
-    tier?: TournamentTier; vodUrls?: string[];
+    tier?: TournamentTier; vodUrls?: string[]; requireCurrentFormat?: boolean;
   };
   const event = await prisma.hostedEvent.update({
     where: { id: existing.id },
@@ -3703,6 +3767,7 @@ app.put("/api/hosted-events/:id", authRequired, hosterRequired, async (req: Requ
       seasonId: body.seasonId === undefined ? existing.seasonId : (body.seasonId || null),
       tier: body.tier ?? existing.tier,
       vodUrls: Array.isArray(body.vodUrls) ? body.vodUrls.filter(Boolean) : existing.vodUrls,
+      requireCurrentFormat: typeof body.requireCurrentFormat === "boolean" ? body.requireCurrentFormat : existing.requireCurrentFormat,
     },
     include: hostedEventOwnerInclude,
   });
@@ -3780,6 +3845,10 @@ app.post("/api/hosted-events/:id/participants/:participantId/deck", authRequired
   // acesso a decks privados de terceiros (mesma regra do perfil público /u/:username).
   if (!deck || deck.userId !== participant.userId || deck.visibility !== "PUBLIC") {
     return res.status(404).json({ error: "Deck não encontrado no perfil público deste jogador." });
+  }
+  if (event.requireCurrentFormat) {
+    const { rule, issues } = await deckFormatIssues(deck.id);
+    if (issues.length) return res.status(400).json({ error: formatIssuesMessage(issues, rule), formatIssues: issues });
   }
   const deckSnapshotId = await createDeckSnapshot(deck.id);
   const updated = await prisma.hostedEventParticipant.update({
@@ -4251,6 +4320,7 @@ app.get("/api/hosted-events/:id/tv", async (req, res) => {
       city: event.city,
       country: event.country,
       format: event.format,
+      requireCurrentFormat: event.requireCurrentFormat,
       status: event.status,
       dateStart: event.dateStart,
       dateEnd: event.dateEnd,
@@ -4304,6 +4374,7 @@ app.get("/api/hosted-events/:id/checkin-status", authOptional, async (req: Reque
       venueName: true,
       city: true,
       format: true,
+      requireCurrentFormat: true,
       status: true,
       dateStart: true,
       maxPlayers: true,
@@ -4367,6 +4438,11 @@ app.post("/api/hosted-events/:id/checkin", authRequired, async (req: RequestWith
     return res.status(400).json({
       error: `Deck ilegal para torneio: ${legality.issues.map((issue) => issue.message).join("; ")}`,
     });
+  }
+
+  if (event.requireCurrentFormat) {
+    const { rule, issues } = await deckFormatIssues(deck.id);
+    if (issues.length) return res.status(400).json({ error: formatIssuesMessage(issues, rule), formatIssues: issues });
   }
 
   let participant = await prisma.hostedEventParticipant.findFirst({
@@ -5496,11 +5572,91 @@ function matchSummary(match: ReturnType<typeof getMatch>) {
 // --- Fila de matchmaking ("Simulador Beta") — qualquer usuário logado. ---
 
 app.post("/api/simulator/queue/join", authRequired, async (req: RequestWithUser, res) => {
-  const body = req.body as { deck?: string };
+  const body = req.body as { deck?: string; mode?: string };
+  const mode = body.mode === "ranked" ? "ranked" : "casual";
   const resolved = await resolveOnlineSimulatorDeck(body.deck, req.user!.userId);
   if (!resolved.ok) return res.status(400).json({ error: resolved.message });
-  const status = joinQueue({ userId: req.user!.userId, displayName: req.user!.username, deckKey: resolved.key, deckList: resolved.build() });
+  if (mode === "ranked") {
+    const problem = await rankedDeckProblem(body.deck, req.user!.userId, resolved);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  const status = joinQueue({ userId: req.user!.userId, displayName: req.user!.username, deckKey: resolved.key, deckList: resolved.build(), mode });
   res.json(status);
+});
+
+/**
+ * Ranqueada: o deck precisa estar no formato da temporada atual (rotação, src/lib/format-rotation.ts).
+ * Deck salvo usa a coleção de cada impressão escolhida; deck pronto usa o código das cartas.
+ */
+async function rankedDeckProblem(raw: unknown, userId: string, resolved: Extract<SimulatorDeckResolution, { ok: true }>): Promise<string | null> {
+  const rule = await loadFormatRule();
+  if (!hasRotation(rule)) return null;
+  const rawStr = typeof raw === "string" ? raw.trim() : "";
+  const ownDeck = rawStr && !resolveDeckKey(rawStr) ? await prisma.deck.findFirst({ where: { id: rawStr, userId }, select: { id: true } }) : null;
+  const issues = ownDeck
+    ? (await deckFormatIssues(ownDeck.id)).issues
+    : (() => {
+        const list = resolved.build();
+        return formatIssues([...list.main, ...list.resources].map((c) => ({ code: c.code, name: c.nameEn, cardType: c.cardType })), rule);
+      })();
+  return issues.length ? `${formatIssuesMessage(issues, rule)} A ranqueada só aceita deck no formato atual.` : null;
+}
+
+/* Ranqueada (server/rankedRating.ts): ranking público por temporada e o rating da própria conta. */
+app.get("/api/ranked/leaderboard", async (req, res) => {
+  setPublicCache(res, 30, 120);
+  const current = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+  const asked = typeof req.query.season === "string" && req.query.season.trim() ? req.query.season.trim().toUpperCase() : "CURRENT";
+  const seasonCode = asked === "CURRENT" ? current : asked;
+  const [rows, seasons] = await Promise.all([
+    prisma.playerRating.findMany({
+      where: { seasonCode, games: { gt: 0 } },
+      orderBy: [{ rating: "desc" }, { games: "desc" }, { updatedAt: "asc" }],
+      take: 100,
+    }),
+    prisma.playerRating.findMany({ distinct: ["seasonCode"], select: { seasonCode: true }, orderBy: { seasonCode: "desc" } }),
+  ]);
+  const users = await prisma.user.findMany({
+    where: { id: { in: rows.map((r) => r.userId) }, isActive: true },
+    select: { id: true, username: true, displayName: true, avatarUrl: true },
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const entries = rows
+    .filter((r) => byId.has(r.userId))
+    .map((r, i) => ({
+      rank: i + 1,
+      user: byId.get(r.userId)!,
+      rating: r.rating,
+      peak: r.peak,
+      games: r.games,
+      wins: r.wins,
+      losses: r.losses,
+      draws: r.draws,
+    }));
+  const seasonCodes = [...new Set([current, ...seasons.map((s) => s.seasonCode)])];
+  res.json({ seasonCode, currentSeasonCode: current, seasonCodes, entries });
+});
+
+app.get("/api/ranked/me", authRequired, async (req: RequestWithUser, res) => {
+  const seasonCode = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+  const row = await prisma.playerRating.findUnique({ where: { userId_seasonCode: { userId: req.user!.userId, seasonCode } } });
+  let previous: number | null = null;
+  if (!row) {
+    const last = await prisma.playerRating.findFirst({ where: { userId: req.user!.userId, seasonCode: { not: seasonCode } }, orderBy: { updatedAt: "desc" }, select: { rating: true } });
+    previous = last?.rating ?? null;
+  }
+  const rank = row && row.games > 0 ? (await prisma.playerRating.count({ where: { seasonCode, games: { gt: 0 }, rating: { gt: row.rating } } })) + 1 : null;
+  res.json({
+    seasonCode,
+    rating: row?.rating ?? seasonStartRating(previous),
+    peak: row?.peak ?? null,
+    games: row?.games ?? 0,
+    wins: row?.wins ?? 0,
+    losses: row?.losses ?? 0,
+    draws: row?.draws ?? 0,
+    rank,
+    provisional: (row?.games ?? 0) < PROVISIONAL_GAMES,
+  });
 });
 
 /**
@@ -6160,6 +6316,7 @@ async function boot() {
     resolveSession: (payload) => resolveSession(payload as AuthPayload),
     allowedOrigins,
     resolveDeck: resolveOnlineSimulatorDeck,
+    rankedDeckProblem,
   });
   // Arena Multiplayer 4P (Fase 3 / Terminal 2) — path dedicado, ao lado do socket 1v1 acima.
   attachSimulatorArena4pSocket(httpServer, {

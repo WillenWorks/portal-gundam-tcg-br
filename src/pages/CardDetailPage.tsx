@@ -19,6 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 import { api } from "@/lib/api";
+import { CardMatchupTable } from "@/components/catalog/CardMatchupTable";
 
 import { formatCardText } from "@/lib/utils";
 
@@ -681,6 +682,8 @@ export default function CardDetailPage() {
                       )}
 
                     </p>
+
+                    <CardMatchupTable rows={cardStats.byOpponent ?? []} totalMatches={cardStats.byOpponentMatches ?? 0} />
 
                   </CollapsibleContent>
 

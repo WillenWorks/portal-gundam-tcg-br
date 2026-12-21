@@ -83,8 +83,11 @@ export function CardPlayabilityBadge({
     statusBadgeStyle =
       "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 backdrop-blur-xs transition-colors hover:bg-emerald-500/25 dark:text-emerald-300 light:border-emerald-600/30 light:bg-emerald-50 light:text-emerald-700";
     iconNode = <CheckCircle2 className={iconSizes} aria-hidden />;
-    labelText = size === "xs" ? tr("Apta", "Ready") : tr("Apta para jogar", "Playable");
-    tooltipText = tr("Apta para jogar no simulador: 100% implementada e testada no motor de regras.", "Playable in the simulator: fully implemented and tested in the rules engine.");
+    const temRessalva = (entry?.ressalvas?.length ?? 0) > 0;
+    labelText = size === "xs" ? tr(temRessalva ? "Apta*" : "Apta", temRessalva ? "Ready*" : "Ready") : tr(temRessalva ? "Apta*" : "Apta para jogar", temRessalva ? "Playable*" : "Playable");
+    tooltipText = temRessalva
+      ? tr("Apta para jogar no simulador, com ressalva: uma parte do texto é aproximada ou ainda não acontece. Veja os detalhes na página da carta.", "Playable in the simulator, with a caveat: part of the text is approximated or doesn't happen yet. See the card page for details.")
+      : tr("Apta para jogar no simulador: 100% implementada e testada no motor de regras.", "Playable in the simulator: fully implemented and tested in the rules engine.");
   } else if (status === "revisao") {
     statusBadgeStyle =
       "border-amber-500/40 bg-amber-500/15 text-amber-300 backdrop-blur-xs transition-colors hover:bg-amber-500/25 dark:text-amber-300 light:border-amber-600/30 light:bg-amber-50 light:text-amber-800";

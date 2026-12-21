@@ -21,6 +21,17 @@ export interface TournamentProvenanceItem {
   tier: string;
   sourceUrl: string | null;
   deckCount: number;
+  /** report = torneio cadastrado/reportado pelo admin; system = evento ao vivo rodado no site (HostedEvent).
+   *  Opcional: os outros serviços que reaproveitam este tipo (power rankings, regional…) não separam fonte. */
+  source?: MetagameSource;
+}
+
+/** De onde vem a amostra: torneio reportado (TournamentEntry) ou evento ao vivo no site (HostedEventParticipant). */
+export type MetagameSource = "report" | "system";
+export type MetagameSourceFilter = MetagameSource | "all";
+
+export function parseMetagameSource(value: unknown): MetagameSourceFilter {
+  return value === "report" || value === "system" ? value : "all";
 }
 
 export interface MetagameProvenance {
@@ -29,6 +40,8 @@ export interface MetagameProvenance {
   startDate: string | null;
   endDate: string | null;
   tournaments: TournamentProvenanceItem[];
+  /** decks da amostra por fonte (já depois dos filtros de coleção/cor/trait/série); só em getMetagameStats */
+  bySource?: Record<MetagameSource, number>;
 }
 
 export interface MetagameStatsParams {
@@ -39,6 +52,8 @@ export interface MetagameStatsParams {
   series?: string;
   startDate?: Date;
   endDate?: Date;
+  /** "all" (padrão) mistura as duas fontes; "report"/"system" consultam só uma */
+  source?: MetagameSourceFilter;
 }
 
 type CardFields = {
@@ -70,6 +85,7 @@ type SnapshotEventInfo = {
   playerCount: number | null;
   tier: string;
   sourceUrl: string | null;
+  source: MetagameSource;
 };
 
 function isRegularOfficialPrint(card: {
@@ -93,11 +109,12 @@ function cardMatchesSeries(card: CardFields, series: string) {
 
 export async function getMetagameStats(prisma: PrismaClient, params: MetagameStatsParams) {
   const { seasonId, setId, color, trait, series, startDate, endDate } = params;
+  const source = params.source ?? "all";
 
   const eventDateFilter = (startDate || endDate) ? { dateStart: { ...(startDate ? { gte: startDate } : {}), ...(endDate ? { lte: endDate } : {}) } } : {};
 
   const [reportEntries, hostedParticipants] = await Promise.all([
-    prisma.tournamentEntry.findMany({
+    source === "system" ? Promise.resolve([]) : prisma.tournamentEntry.findMany({
       where: { deckSnapshotId: { not: null }, tournament: { isActive: true, ...(seasonId ? { seasonId } : {}), ...eventDateFilter } },
       select: {
         deckSnapshotId: true,
@@ -117,7 +134,7 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
         },
       },
     }),
-    prisma.hostedEventParticipant.findMany({
+    source === "report" ? Promise.resolve([]) : prisma.hostedEventParticipant.findMany({
       where: { deckSnapshotId: { not: null }, event: { status: HostedEventStatus.COMPLETED, isActive: true, ...(seasonId ? { seasonId } : {}), ...eventDateFilter } },
       select: {
         deckSnapshotId: true,
@@ -159,6 +176,7 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
         playerCount: tourney.participantCount ?? null,
         tier: String(tourney.tier || "SMALL_OFFICIAL"),
         sourceUrl: tourney.sourceUrl ?? null,
+        source: "report",
       });
     }
   }
@@ -192,6 +210,7 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
         playerCount: ev._count?.participants ?? null,
         tier: String(ev.tier || "UNOFFICIAL"),
         sourceUrl: null,
+        source: "system",
       });
     }
   }
@@ -203,6 +222,7 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
     startDate: null,
     endDate: null,
     tournaments: [],
+    bySource: { report: 0, system: 0 },
   };
   const empty = {
     setId: setId ?? null,
@@ -562,9 +582,11 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
   let earliestDate: Date | null = null;
   let latestDate: Date | null = null;
 
+  const bySource: Record<MetagameSource, number> = { report: 0, system: 0 };
   for (const id of eligibleSnapshotIds) {
     const ev = snapshotEventMap.get(id);
     if (!ev) continue;
+    bySource[ev.source] += 1;
     if (ev.date) {
       if (!earliestDate || ev.date.getTime() < earliestDate.getTime()) earliestDate = ev.date;
       if (!latestDate || ev.date.getTime() > latestDate.getTime()) latestDate = ev.date;
@@ -582,6 +604,7 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
         tier: ev.tier,
         sourceUrl: ev.sourceUrl,
         deckCount: 1,
+        source: ev.source,
       });
     }
   }
@@ -598,6 +621,7 @@ export async function getMetagameStats(prisma: PrismaClient, params: MetagameSta
     startDate: earliestDate ? earliestDate.toISOString() : null,
     endDate: latestDate ? latestDate.toISOString() : null,
     tournaments,
+    bySource,
   };
 
   return {

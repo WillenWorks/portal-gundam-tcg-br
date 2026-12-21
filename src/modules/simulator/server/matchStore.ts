@@ -1001,6 +1001,22 @@ const queue: QueueEntry[] = [];
 /** resultado de pareamento à espera do jogador que não foi quem disparou o match nesta chamada (ver `joinQueue`) — lido via polling em `queueStatusFor`. */
 const pendingMatches = new Map<string, QueueStatus>();
 
+const queueMode = (entry: QueueEntry) => entry.mode ?? "casual";
+
+/** primeiro par da fila com o mesmo modo e contas diferentes (tira os dois da fila); `null` se não houver */
+function nextQueuePair(): [QueueEntry, QueueEntry] | null {
+  for (let i = 0; i < queue.length; i += 1) {
+    for (let j = i + 1; j < queue.length; j += 1) {
+      // a mesma conta não entra 2x (joinQueue atualiza a entrada), mas por garantia não forma partida consigo mesma
+      if (queueMode(queue[i]) !== queueMode(queue[j]) || queue[i].userId === queue[j].userId) continue;
+      const second = queue.splice(j, 1)[0];
+      const first = queue.splice(i, 1)[0];
+      return [first, second];
+    }
+  }
+  return null;
+}
+
 /** Idempotente: chamar de novo com o mesmo usuário só atualiza o deck escolhido, nunca duplica a entrada. Se o usuário já está numa partida ativa (reconexão), devolve ela direto em vez de enfileirar de novo. */
 export function joinQueue(input: QueueJoinInput): QueueStatus {
   sweepStaleMatches();
@@ -1020,13 +1036,11 @@ export function joinQueue(input: QueueJoinInput): QueueStatus {
     queue.push({ ...input, queuedAt: Date.now() });
   }
 
-  while (queue.length >= 2) {
-    const [first, second] = queue.splice(0, 2);
-    if (first.userId === second.userId) {
-      // a mesma conta entrou 2x (ex.: 2 abas) — devolve a 2ª tentativa pro início da fila e para por aqui, não forma partida consigo mesma.
-      queue.unshift(second);
-      break;
-    }
+  // Pareia só dentro do mesmo modo (casual com casual, ranqueada com ranqueada), na ordem de chegada.
+  for (;;) {
+    const pair = nextQueuePair();
+    if (!pair) break;
+    const [first, second] = pair;
 
     const match = createMatch({
       deckA: first.deckList,
@@ -1068,9 +1082,11 @@ export function queueStatusFor(userId: string): QueueStatus {
  * `queue:status { position, waitTimeSec }` (docs/39 §2.2).
  */
 export function queuePositionFor(userId: string): { position: number; waitTimeSec: number } {
-  const index = queue.findIndex((entry) => entry.userId === userId);
-  if (index === -1) return { position: 0, waitTimeSec: 0 };
-  return { position: index + 1, waitTimeSec: Math.floor((Date.now() - queue[index].queuedAt) / 1000) };
+  const entry = queue.find((e) => e.userId === userId);
+  if (!entry) return { position: 0, waitTimeSec: 0 };
+  // posição dentro da fila do mesmo modo (casual e ranqueada não se misturam)
+  const sameMode = queue.filter((e) => queueMode(e) === queueMode(entry));
+  return { position: sameMode.indexOf(entry) + 1, waitTimeSec: Math.floor((Date.now() - entry.queuedAt) / 1000) };
 }
 
 export function leaveQueue(userId: string): void {

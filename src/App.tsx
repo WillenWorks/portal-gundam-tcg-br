@@ -46,6 +46,7 @@ const AdminPage = lazy(() => import("@/pages/AdminPage"));
 const AdminDashboardPage = lazy(() => import("@/pages/AdminDashboardPage"));
 const OrganizerPage = lazy(() => import("@/pages/OrganizerPage"));
 const SimulatorSandboxPage = lazy(() => import("@/pages/SimulatorSandboxPage"));
+const RankingPage = lazy(() => import("@/pages/RankingPage"));
 const SimulatorMatchPage = lazy(() => import("@/pages/SimulatorMatchPage"));
 const SimulatorTrainingPage = lazy(() => import("@/pages/SimulatorTrainingPage"));
 const SimulatorMultiplayerPage = lazy(() => import("@/pages/SimulatorMultiplayerPage"));
@@ -260,6 +261,7 @@ function AppRouter() {
             de depuração/admin continuam hosterRequired, mas o fluxo normal (fila) não precisa mais disso. */}
         <Route path="/simulador">{() => <RequireAuth><LazyRoute label="Simulador"><SimulatorSandboxPage /></LazyRoute></RequireAuth>}</Route>
         {/* Modo treino solo contra o bot heurístico (docs/44 Fase 2 §4.2). */}
+        <Route path="/ranking">{() => <LazyRoute label="Ranking"><RankingPage /></LazyRoute>}</Route>
         <Route path="/simulador/treino">{() => <RequireAuth><LazyRoute label="Treino"><SimulatorTrainingPage /></LazyRoute></RequireAuth>}</Route>
         {/* Arena Multiplayer 4P real (Fase 3 / Terminal 2) — 2v2 Tag Team e Battle Royale via Socket.io (ver `server/simulatorSocket4p.ts`). */}
         <Route path="/simulador/multiplayer">{() => <RequireAuth><LazyRoute label="Arena Multiplayer"><SimulatorMultiplayerPage /></LazyRoute></RequireAuth>}</Route>

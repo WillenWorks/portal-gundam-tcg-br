@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Copy, History, Pencil, Plus, RotateCcw, Sear
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
  
+import { AdminCardTrashPanel } from "@/components/admin/AdminCardTrashPanel";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { SeasonFormatPicker } from "@/components/admin/SeasonFormatPicker";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type ApiDeck } from "@/lib/api";
 import { extractLinkSuggestions, getKeywordIcon, getKeywordStyleClass, parseCardEffects } from "@/lib/gundam-card-effects";
@@ -100,7 +102,7 @@ const RELATION_TYPE_HINTS: Record<string, string> = {
 };
  
 const emptySetForm = { id: "", code: "", nameEn: "", namePt: "", officialUrl: "", coverImage: "", galleryImages: [] as string[], releaseDate: "", shortDescription: "", setType: "BOOSTER_PACK", productCodeAlt: "", msrpUsd: "", contentSummaryPt: "", contentSummaryEn: "", raritySummary: "", productNotes: "", sourceTitles: "", seasonId: "" };
-const emptySeasonForm = { id: "", code: "", name: "", startDate: "", endDate: "", notes: "" };
+const emptySeasonForm = { id: "", code: "", name: "", startDate: "", endDate: "", notes: "", legalSetCodes: [] as string[] };
 const emptyTaxonomyForm = { id: "", kind: "TRAIT" as "TRAIT" | "SOURCE_TITLE", name: "", description: "", coverImage: "", galleryImages: [] as string[], officialUrl: "" };
 const emptyRuleForm = { title: "", sourceType: "OFFICIAL_RULES", questionPt: "", answerPt: "", questionEn: "", answerEn: "", relatedKeyword: "", originalUrl: "", cardId: "" };
 const emptyTournamentForm = { id: "", name: "", organizer: "", country: "", city: "", format: "constructed", season: "", seasonId: "", sourceUrl: "", participantCount: "", roundCount: "", topCutSize: "", dateStart: "", dateEnd: "", tier: "SMALL_OFFICIAL", vodUrls: "" };
@@ -166,7 +168,7 @@ function mapSetToForm(set?: AdminSet) {
 
 function mapSeasonToForm(season?: any) {
   if (!season) return emptySeasonForm;
-  return { id: season.id, code: season.code || "", name: season.name || "", startDate: season.startDate ? new Date(season.startDate).toISOString().slice(0, 10) : "", endDate: season.endDate ? new Date(season.endDate).toISOString().slice(0, 10) : "", notes: season.notes || "" };
+  return { id: season.id, code: season.code || "", name: season.name || "", startDate: season.startDate ? new Date(season.startDate).toISOString().slice(0, 10) : "", endDate: season.endDate ? new Date(season.endDate).toISOString().slice(0, 10) : "", notes: season.notes || "", legalSetCodes: Array.isArray(season.legalSetCodes) ? season.legalSetCodes : [] };
 }
 
 function mapTaxonomyToForm(entry?: AdminTaxonomy) {
@@ -643,6 +645,7 @@ export default function AdminPage() {
         startDate: seasonForm.startDate ? new Date(`${seasonForm.startDate}T00:00:00.000Z`).toISOString() : null,
         endDate: seasonForm.endDate ? new Date(`${seasonForm.endDate}T00:00:00.000Z`).toISOString() : null,
         notes: seasonForm.notes.trim() || null,
+        legalSetCodes: seasonForm.legalSetCodes,
       };
       if (seasonForm.id) await api.updateSeason(seasonForm.id, payload); else await api.createSeason(payload);
       setSeasonForm(emptySeasonForm);
@@ -740,7 +743,7 @@ export default function AdminPage() {
 
   const deleteCard = async (card: AdminCard) => {
     if (!window.confirm(`Excluir ${card.code}?`)) return;
-    await api.deleteCard(card.id); await loadAll(); await loadAdminCards(); toast.success("Carta ocultada. O registro foi preservado.");
+    await api.deleteCard(card.id); await loadAll(); await loadAdminCards(); toast.success("Carta ocultada. Dá para restaurar pela Lixeira, no fim da aba Cartas.");
   };
 
   const openTournamentForm = (tournament?: any) => {
@@ -955,6 +958,7 @@ export default function AdminPage() {
 
                 <div className="overflow-x-auto border border-white/10"><table className="min-w-full text-sm"><thead className="bg-white/5 text-left uppercase tracking-[0.16em] text-slate-400"><tr><th className="px-4 py-3">Carta</th><th className="px-4 py-3">Tipo / status</th><th className="px-4 py-3">Coleção</th><th className="px-4 py-3">Stats</th><th className="px-4 py-3">Vínculos</th><th className="px-4 py-3 text-right">Ações</th></tr></thead><tbody>{cards.map((card) => <tr key={card.id} className="border-t border-white/10 align-top"><td className="px-4 py-4"><div className="flex items-start gap-3"><div className="h-16 w-12 overflow-hidden border border-white/10 bg-slate-950/60">{card.imageUrl ? <img loading="lazy" decoding="async" src={card.imageUrl} alt={card.namePt || card.nameEn} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[9px] uppercase tracking-[0.18em] text-slate-500">Sem arte</div>}</div><div><p className="text-xs uppercase tracking-[0.18em] text-slate-500">{card.code} · {card.rarity || "—"}</p><p className="mt-1 font-medium">{card.namePt || card.nameEn}</p><p className="text-xs text-slate-500">{card.sourceTitle || card.series || "sem mídia"}</p></div></div></td><td className="px-4 py-4"><Badge className="rounded-none border border-primary/40 bg-primary/10 text-primary">{cardTypeLabel(card.cardType)}</Badge><p className="mt-2 text-xs text-slate-500">{LEGALITY_OPTIONS.find((option) => option.value === card.legalityStatus)?.label || card.legalityStatus || "Legal"}</p></td><td className="px-4 py-4">{card.set?.code || "—"}</td><td className="px-4 py-4 text-xs text-slate-400">Lv {card.level ?? "-"} · Cost {card.cost ?? "-"} · AP {card.ap ?? "-"} · HP {card.hp ?? "-"}</td><td className="px-4 py-4 text-xs text-slate-400"><p>{card.linkText || "sem link"}</p><p className="mt-1">{card.pilotName ? `Piloto: ${card.pilotName}` : (card.traits || []).join(" · ") || "sem trait"}</p></td><td className="px-4 py-4"><div className="flex justify-end gap-2"><Button variant="outline" className="rounded-none" onClick={() => openCardModal(card)}><Pencil className="size-4" /></Button><Button variant="outline" className="rounded-none text-red-400 hover:text-red-300" onClick={() => deleteCard(card)}><Trash2 className="size-4" /></Button></div></td></tr>)}</tbody></table></div>
                 <nav aria-label="Paginação do catálogo" className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="outline" className="rounded-none" disabled={cardQuery.page <= 1} onClick={() => updateCardQuery({ page: cardQuery.page - 1 })}><ChevronLeft className="mr-1 size-4" />Anterior</Button><div className="flex flex-wrap items-center justify-center gap-1">{cardPageNumbers[0] > 1 ? <><Button type="button" variant="outline" className="h-8 min-w-8 rounded-none px-2 text-xs" onClick={() => updateCardQuery({ page: 1 })}>1</Button>{cardPageNumbers[0] > 2 ? <span className="px-1 text-xs text-slate-500">…</span> : null}</> : null}{cardPageNumbers.map((page) => <Button key={page} type="button" variant={page === cardQuery.page ? "default" : "outline"} aria-current={page === cardQuery.page ? "page" : undefined} className="h-8 min-w-8 rounded-none px-2 text-xs" onClick={() => updateCardQuery({ page })}>{page}</Button>)}{cardPageNumbers[cardPageNumbers.length - 1] < cardTotalPages ? <>{cardPageNumbers[cardPageNumbers.length - 1] < cardTotalPages - 1 ? <span className="px-1 text-xs text-slate-500">…</span> : null}<Button type="button" variant="outline" className="h-8 min-w-8 rounded-none px-2 text-xs" onClick={() => updateCardQuery({ page: cardTotalPages })}>{cardTotalPages}</Button></> : null}</div><Button type="button" variant="outline" className="rounded-none" disabled={cardQuery.page >= cardTotalPages || cardTotal === 0} onClick={() => updateCardQuery({ page: cardQuery.page + 1 })}>Próxima<ChevronRight className="ml-1 size-4" /></Button></nav>
+                <AdminCardTrashPanel onRestored={() => { loadAdminCards().catch(() => undefined); loadAll().catch(() => undefined); }} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -975,6 +979,7 @@ export default function AdminPage() {
                     <FieldBlock label="Fim (opcional)"><Input type="date" value={seasonForm.endDate} onChange={(e) => setSeasonForm((s) => ({ ...s, endDate: e.target.value }))} className="rounded-none" /></FieldBlock>
                   </div>
                   <Textarea value={seasonForm.notes} onChange={(e) => setSeasonForm((s) => ({ ...s, notes: e.target.value }))} placeholder="Notas (produtos incluídos, contexto de meta, etc.)" className="min-h-24 rounded-none" />
+                  <SeasonFormatPicker sets={sets} value={seasonForm.legalSetCodes} onChange={(legalSetCodes) => setSeasonForm((s) => ({ ...s, legalSetCodes }))} />
                   <div className="flex justify-end gap-3">
                     {seasonForm.id ? <Button variant="outline" className="rounded-none" onClick={() => setSeasonForm(emptySeasonForm)}>Cancelar edição</Button> : null}
                     <Button className="rounded-none bg-primary text-primary-foreground hover:bg-primary/90" onClick={saveSeason} disabled={saving}>{saving ? "Salvando…" : seasonForm.id ? "Salvar alterações" : "Criar temporada"}</Button>
