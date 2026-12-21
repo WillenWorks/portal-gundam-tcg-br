@@ -8,6 +8,7 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import { AdminSocialTab } from "@/components/admin/AdminSocialTab";
 import { AdminSupportersTab } from "@/components/admin/AdminSupportersTab";
+import { AdminPopupEditor } from "@/components/admin/AdminPopupEditor";
 import {
   ArrowRight,
   Share2,
@@ -1110,6 +1111,13 @@ export default function AdminDashboardPage() {
                 </div>
               </CardContent>
             </Card>
+
+            <AdminPopupEditor
+              value={siteConfig?.popup}
+              onChange={(popup) => setSiteConfig((prev: any) => ({ ...prev, popup }))}
+              onSave={handleSaveSiteConfig}
+              saving={savingConfig}
+            />
           </TabsContent>
 
           {/* ────────────────────────────────────────────────────────────────

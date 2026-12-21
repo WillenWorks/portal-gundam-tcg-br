@@ -10,6 +10,23 @@ export interface SiteAnnouncement {
   updatedAt?: string;
 }
 
+/** Popup de visão única (SitePopup.tsx): cada navegador vê uma vez por `id`. Trocar o `id` mostra de novo para todos. */
+export interface SitePopup {
+  active: boolean;
+  /** identifica a campanha; o navegador guarda os ids já vistos */
+  id: string;
+  /** selo curto acima do título, ex.: "Novidade · Beta" */
+  badge?: string;
+  title: string;
+  /** parágrafos separados por linha em branco */
+  message: string;
+  link?: string;
+  linkText?: string;
+  secondaryLink?: string;
+  secondaryLinkText?: string;
+  updatedAt?: string;
+}
+
 export interface SiteSeoConfig {
   metaTitleDefault: string;
   metaDescriptionDefault: string;
@@ -39,6 +56,7 @@ export interface SiteMetagameConfig {
 
 export interface SiteConfig {
   announcement: SiteAnnouncement;
+  popup: SitePopup;
   seo: SiteSeoConfig;
   monetization: SiteMonetizationConfig;
   metagame: SiteMetagameConfig;
@@ -52,6 +70,19 @@ const DEFAULT_CONFIG: SiteConfig = {
     type: "INFO",
     link: "/simulador",
     linkText: "Abrir Simulador",
+    updatedAt: new Date().toISOString(),
+  },
+  popup: {
+    active: true,
+    id: "ranqueada-beta-2026-12",
+    badge: "Novidade · Beta",
+    title: "A ranqueada abriu!",
+    message:
+      "O simulador agora tem fila ranqueada, em beta. Entre com a sua conta, escolha o deck e clique em \"Ranqueada (Fila Online)\": todo mundo começa com 1000 de rating, e os 100 melhores da temporada aparecem no ranking.\n\nPor ser beta, os números e as regras podem ser ajustados com o feedback de vocês. Achou um bug? Use o botão de inseto na mesa ou fale com a gente no Discord.",
+    link: "/simulador",
+    linkText: "Jogar a ranqueada",
+    secondaryLink: "/articles/ranqueada-no-simulador-beta",
+    secondaryLinkText: "Como funciona",
     updatedAt: new Date().toISOString(),
   },
   seo: {
@@ -107,6 +138,7 @@ export function getSiteConfig(): SiteConfig {
         ...DEFAULT_CONFIG,
         ...parsed,
         announcement: { ...DEFAULT_CONFIG.announcement, ...(parsed.announcement || {}) },
+        popup: { ...DEFAULT_CONFIG.popup, ...(parsed.popup || {}) },
         seo: { ...DEFAULT_CONFIG.seo, ...(parsed.seo || {}) },
         monetization: { ...DEFAULT_CONFIG.monetization, ...(parsed.monetization || {}) },
         metagame: { ...DEFAULT_CONFIG.metagame, ...(parsed.metagame || {}) },
@@ -127,6 +159,7 @@ export function updateSiteConfig(partial: Partial<SiteConfig>): SiteConfig {
     ...current,
     ...partial,
     announcement: partial.announcement ? { ...current.announcement, ...partial.announcement } : current.announcement,
+    popup: partial.popup ? { ...current.popup, ...partial.popup, updatedAt: new Date().toISOString() } : current.popup,
     seo: partial.seo ? { ...current.seo, ...partial.seo } : current.seo,
     monetization: partial.monetization ? { ...current.monetization, ...partial.monetization } : current.monetization,
     metagame: partial.metagame ? { ...current.metagame, ...partial.metagame } : current.metagame,

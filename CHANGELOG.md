@@ -11,7 +11,9 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
-_Nada ainda._
+- **Popup de novidade**: uma janela que cada navegador vê uma vez só, editável no Painel do admin. A primeira anuncia a ranqueada em beta.
+- **Ranqueada marcada como beta** no lobby da Arena e no ranking, com link para o artigo "como funciona".
+- **Post avulso da ranqueada** (tarefa `post-avulso-ranqueada` da Manutenção da VPS): artigo no site, carrossel com 2 stories e Reel no Instagram.
 
 ---
 
