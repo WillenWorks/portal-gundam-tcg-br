@@ -15,21 +15,28 @@ export function isNotFoundError(error: unknown): boolean {
 export const articleIsIndexable = (post: { status?: string | null; aiDraft?: boolean | null; instructorNote?: string | null }) =>
   post.status === "PUBLISHED" && (!post.aiDraft || Boolean(post.instructorNote?.trim()));
 
-/** Mínimo de torneios para o perfil de jogador entrar no Google. */
-export const PLAYER_MIN_TOURNAMENTS = 3;
+/** Perfil de jogador (/jogadores/:slug): fica sempre fora do Google (`noindex, follow`) e fora do sitemap.
+ *  A página é uma tabela montada com resultados coletados de terceiros (deckbuilder da Egman Events), sem texto próprio: o
+ *  AdSense recusou o site por "conteúdo de baixo valor" com ~1.500 perfis assim no sitemap (dez/2026), e as
+ *  políticas do Google tratam páginas geradas em escala a partir de dados alheios como conteúdo de pouco valor.
+ *  O perfil continua no ar para quem chega pelo link. Mantém a assinatura para o dia em que o perfil ganhar texto
+ *  próprio (ex.: bio escrita pelo jogador com conta no site). */
+export const playerIsIndexable = (_player: { results: ReadonlyArray<{ tournamentId: string }> }) => false;
 
-/** Perfil de jogador (/jogadores/:slug): entra no Google com histórico próprio, de pelo menos 3 torneios. Com 1 ou 2,
- *  a página só repete a linha da classificação que a página do torneio já mostra (o Search Console marcou ~3.500
- *  perfis assim como "rastreada, mas não indexada"). Fica no ar pelo link, com `noindex, follow`. */
-export const playerIsIndexable = (player: { results: ReadonlyArray<{ tournamentId: string }> }) =>
-  new Set(player.results.map((r) => r.tournamentId)).size >= PLAYER_MIN_TOURNAMENTS;
+/** Torneio (/torneios/:id): só entra no Google quando um artigo indexável do site cita a página — é a análise
+ *  própria (relatório, Boletim do Meta) que dá valor a ela. Sem isso, a página é só a classificação coletada da
+ *  fonte (mesmo motivo do perfil de jogador). Sem nenhum resultado, nunca. */
+export const tournamentIsIndexable = (t: { entryCount: number; citedByArticle: boolean }) => t.entryCount > 0 && t.citedByArticle;
 
-/** Lista de deck de torneio (/torneios/:id/lista/:entryId): só a do top 8 entra no Google. As outras abrem pelo link
- *  (`noindex, follow`): são muitas, quase iguais às do mesmo arquétipo, e o Google deixava de fora. */
+/** Ids de torneio citados num texto (link relativo ou absoluto para /torneios/:id, com ou sem /lista/...). */
+export function tournamentIdsCitedIn(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return [...new Set([...text.matchAll(/\/torneios\/([A-Za-z0-9_-]+)/g)].map((m) => m[1]))];
+}
+
+/** Lista de deck de torneio (/torneios/:id/lista/:entryId): só a do top 8, com cartas, de torneio indexável. As
+ *  outras abrem pelo link (`noindex, follow`): são muitas, quase iguais às do mesmo arquétipo, e sem a análise do
+ *  torneio são só dados coletados da fonte. */
 export const DECKLIST_INDEX_MAX_PLACEMENT = 8;
-export const decklistIsIndexable = (entry: { placement: number | null | undefined; cardCount: number }) =>
-  entry.cardCount > 0 && entry.placement != null && entry.placement >= 1 && entry.placement <= DECKLIST_INDEX_MAX_PLACEMENT;
-
-/** Torneio com menos resultados que isso fica fora do sitemap (a página segue indexável pelo link): tabela curta é
- *  página rala, e o sitemap passa a apontar ao Google só os torneios com conteúdo de verdade. */
-export const TOURNAMENT_SITEMAP_MIN_ENTRIES = 8;
+export const decklistIsIndexable = (entry: { placement: number | null | undefined; cardCount: number; tournamentIndexable: boolean }) =>
+  entry.tournamentIndexable && entry.cardCount > 0 && entry.placement != null && entry.placement >= 1 && entry.placement <= DECKLIST_INDEX_MAX_PLACEMENT;

@@ -66,6 +66,8 @@ const SEM_RASTRO_NO_TABULEIRO: string[] = [
   "GD06-002", "GD06-034", "GD06-006", "GD06-009",
   // W13b — "Choose 1 of your Unit tokens" sem token; "another (Alphacide)" (o efeito ganho é de fim de turno)
   "GD06-021", "GD06-051",
+  // W14a — "2 or more other (Southeast Asian Battlefront)" / "4 or more Command cards" / "damaged enemy Unit" / "(X-Rounder) Pilot"
+  "GD07-001", "GD07-005", "GD07-064", "GD07-072",
 ];
 
 describe(`【Deploy】 gerado — ${DEPLOY_CARDS.length} cartas, caminho do jogador`, () => {

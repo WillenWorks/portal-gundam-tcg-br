@@ -9,7 +9,7 @@ import { cardPath } from "../../src/lib/cardPath.ts";
 import { SITE_URL } from "../../src/lib/pageMetaRoutes.ts";
 import { DECK_MAIN_SIZE } from "../../src/lib/deck-legality.ts";
 import { ARTICLE_BYLINE, ARTICLE_BYLINE_PATH } from "../../src/lib/articleByline.ts";
-import { articleIsIndexable, decklistIsIndexable, playerIsIndexable } from "../../src/lib/seoRules.ts";
+import { articleIsIndexable, decklistIsIndexable, playerIsIndexable, tournamentIsIndexable } from "../../src/lib/seoRules.ts";
 import { onPublicContentChanged } from "../seoRefresh.ts";
 import { createPageCache, DEFAULT_OG_IMAGE, renderHtml, resolveHtmlPage, type BodyLoader, type BodyResult, type DetailLoaders, type PageCacheState, type PreloadImage } from "../htmlMeta.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
@@ -214,12 +214,13 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
         },
       });
       if (!t) return null;
+      const citedByArticle = t.entries.length > 0 && (await tournamentCitedByArticle(prisma, t.id));
       const description = `Resultados de ${t.name}${t.city ? `, em ${t.city}` : ""}${t.dateStart ? ` (${dayPt(t.dateStart)})` : ""}: classificação, pódio e decks${t.participantCount ? ` de ${t.participantCount} jogadores` : ""}.`;
       return {
         title: t.name,
         description,
-        // torneio cadastrado sem nenhum resultado ainda: a página existe, mas não tem o que mostrar ao Google
-        noindex: t.entries.length === 0,
+        // só com análise própria (artigo do site que cita o torneio); sem resultado, nunca (src/lib/seoRules.ts)
+        noindex: !tournamentIsIndexable({ entryCount: t.entries.length, citedByArticle }),
         jsonLd: tournamentEventJsonLd(t, description),
         body: tournamentBody({
           id: t.id, name: t.name, date: dayPt(t.dateStart) || undefined, place: placeOf(t), organizer: t.organizer, format: t.format,
@@ -229,6 +230,18 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
       };
     },
   };
+}
+
+/** Algum artigo indexável do site cita a página do torneio (link para /torneios/:id no texto ou na nota do instrutor)? */
+export async function tournamentCitedByArticle(prisma: PrismaClient, tournamentId: string): Promise<boolean> {
+  const needle = `/torneios/${tournamentId}`;
+  const posts = await prisma.post.findMany({
+    where: { status: "PUBLISHED", OR: [{ contentMd: { contains: needle } }, { instructorNote: { contains: needle } }] },
+    select: { status: true, aiDraft: true, instructorNote: true, contentMd: true },
+  });
+  // `contains` também casaria /torneios/<id>xyz: confere o id inteiro
+  const exact = new RegExp(`/torneios/${tournamentId.replace(/[^A-Za-z0-9_-]/g, "")}(?![A-Za-z0-9_-])`);
+  return posts.some((p) => articleIsIndexable(p) && (exact.test(p.contentMd) || exact.test(p.instructorNote ?? "")));
 }
 
 type TournamentForEvent = { id: string; name: string; organizer: string | null; city: string | null; country: string | null; dateStart: Date | null; dateEnd: Date | null };
@@ -325,11 +338,12 @@ async function decklistPage(prisma: PrismaClient, tournamentId: string, entryId:
     .sort((a, b) => a.card.code.localeCompare(b.card.code));
   const t = entry.tournament;
   const date = dayPt(t.dateStart) || undefined;
+  const tournamentIndexable = await tournamentCitedByArticle(prisma, t.id);
   return {
     title: `Lista de ${entry.playerName} — ${t.name}`,
     description: `Deck${entry.archetype ? ` ${entry.archetype}` : ""} usado por ${entry.playerName} em ${t.name}${entry.placement ? ` (${entry.placement}º lugar)` : ""}: lista completa de cartas.`,
-    // só a lista do top 8 entra no Google; sem lista cadastrada, a página só repetiria a linha da classificação
-    noindex: !decklistIsIndexable({ placement: entry.placement, cardCount: items.length }),
+    // só a lista do top 8 de torneio indexável; sem lista cadastrada, a página só repetiria a linha da classificação
+    noindex: !decklistIsIndexable({ placement: entry.placement, cardCount: items.length, tournamentIndexable }),
     body: decklistBody({
       tournament: { id: t.id, name: t.name, date }, playerName: entry.playerName, placement: entry.placement,
       wins: entry.wins, losses: entry.losses, draws: entry.draws, archetype: entry.archetype,

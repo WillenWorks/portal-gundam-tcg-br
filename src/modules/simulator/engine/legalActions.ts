@@ -5,7 +5,7 @@ import { commandCostUnpayable,
   commandMissingRequiredTarget, commandHasNoAvailableMode, computeLegalTargets, costRestsSecondaryTarget, costTargetShortfall, exileCostShortfall, resolveTargetCount, specNeedsNamedTarget, trashExileChoice } from "./effectSpec";
 import { findTriggerSpecs, specOncePerTurnMarker } from "./dispatcher";
 import { findCard } from "./events";
-import { attackIneligibilityReason, attackTargetError, canActivateBlocker } from "./combat";
+import { attackIneligibilityReason, attackTargetError, canActivateBlocker, damagedBlockerBarred } from "./combat";
 import { canPayLevel } from "./deploy";
 import { costRestsSelf, specResourceCost } from "./costs";
 import { applyPlayerAction, type PlayerAction } from "./actions";
@@ -517,6 +517,7 @@ function combatCandidates(state: GameState, seat: PlayerId, specs: EffectSpec[],
         if (unit.rested) continue;
         if (!hasKeyword(unit, "Blocker", state)) continue;
         if (hasKeyword(unit, "CannotActivateBlocker", state)) continue;
+        if (damagedBlockerBarred(state, unit)) continue;
         out.push({ kind: "activateBlocker", blockerId: unit.instanceId });
       }
     }

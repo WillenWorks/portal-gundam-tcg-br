@@ -54,7 +54,7 @@ export function planTraitFix(current, official) {
 
 async function loadOfficialTraits() {
   const raw = JSON.parse(await readFile(fileURLToPath(new URL("../data/gcg-official-cards.json", import.meta.url)), "utf8"));
-  return new Map((raw.cards ?? []).map((card) => [card.code, card.traits ?? []]));
+  return new Map((raw.cards ?? []).filter((card) => !card.preview).map((card) => [card.code, card.traits ?? []]));
 }
 
 async function main() {

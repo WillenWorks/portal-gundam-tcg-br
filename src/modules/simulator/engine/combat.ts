@@ -281,6 +281,7 @@ export function activateBlocker(state: GameState, blockerId: string): GameState 
   if (!hasKeyword(blocker, "Blocker", state)) throw new Error("Essa Unit não tem <Blocker>");
   // W7 — GD05-127 "It can't activate <Blocker> during this turn" (restrição concedida, como `CannotTargetPlayer`)
   if (hasKeyword(blocker, "CannotActivateBlocker", state)) throw new Error("Essa Unit não pode ativar <Blocker> neste turno");
+  if (damagedBlockerBarred(state, blocker)) throw new Error("Units danificadas não podem ativar <Blocker> contra esta Unit");
 
   const events: GameEvent[] = [
     { type: "REST_CARD", instanceId: blockerId },
@@ -288,6 +289,16 @@ export function activateBlocker(state: GameState, blockerId: string): GameState 
     { type: "COMBAT_STEP_CHANGE", step: "action" },
   ];
   return applyEvents(state, events);
+}
+
+/**
+ * W14a — GD07-039 00 Gundam 【When Linked】 concede às suas (CB) Units, no turno: "■Damaged enemy Units can't activate
+ * <Blocker> while this Unit is attacking." (keyword sintética `DamagedCannotBlock` no atacante).
+ */
+export function damagedBlockerBarred(state: GameState, blocker: CardInstance): boolean {
+  const combat = state.combat;
+  if (!combat || blocker.damage <= 0) return false;
+  return hasKeyword(findCard(state, combat.attackerId), "DamagedCannotBlock", state);
 }
 
 /** Jogador em espera decide não bloquear — combate segue pro Action Step sem mudar o alvo. */
@@ -422,6 +433,8 @@ function innateProtectsFrom(unit: CardInstance, opponent: CardInstance, state: G
   if (!innate) return false;
   if (innate.duringYourTurnOnly && unit.owner !== state.activePlayer) return false;
   if (innate.requiresOwnKeyword && !hasKeyword(unit, innate.requiresOwnKeyword, state)) return false;
+  if (innate.requiresOwnTrait && !hasTrait(unit, innate.requiresOwnTrait, state)) return false;
+  if (innate.attackerHasKeyword && !hasKeyword(opponent, innate.attackerHasKeyword, state)) return false;
   if (innate.boardCondition && !isBoardConditionMet(state, unit.owner, innate.boardCondition, unit.instanceId)) return false;
   if (innate.unconditional) return true;
   const opponentAp = effectiveAp(opponent, state);

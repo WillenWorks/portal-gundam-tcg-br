@@ -594,6 +594,18 @@
       "description": "O oponente tem uma Unit com o trait em jogo.",
       "since": "GD04-071"
     },
+    "topOfDeckUnitHasAnyTrait:<n>:<value>": {
+      "description": "Alguma das N cartas do topo do deck do controller é carta de UNIT com um dos traits (lista separada por vírgula) — lido antes do mill.",
+      "since": "GD07-062 (W14a)"
+    },
+    "enemyDamagedUnitInPlay": {
+      "description": "O oponente tem uma Unit danificada (dano > 0) em jogo.",
+      "since": "GD07-064 (W14a)"
+    },
+    "controllerAttackingUnitNameContains:<value>": {
+      "description": "Há combate e a Unit atacante é do controller, está em jogo e tem o trecho no nome.",
+      "since": "GD07-122 (W14a)"
+    },
     "controllerActiveResourceCountAtLeast:<n>": {
       "description": "O controller tem N+ Recursos ativos (pra pagar ① opcional).",
       "since": "GD04-074"
@@ -780,6 +792,10 @@
     "battlingFriendlyHasKeyword:<value>": {
       "description": "O candidato é um dos 2 lados do combate ATUAL, e o outro lado é uma Unit amiga do controller com a keyword dada.",
       "since": "GD02-118 Heart Set on Revenge (Sprint 2 Lote 10)"
+    },
+    "battlingEnemyHasKeyword:<value>": {
+      "description": "O candidato é um dos 2 lados do combate ATUAL e o outro lado é uma Unit inimiga dele com a keyword dada.",
+      "since": "GD07-111 (W14a)"
     },
     "notSelfUnit": {
       "description": "Exclui a Unit da fonte (a pareada, quando a fonte é Pilot) — 'other Unit' em texto de Pilot.",

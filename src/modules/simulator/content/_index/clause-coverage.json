@@ -23494,6 +23494,1151 @@
           ]
         }
       ]
+    },
+    "GD07": {
+      "counts": {
+        "vanilla": 11,
+        "full": 37,
+        "partial": 4,
+        "missing": 0,
+        "withErrors": 0
+      },
+      "cards": [
+        {
+          "code": "GD07-001",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Repair"
+              ],
+              "text": "<Repair 2>"
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-001-Deploy"
+              ],
+              "text": "【Deploy】If you have 2 or more other (Southeast Asian Battlefront) Units in play, you may choose 1 enemy Unit that is Lv.4 or lower. Return it to its owner's hand."
+            }
+          ]
+        },
+        {
+          "code": "GD07-005",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-005-Deploy"
+              ],
+              "text": "【Deploy】If there are 4 or more Command cards in your trash, draw 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-006",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Repair"
+              ],
+              "text": "<Repair 2>"
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "staticAbilities"
+              ],
+              "text": "While you have a (Mafty) Link Unit in play, this Unit gets AP+2."
+            }
+          ]
+        },
+        {
+          "code": "GD07-007",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "onSelfHeal"
+              ],
+              "text": "【During Pair】【Once per Turn】During your turn, when this Unit recovers HP, draw 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-009",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Blocker"
+              ],
+              "text": "<Blocker>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-010",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Blocker"
+              ],
+              "text": "<Blocker>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-015",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Repair"
+              ],
+              "text": "<Repair 2>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-019",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "When Paired"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-019-WhenPaired"
+              ],
+              "text": "【When Paired·(Southeast Asian Battlefront) Pilot】This Unit gains <Breach 3> during this turn."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-019-Deploy"
+              ],
+              "text": "【Deploy】Choose 1 of your Units. It gains the following effect during this turn:\n■This Unit may choose an active enemy Unit whose Lv. is equal to or lower than this Unit as its attack target."
+            }
+          ]
+        },
+        {
+          "code": "GD07-020",
+          "status": "partial",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "When Paired"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-020-WhenPaired"
+              ],
+              "text": "【When Paired】【Once per Turn】Place 1 EX Resource. Then, reduce the next battle damage this Unit receives this turn by 2."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Activate·Main"
+              ],
+              "by": "deferred",
+              "refs": [
+                "engine:move-paired-pilot"
+              ],
+              "text": "【During Link】【Activate·Main】【Once per Turn】①:Pair the Pilot paired with this Unit with one of your (AGE System) Units without \"Gundam AGE-3 Normal\" in its card name."
+            }
+          ]
+        },
+        {
+          "code": "GD07-023",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "spec",
+              "refs": [
+                "GD07-023-EndOfTurn",
+                "GD07-023-Then"
+              ],
+              "text": "At the end of your turn, if a Pilot is not paired with this Unit, you may choose 1 Pilot card with \"Flit Asuno\" in its card name from your trash. Pair it with this Unit. If you do, discard 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-026",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-026-Deploy"
+              ],
+              "text": "【Deploy】Choose 1 of your (Neo Zeon) Units. It gains <Breach 1> during this turn."
+            }
+          ]
+        },
+        {
+          "code": "GD07-028",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "forcedAttackTarget"
+              ],
+              "text": "Enemy Units choose this rested Unit as their attack target if possible when attacking."
+            }
+          ]
+        },
+        {
+          "code": "GD07-031",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-031-Deploy"
+              ],
+              "text": "【Deploy】Look at the top 2 cards of your deck and return 1 to the top and 1 to the bottom."
+            }
+          ]
+        },
+        {
+          "code": "GD07-032",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": []
+        },
+        {
+          "code": "GD07-033",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "innateDamageProtection"
+              ],
+              "text": "During your turn, this Unit can't receive battle damage from enemy Units with <Blocker> that are Lv.4 or lower."
+            }
+          ]
+        },
+        {
+          "code": "GD07-038",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-038-Deploy"
+              ],
+              "text": "【Deploy】Look at the top card of your deck. If it is an (MF)/(Special Move) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Activate·Main"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-038-ActivateMain"
+              ],
+              "text": "【Activate·Main】【Once per Turn】Exile 1 (MF) Unit card in your trash from the game:During this turn, this Unit may choose an active enemy Unit that is Lv.4 or lower as its attack target."
+            }
+          ]
+        },
+        {
+          "code": "GD07-039",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Attack"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-039-Attack"
+              ],
+              "text": "【Attack】Choose 1 enemy Unit. Deal 1 damage to it."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Linked"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-039-WhenLinked"
+              ],
+              "text": "【When Linked】All your (CB) Units gain the following effect during this turn:\n■Damaged enemy Units can't activate <Blocker> while this Unit is attacking."
+            }
+          ]
+        },
+        {
+          "code": "GD07-042",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Breach"
+              ],
+              "text": "<Breach 3>"
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Paired"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-042-WhenPaired"
+              ],
+              "text": "【When Paired】If there is an enemy player with 3 or less Shields, choose 1 to 2 enemy Units with 5 or less AP. Deal 2 damage to them."
+            }
+          ]
+        },
+        {
+          "code": "GD07-046",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Activate·Main"
+              ],
+              "by": "keyword",
+              "refs": [
+                "Support"
+              ],
+              "text": "【Activate·Main】<Support 2>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-048",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": []
+        },
+        {
+          "code": "GD07-051",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": []
+        },
+        {
+          "code": "GD07-052",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "First Strike"
+              ],
+              "text": "<First Strike>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-058",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "staticAbilities"
+              ],
+              "text": "While your opponent has an EX Resource, this Unit gains <First Strike>."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Paired"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-058-WhenPaired"
+              ],
+              "text": "【When Paired】This Unit gains <Breach 3> during this turn. Then, choose 1 enemy player. That player places 1 EX Resource."
+            }
+          ]
+        },
+        {
+          "code": "GD07-061",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Attack"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-061-Attack"
+              ],
+              "text": "【Attack】【Once per Turn】You may choose 1 (Vagan) card from your trash. Exile it from the game. If you do, choose 1 of your rested Resources. Set it as active."
+            }
+          ]
+        },
+        {
+          "code": "GD07-062",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Attack"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-062-Attack"
+              ],
+              "text": "【Attack】Place the top card of your deck into your trash. If you place a (Zeon) Unit card with this effect, this Unit gets AP+1 during this turn."
+            }
+          ]
+        },
+        {
+          "code": "GD07-063",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Destroyed"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-063-Destroyed"
+              ],
+              "text": "【During Pair】【Destroyed】All players draw 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-064",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-064-Deploy"
+              ],
+              "text": "【Deploy】If a damaged enemy Unit is in play, choose 1 of your (CB) Units. Reduce the next battle damage it receives this turn by 2."
+            }
+          ]
+        },
+        {
+          "code": "GD07-066",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Blocker"
+              ],
+              "text": "<Blocker>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-072",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-072-Deploy"
+              ],
+              "text": "【Deploy】If you have an (X-Rounder) Pilot in play, draw 1. If you do, discard 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-073",
+          "status": "partial",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "deferred",
+              "refs": [
+                "engine:variable-play-cost-by-exile"
+              ],
+              "text": "When playing this card from your hand, you may exile 1 to 5 Command cards in your trash from the game. If you do, play this card with Lv.-1 and cost-1 for each card exiled."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-073-Deploy"
+              ],
+              "text": "【Deploy】Choose 1 white Command card from your trash. Add it to your hand."
+            }
+          ]
+        },
+        {
+          "code": "GD07-074",
+          "status": "partial",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "staticAbilities"
+              ],
+              "text": "When you activate a (Shuffle Alliance) Command's 【Main】/【Action】, this Unit gains <Suppression> during this turn."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Attack"
+              ],
+              "by": "deferred",
+              "refs": [
+                "engine:activate-command-from-trash"
+              ],
+              "text": "【Attack】You may choose 1 (Special Move) Command card from your trash. Activate its 【Main】/【Action】. After its activation, exile that card in the trash from the game."
+            }
+          ]
+        },
+        {
+          "code": "GD07-079",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "staticAbilities"
+              ],
+              "text": "While there are 4 or more Command cards in your trash, this Unit gains <Blocker>."
+            }
+          ]
+        },
+        {
+          "code": "GD07-086",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Destroyed"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-086-Destroyed"
+              ],
+              "text": "【Destroyed】Draw 1. Then, discard 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-087",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "staticAbilities"
+              ],
+              "text": "While there is an (MF) Unit card in your trash, this Unit gains <Blocker>."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Attack"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-087-Attack"
+              ],
+              "text": "【Attack】This Unit gets AP-4 during this turn."
+            }
+          ]
+        },
+        {
+          "code": "GD07-089",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Blocker"
+              ],
+              "text": "<Blocker>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-091",
+          "status": "vanilla",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [],
+              "by": "keyword",
+              "refs": [
+                "Blocker"
+              ],
+              "text": "<Blocker>"
+            }
+          ]
+        },
+        {
+          "code": "GD07-093",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-093-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "spec",
+              "refs": [
+                "GD07-093-DestroyedEnemy"
+              ],
+              "text": "【Once per Turn】During your turn, when this Unit destroys an enemy Unit with battle damage, choose 1 of your (A-Laws) Units. It recovers 2 HP."
+            }
+          ]
+        },
+        {
+          "code": "GD07-094",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-094-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Paired"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-094-WhenPaired"
+              ],
+              "text": "【When Paired】If you have 2 or more other (Southeast Asian Battlefront) Units in play, draw 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-096",
+          "status": "partial",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-096-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Linked"
+              ],
+              "by": "deferred",
+              "refs": [
+                "engine:aguarda-texto-oficial-em-ingles"
+              ],
+              "text": "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units."
+            }
+          ]
+        },
+        {
+          "code": "GD07-097",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-097-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "innateDamageProtection"
+              ],
+              "text": "During your turn, while this Unit is (Southeast Asian Battlefront), it can't receive battle damage from enemy Units that are Lv.3 or lower."
+            }
+          ]
+        },
+        {
+          "code": "GD07-099",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-099-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "structured",
+              "refs": [
+                "staticAbilities"
+              ],
+              "text": "While this Unit is (MF), it gains <Breach 1>."
+            }
+          ]
+        },
+        {
+          "code": "GD07-101",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-101-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Linked"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-101-WhenLinked"
+              ],
+              "text": "【When Linked】If this Unit is damaged, draw 1."
+            }
+          ]
+        },
+        {
+          "code": "GD07-103",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-103-Burst"
+              ],
+              "text": "【Burst】Add this card to your hand."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "When Paired"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-103-WhenPaired"
+              ],
+              "text": "【When Paired】Place the top card of your deck into your trash. If you place a (Zeon) card with this effect, this Unit gets AP+1 during this turn."
+            }
+          ]
+        },
+        {
+          "code": "GD07-108",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Main"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-108-Main"
+              ],
+              "text": "【Main】Choose 1 rested enemy Unit. Deal 1 damage to it. If you have 3 or more Units in play, deal 2 damage instead."
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "pilotMode",
+              "refs": [
+                "Karen Joshua"
+              ],
+              "text": "【Pilot】[Karen Joshua]"
+            }
+          ]
+        },
+        {
+          "code": "GD07-111",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-111-Burst"
+              ],
+              "text": "【Burst】Choose 1 enemy Unit with <Blocker>. Deal 2 damage to it."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Action"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-111-Action"
+              ],
+              "text": "【Action】Choose 1 of your Units battling an enemy Unit with <Blocker>. It gains <First Strike> during this battle."
+            }
+          ]
+        },
+        {
+          "code": "GD07-117",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Main",
+                "Action"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-117-Main",
+                "GD07-117-Action"
+              ],
+              "text": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash."
+            }
+          ]
+        },
+        {
+          "code": "GD07-119",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Main"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-119-Main",
+                "GD07-119-Then"
+              ],
+              "text": "【Main】Choose 1 of your Units. Destroy it. If you do, choose 1 enemy player. That player chooses 1 of their Units. Destroy it."
+            }
+          ]
+        },
+        {
+          "code": "GD07-121",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Action"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-121-Action"
+              ],
+              "text": "【Action】Choose 1 friendly Unit. During this battle, reduce damage it receives by 2. If it is a (CB) Link Unit, reduce it by 3 instead."
+            }
+          ]
+        },
+        {
+          "code": "GD07-122",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-122-Burst"
+              ],
+              "text": "【Burst】Activate this card's 【Main】."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Main",
+                "Action"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-122-Main",
+                "GD07-122-Action",
+                "GD07-122-Then"
+              ],
+              "text": "【Main】/【Action】Choose 1 enemy Unit. It gets AP-3 during this turn. Then, if you have an attacking (MF) Unit with \"Burning Gundam\" in its card name in play, choose 1 enemy Unit with 0 AP. Destroy it."
+            }
+          ]
+        },
+        {
+          "code": "GD07-125",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Main",
+                "Action"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-125-Main",
+                "GD07-125-Action"
+              ],
+              "text": "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck."
+            }
+          ]
+        },
+        {
+          "code": "GD07-127",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-127-Burst"
+              ],
+              "text": "【Burst】Deploy this card."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-127-Deploy"
+              ],
+              "text": "【Deploy】Add 1 of your Shields to your hand."
+            },
+            {
+              "i": 2,
+              "triggers": [],
+              "by": "spec",
+              "refs": [
+                "GD07-127-AllyDestroyedEnemy"
+              ],
+              "text": "【Once per Turn】During your turn, when a friendly (Southeast Asian Battlefront) Unit destroys an enemy Unit with battle damage, that friendly Unit may recover 1 HP."
+            }
+          ]
+        },
+        {
+          "code": "GD07-130",
+          "status": "full",
+          "errors": [],
+          "clauses": [
+            {
+              "i": 0,
+              "triggers": [
+                "Burst"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-130-Burst"
+              ],
+              "text": "【Burst】Deploy this card."
+            },
+            {
+              "i": 1,
+              "triggers": [
+                "Deploy"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-130-Deploy"
+              ],
+              "text": "【Deploy】Add 1 of your Shields to your hand."
+            },
+            {
+              "i": 2,
+              "triggers": [
+                "Activate·Main"
+              ],
+              "by": "spec",
+              "refs": [
+                "GD07-130-ActivateMain"
+              ],
+              "text": "【Activate·Main】【Once per Turn】Rest this Base:If you have activated a (Special Move) Command's 【Main】/【Action】 during this turn, choose 1 of your rested Resources. Set it as active."
+            }
+          ]
+        }
+      ]
     }
   }
 }

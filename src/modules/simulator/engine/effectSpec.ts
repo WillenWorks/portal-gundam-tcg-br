@@ -154,7 +154,12 @@ export type AmountFrom =
   /** GD03-033 — "for each 4 AP this Unit has" (AP efetivo da fonte / div, arredondado pra baixo) */
   | { kind: "selfApDiv"; div: number }
   /** GD03-071 — "For each (AEUG) Unit card in your trash" */
-  | { kind: "controllerTrashCount"; filter: CardDefFilter }
+  | {
+      kind: "controllerTrashCount";
+      filter: CardDefFilter;
+      /** W14a — GD07-117 "for every 4 (MF) Unit cards in your trash" (contagem / div, arredondada pra baixo) */
+      div?: number;
+    }
   /** GD03-107 — "equal to the number of friendly Unit tokens in play" */
   | { kind: "friendlyUnitTokenCount" }
   /**
@@ -181,7 +186,8 @@ function resolveAmount(call: { amount: number; amountFrom?: AmountFrom }, ctx: E
     return call.amount * Math.floor(effectiveAp(source, ctx.state) / from.div);
   }
   if (from.kind === "controllerTrashCount") {
-    return call.amount * ctx.state.players[ctx.controller].trash.filter((c) => matchesCardDefFilter(trashCardDef(ctx.state, c), from.filter)).length;
+    const count = ctx.state.players[ctx.controller].trash.filter((c) => matchesCardDefFilter(trashCardDef(ctx.state, c), from.filter)).length;
+    return call.amount * (from.div ? Math.floor(count / from.div) : count);
   }
   if (from.kind === "reactionAmount") return call.amount * Number(ctx.targets.reactionAmount?.[0] ?? 0);
   if (from.kind === "enemyRestedUnitCount") {
