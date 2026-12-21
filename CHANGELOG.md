@@ -15,6 +15,32 @@ _Nada ainda._
 
 ---
 
+## [2.4.0] — 2026-12-21
+
+**Ranqueada e formato por temporada**: o simulador ganha fila ranqueada com ranking, e o site passa
+a ter formato por temporada, com as coleções legais escolhidas pela equipe.
+
+### Simulador
+- **Ranqueada**: fila própria na Arena, só para quem tem conta, com rating Elo que começa em 1000 e muda mais rápido nas 10 primeiras partidas. A cada temporada nova, todo mundo é puxado para perto de 1000 e o ranking anterior fica arquivado. Ranking público em `/ranking`.
+- **Fila casual e ranqueada separadas**: quem está numa fila só encontra quem está na mesma.
+- **Status das cartas mais honesto**: carta com uma parte ainda não implementada ou aproximada aparece como **"Apta\*"**, e a página da carta mostra o que muda no simulador.
+
+### Formato por temporada
+- Cada temporada pode ter a sua lista de **coleções legais**. Sem lista, tudo continua legal; por enquanto nada mudou.
+- O deckbuilder avisa quando o deck tem carta fora do formato. A ranqueada recusa esse deck, e o organizador de evento pode exigir o formato atual no check-in.
+
+### Estatísticas
+- **Fonte dos dados** no Stats: torneios reportados, eventos rodados no site, ou os dois.
+- **Vitória contra cada arquétipo** na página da carta, a partir dos eventos rodados no site.
+
+### Admin
+- **Lixeira de cartas**: carta ou impressão ocultada pode ser restaurada.
+
+### Interno
+- CI mais rápido: as verificações rodam em paralelo, e o fuzz do motor só roda em PR que mexe no motor ou nas cartas (em push para `dev`/`main` roda sempre).
+
+---
+
 ## [2.3.0] — 2026-12-21
 
 **Blazing Fist à vista, Zero System e a comunidade em volta** — o simulador fecha todos os sets

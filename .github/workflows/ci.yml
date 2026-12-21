@@ -56,9 +56,11 @@ jobs:
             --script --exit-code \
             || { echo "::error::O schema.prisma tem mudanças sem migration em prisma/migrations (o diff acima mostra o SQL que falta)."; exit 1; }
 
-  checks:
+  # As verificações rodam em jobs paralelos (antes era um job só, ~15 min em fila: fuzz ~8 min + testes ~4 min).
+  # O job `checks` no fim junta todos: é o nome exigido pela proteção de branch da dev e da main.
+  qualidade:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -84,8 +86,46 @@ jobs:
       - name: Dependências de produção sem vulnerabilidade alta
         run: corepack pnpm audit --prod --audit-level high
 
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: corepack pnpm exec prisma generate
+
       - name: Unit tests
         run: corepack pnpm test
+
+  build-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: corepack pnpm exec prisma generate
 
       - name: Build
         run: corepack pnpm run build
@@ -104,7 +144,49 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  motor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # o PR precisa da base para saber quais arquivos mudaram
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: corepack pnpm exec prisma generate
+
+      # Fuzz (~8 min) só quando pode mudar alguma coisa: PR que mexe no motor, nas cartas, no bot, na legalidade de deck, nos scripts do
+      # motor ou nas dependências. Em push (dev/main, inclusive o merge que dispara o deploy) roda sempre.
+      - name: O fuzz precisa rodar?
+        id: fuzz
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "push: fuzz sempre roda"; exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "$changed"
+          if echo "$changed" | grep -Eq '^(src/modules/simulator/|src/lib/deck-legality|services/sim-bot/|data/|scripts/gundam-|package\.json$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "nenhum arquivo do motor mudou: fuzz pulado"
+          fi
+
       - name: Fuzz (regressão do motor — ~4500 partidas repartidas entre ST01-08, GD01 e os decks meta GD02)
+        if: steps.fuzz.outputs.run == 'true'
         run: corepack pnpm run gundam:fuzz -- --totalGames=4500
 
       - name: Golden-master (docs/44 §4.3 — hash do estado final por par; PR que muda regra sem --update falha aqui)
@@ -112,3 +194,18 @@ jobs:
 
       - name: Cobertura de efeitos (docs/48 — falha se carta sem EffectSpec nem deferimento)
         run: corepack pnpm run catalog:coverage:gate
+
+  # Nome exigido pela proteção de branch (dev e main): só fica verde se todos os jobs acima ficaram.
+  checks:
+    runs-on: ubuntu-latest
+    needs: [qualidade, testes, build-e2e, motor]
+    if: always()
+    steps:
+      - name: Todas as verificações passaram
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "resultados: $RESULTADOS"
+          for r in $RESULTADOS; do
+            if [ "$r" != "success" ]; then echo "::error::alguma verificação não passou ($r)"; exit 1; fi
+          done
