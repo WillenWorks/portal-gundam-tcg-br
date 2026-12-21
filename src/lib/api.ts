@@ -464,6 +464,17 @@ export interface WeeklyTrendsResponse {
 }
 
 // Fase 3 -- Matriz de Confrontos (SCAFFOLD, ver §2.4).
+/** Taxa de vitória de uma carta contra um arquétipo adversário (só eventos rodados no site). */
+export interface CardOpponentArchetypeRow {
+  archetype: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  matches: number;
+  /** null abaixo de 3 partidas */
+  winRate: number | null;
+}
+
 export interface MatchupCell {
   archetypeA: string;
   archetypeB: string;
@@ -1650,7 +1661,7 @@ export const api = {
     request<any>(`/cards/${encodeURIComponent(printId)}?print=${encodeURIComponent(printId)}`, undefined, { ttlMs: 30_000 }),
   getCardRelations: (id: string) => request<{ outgoing: any[]; incoming: any[] }>(`/cards/${id}/relations`, undefined, { ttlMs: 20_000 }),
   getCardStats: (id: string) =>
-    request<{ cardModelId: string; hasEnoughData: boolean; deckAppearances: number; totalDecks: number; usageRate: number | null; wins: number; losses: number; draws: number; totalMatches: number; winRate: number | null }>(`/cards/${id}/stats`, undefined, { ttlMs: 60_000 }),
+    request<{ cardModelId: string; hasEnoughData: boolean; deckAppearances: number; totalDecks: number; usageRate: number | null; wins: number; losses: number; draws: number; totalMatches: number; winRate: number | null; byOpponent?: CardOpponentArchetypeRow[]; byOpponentMatches?: number }>(`/cards/${id}/stats`, undefined, { ttlMs: 60_000 }),
   // Metagame sourced só de decks travados em evento (DeckSnapshot) -- nunca de decks
   // públicos. seasonId: "current" (default), "all", ou o id de uma season específica.
   // color/trait/series: deck elegível = tem >=1 carta batendo o filtro (mesmo critério
