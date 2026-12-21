@@ -1419,3 +1419,41 @@ model PilotReport {
   @@index([itemType, itemKey, mode, season])
   @@index([tipStatus, createdAt])
 }
+
+/// Ranqueada do simulador (server/rankedRating.ts): Elo por conta e temporada (Season.code, ou "ABERTA" sem
+/// temporada atual). Reset parcial: a 1ª partida numa temporada nova parte de 1000 + (último rating − 1000) / 2.
+model PlayerRating {
+  id         String   @id @default(cuid())
+  userId     String
+  seasonCode String
+  rating     Int      @default(1000)
+  peak       Int      @default(1000)
+  games      Int      @default(0)
+  wins       Int      @default(0)
+  losses     Int      @default(0)
+  draws      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, seasonCode])
+  @@index([seasonCode, rating])
+}
+
+/// Uma linha por partida ranqueada já contada no rating (chave = id da partida, deixa a contagem idempotente).
+model RankedMatchResult {
+  matchId       String   @id
+  seasonCode    String
+  playerAId     String
+  playerBId     String
+  /// "A" | "B" | "DRAW"
+  winner        String
+  ratingABefore Int
+  ratingBBefore Int
+  deltaA        Int
+  deltaB        Int
+  createdAt     DateTime @default(now())
+
+  @@index([seasonCode, createdAt])
+  @@index([playerAId])
+  @@index([playerBId])
+}

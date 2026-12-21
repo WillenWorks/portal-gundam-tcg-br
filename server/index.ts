@@ -157,6 +157,7 @@ import { registerArticleAdminRoutes } from "./routes/articleAdminRoutes.ts";
 import { attachSocialSocket } from "./socialSocket.ts";
 import { createMailer, registerAuthEmailRoutes, sendVerificationEmail, validatePasswordRequirements } from "./authEmailService.ts";
 import { recaptchaVerifier } from "./recaptchaService.ts";
+import { applyRankedResult, OPEN_SEASON, PROVISIONAL_GAMES, seasonStartRating } from "./rankedRating.ts";
 import { captureServerError, initServerErrorMonitoring } from "./errorMonitoring.ts";
 import { createAuth, type AuthPayload, type RequestWithUser } from "./auth.ts";
 import { prismaWhereGuardExtension, whereGuardMode } from "./prismaWhereGuard.ts";
@@ -395,6 +396,12 @@ setMatchLogSink((log) => {
         createdAt: new Date(log.createdAt),
       },
     });
+    // Ranqueada (server/rankedRating.ts): Elo da temporada atual; idempotente por partida
+    if (log.mode === "ranked") {
+      const seasonCode = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+      const result = await applyRankedResult(prisma, { matchId: log.matchId, playerAId: log.playerAId, playerBId: log.playerBId, winner: log.winner }, seasonCode);
+      if (!result.applied && result.reason !== "already_applied") console.info(`[SIMULADOR][RANQUEADA] partida ${log.matchId} não contou: ${result.reason}`);
+    }
   })().catch((err) => {
     console.warn(`[SIMULADOR][MATCH-LOG] falha ao gravar log da partida ${log.matchId}:`, err instanceof Error ? err.message : err);
   });
@@ -5565,11 +5572,91 @@ function matchSummary(match: ReturnType<typeof getMatch>) {
 // --- Fila de matchmaking ("Simulador Beta") — qualquer usuário logado. ---
 
 app.post("/api/simulator/queue/join", authRequired, async (req: RequestWithUser, res) => {
-  const body = req.body as { deck?: string };
+  const body = req.body as { deck?: string; mode?: string };
+  const mode = body.mode === "ranked" ? "ranked" : "casual";
   const resolved = await resolveOnlineSimulatorDeck(body.deck, req.user!.userId);
   if (!resolved.ok) return res.status(400).json({ error: resolved.message });
-  const status = joinQueue({ userId: req.user!.userId, displayName: req.user!.username, deckKey: resolved.key, deckList: resolved.build() });
+  if (mode === "ranked") {
+    const problem = await rankedDeckProblem(body.deck, req.user!.userId, resolved);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  const status = joinQueue({ userId: req.user!.userId, displayName: req.user!.username, deckKey: resolved.key, deckList: resolved.build(), mode });
   res.json(status);
+});
+
+/**
+ * Ranqueada: o deck precisa estar no formato da temporada atual (rotação, src/lib/format-rotation.ts).
+ * Deck salvo usa a coleção de cada impressão escolhida; deck pronto usa o código das cartas.
+ */
+async function rankedDeckProblem(raw: unknown, userId: string, resolved: Extract<SimulatorDeckResolution, { ok: true }>): Promise<string | null> {
+  const rule = await loadFormatRule();
+  if (!hasRotation(rule)) return null;
+  const rawStr = typeof raw === "string" ? raw.trim() : "";
+  const ownDeck = rawStr && !resolveDeckKey(rawStr) ? await prisma.deck.findFirst({ where: { id: rawStr, userId }, select: { id: true } }) : null;
+  const issues = ownDeck
+    ? (await deckFormatIssues(ownDeck.id)).issues
+    : (() => {
+        const list = resolved.build();
+        return formatIssues([...list.main, ...list.resources].map((c) => ({ code: c.code, name: c.nameEn, cardType: c.cardType })), rule);
+      })();
+  return issues.length ? `${formatIssuesMessage(issues, rule)} A ranqueada só aceita deck no formato atual.` : null;
+}
+
+/* Ranqueada (server/rankedRating.ts): ranking público por temporada e o rating da própria conta. */
+app.get("/api/ranked/leaderboard", async (req, res) => {
+  setPublicCache(res, 30, 120);
+  const current = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+  const asked = typeof req.query.season === "string" && req.query.season.trim() ? req.query.season.trim().toUpperCase() : "CURRENT";
+  const seasonCode = asked === "CURRENT" ? current : asked;
+  const [rows, seasons] = await Promise.all([
+    prisma.playerRating.findMany({
+      where: { seasonCode, games: { gt: 0 } },
+      orderBy: [{ rating: "desc" }, { games: "desc" }, { updatedAt: "asc" }],
+      take: 100,
+    }),
+    prisma.playerRating.findMany({ distinct: ["seasonCode"], select: { seasonCode: true }, orderBy: { seasonCode: "desc" } }),
+  ]);
+  const users = await prisma.user.findMany({
+    where: { id: { in: rows.map((r) => r.userId) }, isActive: true },
+    select: { id: true, username: true, displayName: true, avatarUrl: true },
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const entries = rows
+    .filter((r) => byId.has(r.userId))
+    .map((r, i) => ({
+      rank: i + 1,
+      user: byId.get(r.userId)!,
+      rating: r.rating,
+      peak: r.peak,
+      games: r.games,
+      wins: r.wins,
+      losses: r.losses,
+      draws: r.draws,
+    }));
+  const seasonCodes = [...new Set([current, ...seasons.map((s) => s.seasonCode)])];
+  res.json({ seasonCode, currentSeasonCode: current, seasonCodes, entries });
+});
+
+app.get("/api/ranked/me", authRequired, async (req: RequestWithUser, res) => {
+  const seasonCode = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+  const row = await prisma.playerRating.findUnique({ where: { userId_seasonCode: { userId: req.user!.userId, seasonCode } } });
+  let previous: number | null = null;
+  if (!row) {
+    const last = await prisma.playerRating.findFirst({ where: { userId: req.user!.userId, seasonCode: { not: seasonCode } }, orderBy: { updatedAt: "desc" }, select: { rating: true } });
+    previous = last?.rating ?? null;
+  }
+  const rank = row && row.games > 0 ? (await prisma.playerRating.count({ where: { seasonCode, games: { gt: 0 }, rating: { gt: row.rating } } })) + 1 : null;
+  res.json({
+    seasonCode,
+    rating: row?.rating ?? seasonStartRating(previous),
+    peak: row?.peak ?? null,
+    games: row?.games ?? 0,
+    wins: row?.wins ?? 0,
+    losses: row?.losses ?? 0,
+    draws: row?.draws ?? 0,
+    rank,
+    provisional: (row?.games ?? 0) < PROVISIONAL_GAMES,
+  });
 });
 
 /**
@@ -6229,6 +6316,7 @@ async function boot() {
     resolveSession: (payload) => resolveSession(payload as AuthPayload),
     allowedOrigins,
     resolveDeck: resolveOnlineSimulatorDeck,
+    rankedDeckProblem,
   });
   // Arena Multiplayer 4P (Fase 3 / Terminal 2) — path dedicado, ao lado do socket 1v1 acima.
   attachSimulatorArena4pSocket(httpServer, {

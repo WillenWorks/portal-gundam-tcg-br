@@ -59,6 +59,8 @@ export interface SimulatorSocketDeps {
    * precisa consultar o banco; sempre valida cobertura antes de aprovar.
    */
   resolveDeck: (raw: unknown, userId: string) => Promise<SimulatorDeckResolution>;
+  /** Ranqueada: motivo de recusa do deck (fora do formato da temporada) ou null. Sem a função, só casual. */
+  rankedDeckProblem?: (raw: unknown, userId: string, resolved: Extract<SimulatorDeckResolution, { ok: true }>) => Promise<string | null>;
 }
 
 type SocketData = {
@@ -217,13 +219,22 @@ export function attachSimulatorSocket(httpServer: HttpServer, deps: SimulatorSoc
 
     // ---- queue:join { deckId, mode } ----
     socket.on("queue:join", async (payload: { deckId?: string; mode?: "casual" | "ranked" } = {}) => {
+      const mode = payload?.mode === "ranked" ? "ranked" : "casual";
+      if (mode === "ranked" && (user.guest || !deps.rankedDeckProblem)) {
+        return socket.emit("match:error", { code: "ranked_requires_account", message: "A ranqueada é só para quem tem conta: entre para jogar." });
+      }
       const resolved = await deps.resolveDeck(payload?.deckId, user.userId);
       if (!resolved.ok) return socket.emit("match:error", { code: "bad_deck", message: resolved.message });
+      if (mode === "ranked") {
+        const problem = await deps.rankedDeckProblem!(payload?.deckId, user.userId, resolved);
+        if (problem) return socket.emit("match:error", { code: "bad_deck", message: problem });
+      }
       const status = joinQueue({
         userId: user.userId,
         displayName: user.displayName,
         deckKey: resolved.key,
         deckList: resolved.build(),
+        mode,
       });
       if (status.matched && status.matchId) {
         // pareou nesta chamada — avisa os dois lados (o outro pode estar noutro socket).
