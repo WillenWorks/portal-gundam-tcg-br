@@ -27,6 +27,7 @@ export function CardPlayabilityDetailBox({
   const entry = propEntry || query.entry;
   const status = entry?.status || query.status || "fora";
   const missingClauses = entry?.missingClauses || query.missingClauses || [];
+  const ressalvas = entry?.ressalvas ?? [];
 
   const totalClauses = entry?.totalClauses ?? 0;
   const implementedClauses = entry?.implementedClauses ?? 0;
@@ -67,7 +68,35 @@ export function CardPlayabilityDetailBox({
           </Link>
         </div>
 
-        {status === "apta" ? (
+        {status === "apta" && ressalvas.length > 0 ? (
+          <div className="space-y-3">
+            <div className="border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-emerald-300 font-semibold text-sm">
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
+                <span>{tr("Carta jogável, com ressalva", "Playable card, with a caveat")}</span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {tr("Decks com esta carta são aceitos no treino contra o bot, na fila casual e em convites diretos. Parte do texto, listada abaixo, funciona de forma diferente no simulador.", "Decks with this card are accepted in bot practice, the casual queue and direct invites. Part of the text, listed below, works differently in the simulator.")}
+              </p>
+            </div>
+            <div className="grid gap-2">
+              {ressalvas.map((r, index) => (
+                <div key={index} className="border border-amber-500/25 bg-slate-950/60 p-3 text-xs leading-relaxed space-y-1.5">
+                  <Badge variant="outline" className="border-amber-400/40 text-amber-300 text-[10px]">
+                    {r.tipo === "adiada" ? tr("Ainda não acontece", "Not in effect yet") : tr("Aproximação", "Approximation")}
+                  </Badge>
+                  <p className="text-slate-300 italic font-serif">"{r.clausula}"</p>
+                  <p className="text-slate-400">
+                    <span className="font-semibold text-slate-300">{tr("No simulador: ", "In the simulator: ")}</span>
+                    {r.comportamento}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {status === "apta" && ressalvas.length === 0 ? (
           <div className="border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
             <div className="flex items-center gap-2 text-emerald-300 font-semibold text-sm">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
