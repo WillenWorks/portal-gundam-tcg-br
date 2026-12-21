@@ -11,25 +11,49 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
+_Nada ainda._
+
+---
+
+## [2.3.0] — 2026-12-21
+
+**Blazing Fist à vista, Zero System e a comunidade em volta** — o simulador fecha todos os sets
+lançados e já recebe o GD07 em prévia; o bot ganha o Zero System com rede treinada; o portal
+ganha spoilers automáticos, artigos, guias, apoio da comunidade e o Discord.
+
 ### Simulador
-- **Todas as cartas no motor**: ST11–ST14 e GD06 (Stardust Trails, 130 cartas) entraram no simulador. Nenhum set do catálogo oficial fica de fora.
+- **GD07 em prévia**: as 52 cartas de Blazing Fist reveladas até 20/12 já funcionam no motor, para testar os spoilers antes do lançamento (29/01/2027). Cinco ainda têm uma parte "em revisão" no card (veja a página da carta). As demais entram conforme forem reveladas.
+- **Todas as cartas no motor**: ST11–ST14 e GD06 (Stardust Trails, 130 cartas) entraram no simulador. Nenhum set lançado fica de fora.
+- **Zero System**: o nível mais forte do bot joga com uma rede de valor treinada (GD01 e GD02), deduz as cartas escondidas pelas listas do meta e escolhe um deck que é counter do seu.
+- **Mão de teste livre** e **partida livre contra o bot**.
 - **Ritmo de mesa**: abertura com moeda e mulligan visível, começo de turno fase a fase, combate passo a passo e cada efeito no seu tempo.
 - **Tela guiada pelo motor**: mão, pareamento, Commands, ataques e bloqueios vêm do menu de jogadas legais calculado pelo motor.
 - **Pacote de sons Gundam** amarrado ao tempo das cenas.
 - **FAQ do GD06**: todos os 60 Q&As oficiais têm teste, com ajustes de regra em transferência de dano, alvos obrigatórios e ativação de Command pareada.
+- **Ajuste de regra**: num Piloto, "2 ou mais outras Units" não conta a Unit pareada com ele (McGillis Fareed, Shiro Amada).
+
+### Deckbuilder
+- **Arrastar e soltar**, **maybeboard** e **categorias personalizadas**, além das correções vindas do feedback dos testers.
+- **Rating e curva** do deck na análise do Zero e no chat.
 
 ### Portal
 - **Temporada GD06** aberta, com as telas de análise ainda em GD05 até haver listas suficientes.
-- **Artigos**: hashtags, filtros e destaque na home.
-- **Instagram**: carta da semana, torneios do Brasil, deck do mês e posts de artigos.
-- **Vitrine de séries**: Gundam 0083 e Gundam ZZ.
 - **Spoilers automáticos**: cada spoiler oficial que chega pelo Discord vira uma proposta — carta em prévia no catálogo, artigo com sinergias, arquétipos e cartas parecidas, e carrossel com stories no Instagram — publicada com um clique de aprovação. Carta revelada em japonês sai traduzida para inglês e português, e a versão em inglês, quando chega, substitui ou atualiza a japonesa.
+- **Artigos**: hashtags, filtros, destaque na home, Boletim do Meta e Últimas notícias em seções.
+- **Guias** fixos com artes prontas para o site e o Instagram.
+- **Assistente de regras** em pt-BR, com as fontes de cada resposta.
+- **Instagram**: carta da semana, torneios do Brasil, deck do mês e posts de artigos.
+- **Apoie o Anaheim Hub**: patentes de apoiador, tags de usuário e mural em `/apoiadores`, em evidência na home e nos artigos.
+- **Discord**: spoilers e anúncios automáticos, comando `/carta` e cargos de apoiador.
+- **Vitrine de séries**: Gundam 0083 e Gundam ZZ.
 - **Página "Sobre"** e o conteúdo de cada página já no HTML entregue pelo servidor.
+- **Privacidade**: jogador pode pedir para ocultar o nome nos resultados; aviso de cookies para o Google Analytics.
 
-### Desempenho e segurança
+### Desempenho, segurança e SEO
 - Lista de torneios mais leve; o deck compartilhado busca listas parecidas no servidor.
 - Site mais leve: monitoramento de erros menor e partes pesadas carregadas só quando usadas.
 - Conferência de sessão mais rígida, validação de uploads e limites de uso no simulador online.
+- Endereço de carta pelo código (`/cards/gd01-001`), canônico único por carta e deck, e páginas finas (perfis de jogador e torneios sem análise própria) fora do Google.
 
 ---
 
