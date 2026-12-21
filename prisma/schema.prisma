@@ -224,6 +224,9 @@ model Season {
   endDate   DateTime?
   isCurrent Boolean   @default(false)
   notes     String?   @db.Text
+  /// Rotação (src/lib/format-rotation.ts): códigos das coleções legais no formato desta Season.
+  /// Vazio = tudo legal (comportamento de antes da rotação). Escolhido pelo admin; a Bandai ainda não tem rotação oficial.
+  legalSetCodes String[] @default([])
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -703,6 +706,8 @@ model HostedEvent {
   name        String
   description String?           @db.Text
   format      String            @default("constructed")
+  /// Exige deck no formato da Season atual (rotação) no check-in e na trava de deck pelo hoster.
+  requireCurrentFormat Boolean @default(false)
   // Season "de verdade" do evento -- opcional (organizador de loja pode não saber
   // classificar na hora), mas é o que passa a alimentar os filtros de metagame por
   // temporada, no lugar do texto livre que o Tournament legado usava.

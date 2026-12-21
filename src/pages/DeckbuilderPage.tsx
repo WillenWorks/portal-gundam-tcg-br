@@ -35,6 +35,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { api, mapApiCard, type ApiDeck, type CardFilters } from "@/lib/api";
 import { DECKBUILDER_DRAFT_KEY, parseDeckbuilderDraft, type DeckbuilderDraft } from "@/lib/deckbuilder-draft";
 import { DECK_MAIN_SIZE, DECK_RESOURCE_SIZE, NON_COUNTED_SECTIONS, computeDeckLegality, type DeckLegalityData } from "@/lib/deck-legality";
+import { DeckFormatNotice } from "@/components/deck/DeckFormatNotice";
 import { computeDeckPilotCoverage } from "@/lib/deck-pilot-coverage";
 import { CARD_TYPE_OPTIONS, GAME_COLOR_HEX, groupCardsByType } from "@/lib/gundam-catalog";
 import { MultiSelectFilter } from "@/components/catalog/MultiSelectFilter";
@@ -1066,6 +1067,12 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
   const pilotCoverageGaps = useMemo(
     () => computeDeckPilotCoverage(mainDeckRows.map((row) => ({ code: row.code, name: row.name, cardType: row.type, linkText: row.linkText, pilotName: row.pilotName, effect: row.effect }))),
     [mainDeckRows],
+  );
+
+  // rotação: cartas do deck com a coleção da impressão escolhida (DeckFormatNotice)
+  const formatCards = useMemo(
+    () => deckRows.map((row) => ({ code: row.code, name: row.name, cardType: row.type, printSetCodes: [row.setCode] })),
+    [deckRows],
   );
 
   const stats = useMemo(() => calculateStats(cardCache, entries), [cardCache, entries]);
@@ -2174,6 +2181,7 @@ export default function DeckbuilderPage({ inPortal = false }: { inPortal?: boole
                   {tr("Treinar com este deck (versão salva)", "Practice with this deck (saved version)")}
                 </Button>
               ) : null}
+              <DeckFormatNotice cards={formatCards} />
               {pilotCoverageGaps.length ? (
                 <div className="mt-4 border border-amber-400/30 bg-amber-500/10 p-4">
                   <p className="text-xs uppercase tracking-[0.2em] text-amber-300">{tr("Cobertura de Piloto de Link", "Link Pilot Coverage")} · {pilotCoverageGaps.length}</p>
