@@ -116,7 +116,7 @@ import type { PlayerAction } from "@/modules/simulator/engine/actions";
 import { playerHasActionStepPlay } from "@/modules/simulator/engine/actions";
 import { actionStepAutoPass, isDecisionResponse } from "@/modules/simulator/ui/actionStepAutoPass";
 import { useCardLanguage } from "@/i18n/useCardLanguage";
-import type { HiddenCard, ViewCardInstance, ViewGameState, ViewPlayerState } from "@/modules/simulator/engine/viewState";
+import type { ViewCardInstance, ViewGameState, ViewPlayerState } from "@/modules/simulator/engine/viewState";
 import { pairingNeedsExtraTarget, resolveDeploySelection } from "@/modules/simulator/ui/deployIntent";
 import { fieldAbilityFor, type FieldAbility } from "@/modules/simulator/ui/abilityIntent";
 import {
@@ -235,376 +235,19 @@ import {
 } from "@/modules/simulator/ui";
 import { ClockedActionDock, ClockedCenterDecisionModal, ClockedGameOverOverlay, TurnTimeWarnings } from "@/modules/simulator/ui/MatchClockViews";
 import { useIsPast } from "@/modules/simulator/ui/matchClock";
-import { useSiteLanguage, type Localized } from "@/i18n/siteLanguage";
+import { useSiteLanguage } from "@/i18n/siteLanguage";
 import { LanguageSwitcher } from "@/components/layout/shared/LanguageSwitcher";
 
-const PHASE_LABEL: Record<string, Localized> = {
-  start: { pt: "Manutenção", en: "Start" },
-  draw: { pt: "Compra", en: "Draw" },
-  resource: { pt: "Recurso", en: "Resource" },
-  main: { pt: "Principal", en: "Main" },
-  end: { pt: "Final", en: "End" },
-};
-/** Espelha `ABANDON_THRESHOLD_MS` do servidor (matchStore.ts) -- só usado aqui pra habilitar o botão na hora certa; quem decide de verdade é sempre o servidor. */
-const ABANDON_THRESHOLD_MS = 180_000;
-/** chave do alvo do 【Burst】 no mapa de alvos clicáveis do tabuleiro (não colide com specId, que tem o código da carta) */
-const BURST_TARGET_KEY = "burst";
-/** Retrato + tela pequena: em vez de girar o board via CSS (bugava toque/overflow),
- *  mostramos o `RotateDevicePrompt` pedindo o modo paisagem (Sprint 4). */
-const PORTRAIT_QUERY = "(max-width: 900px) and (orientation: portrait)";
-/** A partir daqui há folga lateral pras asas (inspetor de carta + log). */
-const WIDE_QUERY = "(min-width: 1400px)";
-/** faixa "mobile" — solta a trava de 16:9 do canvas (o tabuleiro usa toda a
- *  área entre o topo e o `ActionDock` em vez de sobrar espaço e encolher). */
-const MOBILE_QUERY = "(max-width: 1023px)";
-/** Rota pra onde "Sair"/fim de jogo devolvem o jogador (a "Minha Área" do portal, com o shell/nav normal). */
-const EXIT_ROUTE = "/portal";
-/** Ao encerrar a partida (fim de jogo por qualquer motivo), o jogador é levado de volta ao site depois disso. */
-const GAME_OVER_REDIRECT_MS = 8_000;
-/** "Nova leva de correções" (item 3, plano v2) — rede de segurança da fila de
- *  reprodução de views: se uma animação (lunge de ataque, revelação de Burst)
- *  nunca chamar seu callback de conclusão por causa de algum bug, a fila força
- *  o avanço pro próximo item em vez de travar a partida pra sempre. NÃO é
- *  escalada por `getScaledDuration` — é uma rede de segurança contra bug, não
- *  uma duração de animação de verdade (não deve variar com a velocidade
- *  escolhida pelo jogador). */
-const VIEW_QUEUE_ITEM_TIMEOUT_MS = 5_000;
+import { ABANDON_THRESHOLD_MS, BURST_TARGET_KEY, EXIT_ROUTE, GAME_OVER_REDIRECT_MS, MOBILE_QUERY, PHASE_LABEL, PORTRAIT_QUERY, SETUP_ANIM_LABEL, VIEW_QUEUE_ITEM_TIMEOUT_MS, WIDE_QUERY } from "@/modules/simulator/ui/match/matchConstants";
+import { deckCenter, handCardPoint, handCenter, handLandingPoint, rectCenter, rightEdgeOf, shieldRailCenter, zoneAnchorOf } from "@/modules/simulator/ui/match/boardGeometry";
+import { errorMessage, findPublicCard, hasHighManeuverInView, isHidden, isLinkedInViews } from "@/modules/simulator/ui/match/viewCards";
+import { buildTurn1StagedViews, buildTurnStagedViews, endOfTurnBanners, heldFromMenu, isPostSetupView } from "@/modules/simulator/ui/match/stagedViews";
+import { useMediaQuery } from "@/modules/simulator/ui/match/useMediaQuery";
+import { usePhaseBannerQueue } from "@/modules/simulator/ui/match/usePhaseBannerQueue";
+import type { HandPlayMode, HandPreview, PendingAction } from "@/modules/simulator/ui/match/matchTypes";
 
-function isHidden(card: ViewCardInstance): card is HiddenCard {
-  return "hidden" in card && (card as HiddenCard).hidden === true;
-}
+// Auxiliares, constantes e tipos da tela estão em `modules/simulator/ui/match/`.
 
-/** Frente 4 (feedback Willen 4ª rodada) — rótulos da `DeckDealAnimation` ligada
- *  ao fluxo real (compra inicial / mulligan / montagem de escudos). */
-const SETUP_ANIM_LABEL: Record<DeckDealMode, Localized> = {
-  shuffle: { pt: "Embaralhando…", en: "Shuffling…" },
-  "deal-hand": { pt: "Comprando a mão inicial…", en: "Drawing the opening hand…" },
-  mulligan: { pt: "Refazendo a mão (Mulligan)…", en: "Redrawing the hand (Mulligan)…" },
-  "deal-shields": { pt: "Montando os escudos…", en: "Setting up shields…" },
-  "single-draw": { pt: "Comprando…", en: "Drawing…" },
-};
-
-/** centro (viewport px) de um `DOMRect`, ou `null`. */
-function rectCenter(r: DOMRect | null): { x: number; y: number } | null {
-  return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-}
-
-function deckCenter(r: DOMRect | null, mirrored = false): { x: number; y: number } | null {
-  if (!r) return null;
-  const x = r.left + r.width / 2;
-  const y = mirrored ? r.top + r.height * 0.2 : r.bottom - r.height * 0.2;
-  return { x, y };
-}
-
-/** centro da primeira carta de escudo dentro da trilha ShieldRail */
-function shieldRailCenter(r: DOMRect | null): { x: number; y: number } | null {
-  if (!r) return null;
-  const cardH = Math.round(r.width * (88 / 63));
-  return {
-    x: r.left + r.width / 2,
-    y: r.top + cardH / 2,
-  };
-}
-
-/** centro da carta central da mão dentro da prateleira HandFan */
-function handCenter(r: DOMRect | null, cardW?: number | null): { x: number; y: number } | null {
-  if (!r) return null;
-  const w = cardW && cardW > 0 ? cardW : 84;
-  const cardH = Math.round(w * (88 / 63));
-  return {
-    x: r.left + r.width / 2,
-    y: r.bottom - 4 - cardH / 2,
-  };
-}
-
-/** ponto à direita da última carta da mão (onde a carta comprada entra); sem cartas, o meio da mão */
-function handLandingPoint(cardW: number | null | undefined): TravelPoint | null {
-  if (typeof document === "undefined") return null;
-  const cards = document.querySelectorAll("[data-hand-card]");
-  const last = cards[cards.length - 1];
-  if (!last) return null;
-  const r = last.getBoundingClientRect();
-  const w = cardW && cardW > 0 ? cardW : r.width;
-  return { x: r.right + w * 0.55, y: r.top + r.height / 2 };
-}
-
-/** âncora da zona onde a carta está na mesa mostrada (de onde ela sai quando vai para a mão) */
-function zoneAnchorOf(view: ViewGameState, instanceId: string, fallbackOwner: PlayerId): string | null {
-  for (const pid of ["A", "B"] as PlayerId[]) {
-    const p = view.players[pid];
-    if (p.trash.some((c) => c.instanceId === instanceId)) return `trashStation:${pid}`;
-    if (p.exile.some((c) => c.instanceId === instanceId)) return `exileStation:${pid}`;
-    if (p.shields.some((c) => c.instanceId === instanceId)) return `shieldRail:${pid}`;
-    if (p.deck.some((c) => c.instanceId === instanceId)) return `deckStation:${pid}`;
-  }
-  return `deckStation:${fallbackOwner}`;
-}
-
-/** centro da carta da minha mão (a jogada sai dela) */
-function handCardPoint(instanceId: string): TravelPoint | null {
-  if (typeof document === "undefined") return null;
-  const el = document.querySelector(`[data-hand-card="${CSS.escape(instanceId)}"]`);
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-}
-
-/** borda direita de uma faixa (mão do oponente, linha de recursos): onde a carta nova entra */
-function rightEdgeOf(r: DOMRect | null): TravelPoint | null {
-  if (!r) return null;
-  return { x: r.right, y: r.top + r.height / 2 };
-}
-
-/**
- * View já saiu da preparação (mulligan). `Phase` não tem valor "setup" — a
- * preparação é só o período com mulligan pendente em algum assento.
- */
-function isPostSetupView(view: ViewGameState): boolean {
-  return view.pendingDecision.A?.kind !== "mulligan" && view.pendingDecision.B?.kind !== "mulligan";
-}
-
-/**
- * Banners de encerramento do turno anterior, mostrados na virada de turno. O
- * turno só muda depois que o Action Step da End Phase terminou com os dois
- * jogadores passando (`passEndPhaseAction` -> `END_END_PHASE_ACTION_STEP` ->
- * `finishEndPhaseAndAdvance`), então "FIM DE TURNO" aqui é fato público — o
- * cliente não precisa (nem pode) saber se o oponente tinha jogada. Se a view
- * anterior já estava na End Phase, "FASE DE AÇÕES" já foi anunciada pelo
- * efeito da End Phase; senão (auto-pass dos dois resolvido inteiro no
- * servidor numa resposta só) ela é anunciada aqui, antes do fim.
- */
-export function endOfTurnBanners(prevView: ViewGameState): string[] {
-  const actionStepAlreadyAnnounced = prevView.phase === "end" || prevView.endPhaseAction !== null;
-  return actionStepAlreadyAnnounced ? ["FIM DE TURNO"] : ["FASE DE AÇÕES", "FIM DE TURNO"];
-}
-
-/** visão intermediária de animação: o menu do motor é do estado final, então nenhuma jogada fica disponível nela */
-function heldFromMenu(mv: SimulatorMatchView): Pick<SimulatorMatchView, "legalMenu"> {
-  return mv.legalMenu ? { legalMenu: { active: false, entries: [], passes: [] } } : {};
-}
-
-export function buildTurnStagedViews(
-  prevView: ViewGameState,
-  incoming: SimulatorMatchView,
-): {
-  viewAnnounced: SimulatorMatchView;
-  viewRecovery: SimulatorMatchView;
-  viewDraw: SimulatorMatchView;
-  viewMain: SimulatorMatchView;
-} {
-  const active = incoming.view.activePlayer;
-  const prevActivePlayer = prevView.players[active];
-  const incomingActivePlayer = incoming.view.players[active];
-
-  // 1. viewAnnounced: mantém as unidades descansadas (rested) e mão/deck do turno anterior
-  const viewAnnounced: SimulatorMatchView = {
-    ...incoming,
-    ...heldFromMenu(incoming),
-    view: {
-      ...incoming.view,
-      phase: "start",
-      players: {
-        ...incoming.view.players,
-        [active]: {
-          ...incomingActivePlayer,
-          battleArea: prevActivePlayer.battleArea,
-          baseSection: prevActivePlayer.baseSection,
-          resourceArea: prevActivePlayer.resourceArea,
-          hand: prevActivePlayer.hand,
-          deck: prevActivePlayer.deck,
-          counts: {
-            ...incomingActivePlayer.counts,
-            hand: prevActivePlayer.counts.hand,
-            deck: prevActivePlayer.counts.deck,
-            resourceDeck: prevActivePlayer.counts.resourceDeck,
-            resourceArea: prevActivePlayer.counts.resourceArea,
-          },
-        },
-      },
-    },
-  };
-
-  // 2. viewRecovery: unidades destombam (rested: false), mas a mão/deck continuam antes da compra
-  const viewRecovery: SimulatorMatchView = {
-    ...incoming,
-    ...heldFromMenu(incoming),
-    view: {
-      ...incoming.view,
-      phase: "start",
-      players: {
-        ...incoming.view.players,
-        [active]: {
-          ...incomingActivePlayer,
-          battleArea: prevActivePlayer.battleArea.map((c) => (isHidden(c) ? c : { ...c, rested: false })),
-          baseSection: prevActivePlayer.baseSection.map((c) => (isHidden(c) ? c : { ...c, rested: false })),
-          resourceArea: prevActivePlayer.resourceArea.map((c) => (isHidden(c) ? c : { ...c, rested: false })),
-          hand: prevActivePlayer.hand,
-          deck: prevActivePlayer.deck,
-          counts: {
-            ...incomingActivePlayer.counts,
-            hand: prevActivePlayer.counts.hand,
-            deck: prevActivePlayer.counts.deck,
-            resourceDeck: prevActivePlayer.counts.resourceDeck,
-            resourceArea: prevActivePlayer.counts.resourceArea,
-          },
-        },
-      },
-    },
-  };
-
-  // 3. viewDraw: mão recebe a carta recém-comprada de incomingView, deck decrementa
-  const viewDraw: SimulatorMatchView = {
-    ...incoming,
-    ...heldFromMenu(incoming),
-    view: {
-      ...incoming.view,
-      phase: "draw",
-      players: {
-        ...incoming.view.players,
-        [active]: {
-          ...incomingActivePlayer,
-          battleArea: prevActivePlayer.battleArea.map((c) => (isHidden(c) ? c : { ...c, rested: false })),
-          baseSection: prevActivePlayer.baseSection.map((c) => (isHidden(c) ? c : { ...c, rested: false })),
-          resourceArea: prevActivePlayer.resourceArea.map((c) => (isHidden(c) ? c : { ...c, rested: false })),
-          hand: incomingActivePlayer.hand,
-          deck: incomingActivePlayer.deck,
-          counts: {
-            ...incomingActivePlayer.counts,
-            resourceDeck: prevActivePlayer.counts.resourceDeck,
-            resourceArea: prevActivePlayer.counts.resourceArea,
-          },
-        },
-      },
-    },
-  };
-
-  // 4. viewMain: visão completa pós-recursos e Main Phase
-  const viewMain = incoming;
-
-  return { viewAnnounced, viewRecovery, viewDraw, viewMain };
-}
-
-export function buildTurn1StagedViews(current: SimulatorMatchView): {
-  viewAnnounced: SimulatorMatchView;
-  viewRecovery: SimulatorMatchView;
-  viewDraw: SimulatorMatchView;
-  viewMain: SimulatorMatchView;
-} {
-  const active = current.view.activePlayer;
-  const pState = current.view.players[active];
-  const handBeforeDraw = pState.hand.slice(0, 5);
-  const countsBeforeDraw = {
-    ...pState.counts,
-    hand: Math.min(5, pState.counts.hand),
-    deck: pState.counts.deck + (pState.hand.length > 5 ? 1 : 0),
-  };
-
-  const viewBeforeDraw: SimulatorMatchView = {
-    ...current,
-    ...heldFromMenu(current),
-    view: {
-      ...current.view,
-      phase: "start",
-      players: {
-        ...current.view.players,
-        [active]: {
-          ...pState,
-          hand: handBeforeDraw,
-          counts: countsBeforeDraw,
-        },
-      },
-    },
-  };
-
-  // o recurso posto neste turno só aparece na Resource Phase (o EX Resource já estava na mesa)
-  const withoutPlacedResource = (p: ViewPlayerState): ViewPlayerState => {
-    const resourceArea = p.resourceArea.filter((c) => isHidden(c) || (c as CardInstance).def.isToken);
-    return { ...p, resourceArea, counts: { ...p.counts, resourceArea: resourceArea.length, resourceDeck: p.counts.resourceDeck + (p.resourceArea.length - resourceArea.length) } };
-  };
-  const viewBeforeResource = (v: SimulatorMatchView): SimulatorMatchView => ({
-    ...v,
-    view: { ...v.view, players: { ...v.view.players, [active]: withoutPlacedResource(v.view.players[active]) } },
-  });
-
-  const viewDraw: SimulatorMatchView = {
-    ...current,
-    ...heldFromMenu(current),
-    view: {
-      ...current.view,
-      phase: "draw",
-    },
-  };
-
-  return {
-    viewAnnounced: viewBeforeResource(viewBeforeDraw),
-    viewRecovery: viewBeforeResource(viewBeforeDraw),
-    viewDraw: viewBeforeResource(viewDraw),
-    viewMain: current,
-  };
-}
-
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
-}
-
-/** <High-Maneuver> do atacante (inclusive o que vem do Piloto/link) — muda o som da declaração */
-function hasHighManeuverInView(view: ViewGameState, instanceId: string): boolean {
-  const card = findPublicCard(view, instanceId);
-  return Boolean(card && hasKeyword(card, "High-Maneuver", view as unknown as GameState));
-}
-
-/** o Piloto pareado satisfaz o link da Unit (som de Link em vez de Pair) */
-function isLinkedInViews(views: readonly ViewGameState[], pilotId: string, unitId: string): boolean {
-  const find = (id: string) => views.map((v) => findPublicCard(v, id)).find((c) => c !== null) ?? null;
-  const pilot = find(pilotId);
-  const unit = find(unitId);
-  return Boolean(pilot && unit && satisfiesLinkCondition(effectivePilotDef(pilot), unit.def));
-}
-
-function findPublicCard(view: ViewGameState, instanceId: string): CardInstance | null {
-  for (const pid of ["A", "B"] as PlayerId[]) {
-    const player = view.players[pid];
-    for (const zone of ["battleArea", "baseSection", "resourceArea", "trash", "exile"] as const) {
-      const found = player[zone].find((c) => c.instanceId === instanceId);
-      if (found && !isHidden(found)) return found as CardInstance;
-    }
-  }
-  return null;
-}
-
-// -----------------------------------------------------------------------------
-// Arte real das cartas -- lookup code -> imagem, buscado uma vez por partida.
-// -----------------------------------------------------------------------------
-
-// CardArtLookup e useCardArtLookup foram unificados em @/modules/simulator/ui com
-// catálogo completo (100% dos sets ST01-ST10, GD01-GD05, EB01) e fallback de tradução i18n.
-
-/** Acompanha uma media query (retrato pequeno / tela larga). */
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia(query);
-    const update = () => setMatches(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, [query]);
-  return matches;
-}
-
-// -----------------------------------------------------------------------------
-// Tela de partida -- conecta o SSE, mostra timer/presença/HUD, joga.
-// -----------------------------------------------------------------------------
-
-type PendingAction =
-  | { kind: "deploy" | "command"; cardInstanceId: string; trigger?: "Main" | "Action"; sacrificeInstanceId?: string; altDiscardId?: string }
-  /** 【Activate·Main】 de carta em campo (Etapa 3) — `cardInstanceId` = a carta em campo. */
-  | { kind: "activateAbility"; cardInstanceId: string; abilityCost: number; abilityNeedsTarget: boolean; cardName: string };
-/** Um jeito de jogar a carta em preview. Cards Command/Pilot (`def.pilotMode`) têm 2 modos ("Jogar como Comando" / "Jogar como Piloto"); o resto tem 1. */
-type HandPlayMode = { label: string; run: () => void };
-/** Preview compacto aberto ao clicar numa carta da mão -- substitui o antigo botão "Jogar" minúsculo. */
-type HandPreview = { card: CardInstance; blockedReason?: string; modes: HandPlayMode[] };
 
 export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
   const { tr } = useSiteLanguage();
@@ -781,33 +424,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
     introStageResolveRef.current = null;
   }, [introStage]);
 
-  const [phaseBannerQueue, setPhaseBannerQueue] = useState<string[]>([]);
-  const phaseBannerQueueRef = useRef<string[]>([]);
-  const phaseBannerResolveRef = useRef<(() => void) | null>(null);
-
-  // A fila é lida pela espera (`waitForPhaseBanners`) logo depois de enfileirar: o ref muda NA HORA. Atualizar dentro
-  // do updater do setState deixava o ref vazio até o React renderizar, e a espera liberava sem banner nenhum (os
-  // banners do começo de turno tocavam por cima das fases — spec simulador-cadencia-de-mesa, P3).
-  const enqueuePhaseBanners = useCallback((banners: string[]) => {
-    const next = [...phaseBannerQueueRef.current, ...banners];
-    phaseBannerQueueRef.current = next;
-    setPhaseBannerQueue(next);
-  }, []);
-
-  const waitForPhaseBanners = useCallback(() => {
-    if (phaseBannerQueueRef.current.length === 0) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const prev = phaseBannerResolveRef.current;
-      phaseBannerResolveRef.current = () => {
-        prev?.();
-        resolve();
-      };
-      // Timeout de segurança proporcional à fila pra nunca travar
-      const safetyMs = Math.max(3500, phaseBannerQueueRef.current.length * 1200);
-      setTimeout(resolve, safetyMs);
-    });
-  }, []);
-
+  const { phaseBannerQueue, enqueuePhaseBanners, waitForPhaseBanners, hasQueuedPhaseBanners, handlePhaseBannerDone } = usePhaseBannerQueue();
 
   // Confirmação explícita de encerramento de turno sob demanda (não trava a tela no idle)
   const [showEndTurnConfirm, setShowEndTurnConfirm] = useState(false);
@@ -1653,7 +1270,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
           ]);
         }
 
-        if (phaseBannerQueueRef.current.length > 0) {
+        if (hasQueuedPhaseBanners()) {
           await waitForPhaseBanners();
         }
         const next = viewQueueRef.current.shift()!;
@@ -1683,7 +1300,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       setSceneLocked(false);
      
     }
-  }, [processIncomingView, waitForPhaseBanners]);
+  }, [processIncomingView, waitForPhaseBanners, hasQueuedPhaseBanners]);
 
   const applyIncomingView = useCallback(
     (incoming: SimulatorMatchView) => {
@@ -2169,17 +1786,6 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       setIntroStage("ex-reveal");
     }
   }, [introStage]);
-
-  // Callback de término de cada banner de fase
-  const handlePhaseBannerDone = useCallback(() => {
-    const next = phaseBannerQueueRef.current.slice(1);
-    phaseBannerQueueRef.current = next;
-    setPhaseBannerQueue(next);
-    if (next.length === 0) {
-      phaseBannerResolveRef.current?.();
-      phaseBannerResolveRef.current = null;
-    }
-  }, []);
 
   // Sincronização de Mulligan: quando o oponente conclui o mulligan dele,
   // se o jogador local estava em waiting-opponent-mulligan, avança para deal-shields

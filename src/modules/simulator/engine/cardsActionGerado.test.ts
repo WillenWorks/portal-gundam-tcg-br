@@ -201,6 +201,8 @@ const COMMAND_NAO_OFERECIDAS: string[] = [
   "GD01-101", "GD01-111", "GD02-105", "GD03-102", "GD03-110", "GD03-115", "GD04-119",
   // W13a — "enemy Unit battling a friendly (AEUG) Unit" / "damaged enemy Unit" sem alvo
   "GD06-112", "GD06-113",
+  // W14a — "Choose 1 of your Units battling an enemy Unit with <Blocker>": ninguém bloqueou
+  "GD07-111",
 ];
 const COMMAND_SEM_RASTRO: string[] = [
   // "If a (Teiwaz)/(Gjallarhorn) Link Unit / 2 (UN) / (G Generation) Unit is in play"
@@ -213,6 +215,8 @@ const COMMAND_SEM_RASTRO: string[] = [
   "GD03-112",
   // "recovers 2 HP" na 1ª Unit (Academy) escolhida, sem dano
   "GD05-109",
+  // W14a — "for every 4 (MF) Unit cards in your trash" (0 → sem dano) / trash do oponente sem carta de Unit
+  "GD07-117", "GD07-125",
 ];
 const ACTIVATE_NAO_OFERECIDAS: string[] = [
   // "this Unit is battling an enemy Base/Shield" (só atacando com ela) / "damaged enemy Unit battling this Unit"

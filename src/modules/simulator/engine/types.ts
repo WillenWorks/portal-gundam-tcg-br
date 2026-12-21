@@ -306,6 +306,10 @@ export interface CardDef {
     unconditional?: boolean;
     /** W2b — GD03-020 "While you have a Unit with \"Ad Balloon\" in its card name in play" */
     boardCondition?: StaticBoardCondition;
+    /** W14a — GD07-033 "from enemy Units with <Blocker> that are Lv.4 or lower": o atacante/bloqueador precisa ter a keyword */
+    attackerHasKeyword?: string;
+    /** W14a — GD07-097 (Piloto) "while this Unit is (Southeast Asian Battlefront)": trait da Unit protegida */
+    requiresOwnTrait?: string;
   };
   /**
    * Lote 5 (docs/debates 2026-09-13) — GD01-090 "【During Link】This Unit's AP can't be
@@ -353,6 +357,8 @@ export interface CardDef {
    */
   onSelfHeal?: {
     duringLinkOnly?: boolean;
+    /** W14a — GD07-007 "【During Pair】【Once per Turn】During your turn, when this Unit recovers HP, draw 1." */
+    duringPairOnly?: boolean;
     oncePerTurn?: boolean;
     requiresHandCountAtMost?: number;
     drawAmount?: number;
@@ -476,6 +482,8 @@ export type StaticBoardCondition =
   | { kind: "pairedPilotColorIs"; color: string }
   /** GD02-033 — "while another friendly (Zeon) Link Unit is in play". */
   | { kind: "friendlyOtherLinkUnitTraitCountAtLeast"; trait: string; n: number }
+  /** W14a — GD07-006 "While you have a (Mafty) Link Unit in play" (sem "another": a própria fonte conta) */
+  | { kind: "friendlyLinkUnitTraitCountAtLeast"; trait: string; n: number }
   /** GD03-082 — "While you have 2 or more (Superpower Bloc)/(UN) Units in play" (OR entre traits, só Units). */
   | { kind: "friendlyUnitWithAnyTraitCountAtLeast"; traits: string[]; n: number }
   /** GD03-045 — "While you have a Unit token in play". */
@@ -1171,6 +1179,15 @@ export function isBoardConditionMet(
   // "outra" Unit amiga = exclui a própria fonte; fonte Pilot: a Unit pareada também não conta (E12).
   const excluded = new Set([excludeInstanceId, source?.pairedUnitId].filter((id): id is string => !!id));
   const otherUnits = ownerState.battleArea.filter((c) => !excluded.has(c.instanceId) && c.def.cardType === "UNIT");
+  if (cond.kind === "friendlyLinkUnitTraitCountAtLeast") {
+    return (
+      ownerState.battleArea.filter((c) => {
+        if (c.def.cardType !== "UNIT" || !hasTrait(c, cond.trait, state) || !c.pairedPilotId) return false;
+        const pilot = ownerState.battleArea.find((p) => p.instanceId === c.pairedPilotId);
+        return !!pilot && satisfiesLinkCondition(effectivePilotDef(pilot), c.def);
+      }).length >= cond.n
+    );
+  }
   if (cond.kind === "friendlyOtherLinkUnitTraitCountAtLeast") {
     return (
       otherUnits.filter((c) => {

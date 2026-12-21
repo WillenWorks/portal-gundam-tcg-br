@@ -1387,10 +1387,10 @@ export function dispatchAfterMain(
 }
 
 /**
- * W7 — traits de Command que alguma carta consulta ("When you activate a (Special Move) Command's 【Main】/【Action】").
+ * W7 — traits de Command que alguma carta consulta ("When you activate a (Special Move) Command's 【Main】/【Action】"; W14a: (Shuffle Alliance), GD07-074).
  * Só esses são registrados: um evento a cada Command jogada mudaria o log (e o golden) sem ninguém ler.
  */
-export const TRACKED_COMMAND_TRAITS: readonly string[] = ["Special Move"];
+export const TRACKED_COMMAND_TRAITS: readonly string[] = ["Special Move", "Shuffle Alliance"];
 
 export function markCommandTraitsActivated(state: GameState, commandId: string): GameState {
   const card = findCard(state, commandId);

@@ -8,7 +8,7 @@ import {
 import type { CardDef, CardInstance } from "../modules/simulator/engine/types";
 import type { ViewGameState, ViewPlayerState } from "../modules/simulator/engine/viewState";
 import type { SimulatorMatchView } from "@/lib/api";
-import { buildTurnStagedViews, buildTurn1StagedViews, endOfTurnBanners } from "./SimulatorMatchPage";
+import { buildTurnStagedViews, buildTurn1StagedViews, endOfTurnBanners } from "@/modules/simulator/ui/match/stagedViews";
 
 function createMatchView(view: ViewGameState): SimulatorMatchView {
   return {

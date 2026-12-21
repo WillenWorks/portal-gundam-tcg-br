@@ -99,6 +99,7 @@ export function selfHealReactionEvents(card: CardInstance, state: GameState): Ga
   const reaction = card.def.onSelfHeal ?? pilot?.def.onSelfHeal;
   if (!reaction) return [];
   if (reaction.duringLinkOnly && !(pilot && satisfiesLinkCondition(effectivePilotDef(pilot), card.def))) return [];
+  if (reaction.duringPairOnly && !pilot) return [];
   if (card.owner !== state.activePlayer) return []; // "during your turn"
   if (reaction.requiresHandCountAtMost !== undefined && state.players[card.owner].hand.length > reaction.requiresHandCountAtMost) return [];
   const usageMarker = "onSelfHeal";

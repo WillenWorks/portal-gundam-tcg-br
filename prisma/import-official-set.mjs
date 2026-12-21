@@ -171,7 +171,8 @@ async function main() {
   }
   const apply = Boolean(args.apply);
   const data = {
-    cards: readJson("data/gcg-official-cards.json").cards,
+    // prévia de spoiler (`preview: true`) não entra: o catálogo dela vem do pipeline de spoilers até sair a lista oficial
+    cards: readJson("data/gcg-official-cards.json").cards.filter((c) => !c.preview),
     stats: readJson("data/gcg-official-stats.json"),
     products: (() => {
       const p = readJson("data/official-products.json");

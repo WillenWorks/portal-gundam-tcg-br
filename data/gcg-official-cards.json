@@ -2,7 +2,7 @@
 "source": "https://github.com/yzRobo/gcg-api (scrape semanal do site oficial gundam-gcg.com)",
 "generatedAt": "2026-08-03",
 "datasetVersion": "10-f122ee54b75f9d43e62034782c2c0cd86bedc8bd",
-"cardCount": 1276,
+"cardCount": 1328,
 "cards": [
 {
 "code": "GD01-001",
@@ -18830,6 +18830,878 @@
 "linkRefs": [],
 "effect": "-",
 "detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=T-037"
+},
+{
+"code": "GD07-001",
+"name": "Gundam Ez8",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"The 08th MS Team",
+"Southeast Asian Battlefront"
+],
+"link": "[Shiro Amada] / [Aina Sakhalin]",
+"linkRefs": [
+"Shiro Amada",
+"Aina Sakhalin"
+],
+"effect": "<Repair 2> (At the end of your turn, this Unit recovers the specified number of HP.)\n【Deploy】If you have 2 or more other (Southeast Asian Battlefront) Units in play, you may choose 1 enemy Unit that is Lv.4 or lower. Return it to its owner's hand.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-001",
+"preview": true
+},
+{
+"code": "GD07-005",
+"name": "Kshatriya Repaired",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Neo Zeon"
+],
+"link": "[Marida Cruz]",
+"linkRefs": [
+"Marida Cruz"
+],
+"effect": "【Deploy】If there are 4 or more Command cards in your trash, draw 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-005",
+"preview": true
+},
+{
+"code": "GD07-006",
+"name": "Ξ Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Mafty"
+],
+"link": "[Hathaway Noa]",
+"linkRefs": [
+"Hathaway Noa"
+],
+"effect": "<Repair 2> (At the end of your turn, this Unit recovers the specified number of HP.)\nWhile you have a (Mafty) Link Unit in play, this Unit gets AP+2.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-006",
+"preview": true
+},
+{
+"code": "GD07-007",
+"name": "Ahead Quantum Brainwave Type (Smultron)",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"A-Laws"
+],
+"link": "(A-Laws) Trait / [Soma Peries]",
+"linkRefs": [
+"Soma Peries"
+],
+"effect": "【During Pair】【Once per Turn】During your turn, when this Unit recovers HP, draw 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-007",
+"preview": true
+},
+{
+"code": "GD07-009",
+"name": "Gundam Ground Type (GM Head)",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"The 08th MS Team",
+"Southeast Asian Battlefront"
+],
+"link": "(The 08th MS Team) Trait",
+"linkRefs": [
+"The 08th MS Team"
+],
+"effect": "<Blocker> (Rest this Unit to change the attack target to it.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-009",
+"preview": true
+},
+{
+"code": "GD07-010",
+"name": "Gundam GP03S Stamen",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"Albion Squad"
+],
+"link": "(Albion Squad) Trait",
+"linkRefs": [
+"Albion Squad"
+],
+"effect": "<Blocker> (Rest this Unit to change the attack target to it.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-010",
+"preview": true
+},
+{
+"code": "GD07-015",
+"name": "GM Ground Type",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"Southeast Asian Battlefront"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "<Repair 2> (At the end of your turn, this Unit recovers the specified number of HP.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-015",
+"preview": true
+},
+{
+"code": "GD07-019",
+"name": "Gouf Custom",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Southeast Asian Battlefront"
+],
+"link": "[Norris Packard]",
+"linkRefs": [
+"Norris Packard"
+],
+"effect": "【When Paired･(Southeast Asian Battlefront) Pilot】This Unit gains <Breach 3> during this turn.\n\n(During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)\n【Deploy】Choose 1 of your Units. It gains the following effect during this turn:\n■This Unit may choose an active enemy Unit whose Lv. is equal to or lower than this Unit as its attack target.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-019",
+"preview": true
+},
+{
+"code": "GD07-020",
+"name": "Gundam AGE-3 Normal",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"AGE System"
+],
+"link": "(Asuno Family) Trait",
+"linkRefs": [
+"Asuno Family"
+],
+"effect": "【When Paired】【Once per Turn】Place 1 EX Resource. Then, reduce the next battle damage this Unit receives this turn by 2.\n【During Link】【Activate･Main】【Once per Turn】①：Pair the Pilot paired with this Unit with one of your (AGE System) Units without \"Gundam AGE-3 Normal\" in its card name.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-020",
+"preview": true
+},
+{
+"code": "GD07-023",
+"name": "Gundam AGE-1 Glansa",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"AGE System"
+],
+"link": "[Flit Asuno]",
+"linkRefs": [
+"Flit Asuno"
+],
+"effect": "At the end of your turn, if a Pilot is not paired with this Unit, you may choose 1 Pilot card with \"Flit Asuno\" in its card name from your trash. Pair it with this Unit. If you do, discard 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-023",
+"preview": true
+},
+{
+"code": "GD07-026",
+"name": "Hamma-Hamma",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Neo Zeon"
+],
+"link": "[Mashymre Cello]",
+"linkRefs": [
+"Mashymre Cello"
+],
+"effect": "【Deploy】Choose 1 of your (Neo Zeon) Units. It gains <Breach 1> during this turn.\n\n(During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-026",
+"preview": true
+},
+{
+"code": "GD07-028",
+"name": "Gundam AGE-1 Full Glansa",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"AGE System"
+],
+"link": "[Flit Asuno]",
+"linkRefs": [
+"Flit Asuno"
+],
+"effect": "Enemy Units choose this rested Unit as their attack target if possible when attacking.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-028",
+"preview": true
+},
+{
+"code": "GD07-031",
+"name": "Apsaras I",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Southeast Asian Battlefront"
+],
+"link": "[Aina Sahalin]",
+"linkRefs": [
+"Aina Sahalin"
+],
+"effect": "【Deploy】Look at the top 2 cards of your deck and return 1 to the top and 1 to the bottom.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-031",
+"preview": true
+},
+{
+"code": "GD07-032",
+"name": "Dom",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Southeast Asian Battlefront"
+],
+"link": "(Zeon) Trait",
+"linkRefs": [
+"Zeon"
+],
+"effect": "",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-032",
+"preview": true
+},
+{
+"code": "GD07-033",
+"name": "Gouf Flight Type",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Southeast Asian Battlefront"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "During your turn, this Unit can't receive battle damage from enemy Units with <Blocker> that are Lv.4 or lower.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-033",
+"preview": true
+},
+{
+"code": "GD07-038",
+"name": "Noble Gundam (Berserker Mode)",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"MF"
+],
+"link": "[Allenby Beardsley]",
+"linkRefs": [
+"Allenby Beardsley"
+],
+"effect": "【Deploy】Look at the top card of your deck. If it is an (MF)/(Special Move) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck.\n【Activate･Main】【Once per Turn】Exile 1 (MF) Unit card in your trash from the game：During this turn, this Unit may choose an active enemy Unit that is Lv.4 or lower as its attack target.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-038",
+"preview": true
+},
+{
+"code": "GD07-039",
+"name": "00 Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"CB",
+"GN Drive"
+],
+"link": "[Setsuna F. Seiei]",
+"linkRefs": [
+"Setsuna F. Seiei"
+],
+"effect": "【Attack】Choose 1 enemy Unit. Deal 1 damage to it.\n【When Linked】All your (CB) Units gain the following effect during this turn:\n■Damaged enemy Units can't activate <Blocker> while this Unit is attacking.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-039",
+"preview": true
+},
+{
+"code": "GD07-042",
+"name": "Gundam Virsago Chest Break",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"New UNE"
+],
+"link": "[Shagia Frost]",
+"linkRefs": [
+"Shagia Frost"
+],
+"effect": "<Breach 3> (During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)\n【When Paired】If there is an enemy player with 3 or less Shields, choose 1 to 2 enemy Units with 5 or less AP. Deal 2 damage to them.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-042",
+"preview": true
+},
+{
+"code": "GD07-046",
+"name": "Gundam Exia",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"CB",
+"GN Drive"
+],
+"link": "[Setsuna F. Seiei]",
+"linkRefs": [
+"Setsuna F. Seiei"
+],
+"effect": "【Activate･Main】<Support 2> (Rest this Unit. 1 other friendly Unit gets AP+(specified amount) during this turn.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-046",
+"preview": true
+},
+{
+"code": "GD07-048",
+"name": "0 Gundam (Type A.C.D.)",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"CB"
+],
+"link": "(CB) Trait",
+"linkRefs": [
+"CB"
+],
+"effect": "",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-048",
+"preview": true
+},
+{
+"code": "GD07-051",
+"name": "Noble Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"MF"
+],
+"link": "[Allenby Beardsley]",
+"linkRefs": [
+"Allenby Beardsley"
+],
+"effect": "",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-051",
+"preview": true
+},
+{
+"code": "GD07-052",
+"name": "Mandala Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"MF"
+],
+"link": "[Kyral Mekirel]",
+"linkRefs": [
+"Kyral Mekirel"
+],
+"effect": "<First Strike> (While this Unit is attacking, it deals damage before the enemy Unit.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-052",
+"preview": true
+},
+{
+"code": "GD07-058",
+"name": "Gerbera Tetra",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Space Pirates"
+],
+"link": "[Cima Garahau]",
+"linkRefs": [
+"Cima Garahau"
+],
+"effect": "While your opponent has an EX Resource, this Unit gains <First Strike>.\n\n(While this Unit is attacking, it deals damage before the enemy Unit.)\n【When Paired】This Unit gains <Breach 3> during this turn. Then, choose 1 enemy player. That player places 1 EX Resource.\n\n(During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-058",
+"preview": true
+},
+{
+"code": "GD07-061",
+"name": "Fawn Farsia",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Vagan"
+],
+"link": "[Fram Nara]",
+"linkRefs": [
+"Fram Nara"
+],
+"effect": "【Attack】【Once per Turn】You may choose 1 (Vagan) card from your trash. Exile it from the game. If you do, choose 1 of your rested Resources. Set it as active.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-061",
+"preview": true
+},
+{
+"code": "GD07-062",
+"name": "Anavel Gato's Gelgoog",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon"
+],
+"link": "[Anavel Gato]",
+"linkRefs": [
+"Anavel Gato"
+],
+"effect": "【Attack】Place the top card of your deck into your trash. If you place a (Zeon) Unit card with this effect, this Unit gets AP+1 during this turn.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-062",
+"preview": true
+},
+{
+"code": "GD07-063",
+"name": "Gelgoog Marine Commander Type",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Delaz Fleet",
+"Space Pirates"
+],
+"link": "[Cima Garahau]",
+"linkRefs": [
+"Cima Garahau"
+],
+"effect": "【During Pair】【Destroyed】All players draw 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-063",
+"preview": true
+},
+{
+"code": "GD07-064",
+"name": "Cherudim Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"CB",
+"GN Drive"
+],
+"link": "[Lockon Stratos]",
+"linkRefs": [
+"Lockon Stratos"
+],
+"effect": "【Deploy】If a damaged enemy Unit is in play, choose 1 of your (CB) Units. Reduce the next battle damage it receives this turn by 2.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-064",
+"preview": true
+},
+{
+"code": "GD07-066",
+"name": "Ghirarga Custom",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Vagan"
+],
+"link": "(Vagan) Trait",
+"linkRefs": [
+"Vagan"
+],
+"effect": "<Blocker> (Rest this Unit to change the attack target to it.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-066",
+"preview": true
+},
+{
+"code": "GD07-072",
+"name": "Jilsbain",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Vagan"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Deploy】If you have an (X-Rounder) Pilot in play, draw 1. If you do, discard 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-072",
+"preview": true
+},
+{
+"code": "GD07-073",
+"name": "Unicorn Gundam 02 Banshee Norn (Awakened)",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation"
+],
+"link": "[Riddhe Marcenas]",
+"linkRefs": [
+"Riddhe Marcenas"
+],
+"effect": "When playing this card from your hand, you may exile 1 to 5 Command cards in your trash from the game. If you do, play this card with Lv.-1 and cost-1 for each card exiled.\n【Deploy】Choose 1 white Command card from your trash. Add it to your hand.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-073",
+"preview": true
+},
+{
+"code": "GD07-074",
+"name": "Burning Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"MF",
+"Shuffle Alliance"
+],
+"link": "[Domon Kasshu]",
+"linkRefs": [
+"Domon Kasshu"
+],
+"effect": "When you activate a (Shuffle Alliance) Command's 【Main】/【Action】, this Unit gains <Suppression> during this turn.\n\n(Damage to Shields by an attack is dealt to the first 2 cards simultaneously.)\n【Attack】You may choose 1 (Special Move) Command card from your trash. Activate its 【Main】/【Action】. After its activation, exile that card in the trash from the game.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-074",
+"preview": true
+},
+{
+"code": "GD07-079",
+"name": "Jesta Cannon",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"Londo Bell"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "While there are 4 or more Command cards in your trash, this Unit gains <Blocker>.\n\n(Rest this Unit to change the attack target to it.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-079",
+"preview": true
+},
+{
+"code": "GD07-086",
+"name": "Shining Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"MF",
+"Shuffle Alliance"
+],
+"link": "[Domon Kasshu]",
+"linkRefs": [
+"Domon Kasshu"
+],
+"effect": "【Destroyed】Draw 1. Then, discard 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-086",
+"preview": true
+},
+{
+"code": "GD07-087",
+"name": "Hurricane Gundam",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"MF"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "While there is an (MF) Unit card in your trash, this Unit gains <Blocker>.\n【Attack】This Unit gets AP-4 during this turn.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-087",
+"preview": true
+},
+{
+"code": "GD07-089",
+"name": "Graham's Union Flag",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Superpower Bloc"
+],
+"link": "(Superpower Bloc) Trait",
+"linkRefs": [
+"Superpower Bloc"
+],
+"effect": "<Blocker> (Rest this Unit to change the attack target to it.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-089",
+"preview": true
+},
+{
+"code": "GD07-091",
+"name": "G-Exes Jackedge",
+"cardType": "UNIT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Space Pirates"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "<Blocker> (Rest this Unit to change the attack target to it.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-091",
+"preview": true
+},
+{
+"code": "GD07-093",
+"name": "Louise Halevy",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"A-Laws"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\n【Once per Turn】During your turn, when this Unit destroys an enemy Unit with battle damage, choose 1 of your (A-Laws) Units. It recovers 2 HP.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-093",
+"preview": true
+},
+{
+"code": "GD07-094",
+"name": "Shiro Amada",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"The 08th MS Team",
+"Southeast Asian Battlefront"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\n【When Paired】If you have 2 or more other (Southeast Asian Battlefront) Units in play, draw 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-094",
+"preview": true
+},
+{
+"code": "GD07-096",
+"name": "Kio Asuno",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"Asuno Family",
+"X-Rounder"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\n【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-096",
+"preview": true
+},
+{
+"code": "GD07-097",
+"name": "Norris Packard",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Southeast Asian Battlefront"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\nDuring your turn, while this Unit is (Southeast Asian Battlefront), it can't receive battle damage from enemy Units that are Lv.3 or lower.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-097",
+"preview": true
+},
+{
+"code": "GD07-099",
+"name": "Allenby Beardsley",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Gundam Fighter"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\nWhile this Unit is (MF), it gains <Breach 1>.\n\n(During your turn, when this Unit destroys an enemy Unit with battle damage, deal the specified amount of damage to the first card in that opponent's shield area.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-099",
+"preview": true
+},
+{
+"code": "GD07-101",
+"name": "Fram Nara",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Vagan",
+"X-Rounder"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\n【When Linked】If this Unit is damaged, draw 1.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-101",
+"preview": true
+},
+{
+"code": "GD07-103",
+"name": "Cima Garahau",
+"cardType": "PILOT",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Delaz Fleet",
+"Space Pirates"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Add this card to your hand.\n【When Paired】Place the top card of your deck into your trash. If you place a (Zeon) card with this effect, this Unit gets AP+1 during this turn.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-103",
+"preview": true
+},
+{
+"code": "GD07-108",
+"name": "Senior Noncom",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Earth Federation",
+"The 08th MS Team",
+"Southeast Asian Battlefront"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Main】Choose 1 rested enemy Unit. Deal 1 damage to it. If you have 3 or more Units in play, deal 2 damage instead.\n【Pilot】[Karen Joshua]",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-108",
+"preview": true
+},
+{
+"code": "GD07-111",
+"name": "Difference in Ability",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Choose 1 enemy Unit with <Blocker>. Deal 2 damage to it.\n【Action】Choose 1 of your Units battling an enemy Unit with <Blocker>. It gains <First Strike> during this battle.\n\n(While this Unit is attacking, it deals damage before the enemy Unit.)",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-111",
+"preview": true
+},
+{
+"code": "GD07-117",
+"name": "Mandala-Enjin Gokurakuojo",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Gundam Fighter",
+"Special Move"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-117",
+"preview": true
+},
+{
+"code": "GD07-119",
+"name": "Betrayal",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [],
+"link": "-",
+"linkRefs": [],
+"effect": "【Main】Choose 1 of your Units. Destroy it. If you do, choose 1 enemy player. That player chooses 1 of their Units. Destroy it.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-119",
+"preview": true
+},
+{
+"code": "GD07-121",
+"name": "Marie's Memories",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"CB",
+"Super Soldier"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Action】Choose 1 friendly Unit. During this battle, reduce damage it receives by 2. If it is a (CB) Link Unit, reduce it by 3 instead.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-121",
+"preview": true
+},
+{
+"code": "GD07-122",
+"name": "Erupting Burning Finger",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Shuffle Alliance",
+"Special Move"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Activate this card's 【Main】.\n【Main】/【Action】Choose 1 enemy Unit. It gets AP-3 during this turn. Then, if you have an attacking (MF) Unit with \"Burning Gundam\" in its card name in play, choose 1 enemy Unit with 0 AP. Destroy it.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-122",
+"preview": true
+},
+{
+"code": "GD07-125",
+"name": "Anti Federation Group",
+"cardType": "COMMAND",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [],
+"link": "-",
+"linkRefs": [],
+"effect": "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-125",
+"preview": true
+},
+{
+"code": "GD07-127",
+"name": "Lhasa Base",
+"cardType": "BASE",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Zeon",
+"Southeast Asian Battlefront",
+"Stronghold"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n【Once per Turn】During your turn, when a friendly (Southeast Asian Battlefront) Unit destroys an enemy Unit with battle damage, that friendly Unit may recover 1 HP.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-127",
+"preview": true
+},
+{
+"code": "GD07-130",
+"name": "13th Gundam Fight Tournament Finals Arena",
+"cardType": "BASE",
+"setCode": "GD07",
+"sourceTitle": "-",
+"traits": [
+"Stronghold"
+],
+"link": "-",
+"linkRefs": [],
+"effect": "【Burst】Deploy this card.\n【Deploy】Add 1 of your Shields to your hand.\n【Activate･Main】【Once per Turn】Rest this Base：If you have activated a (Special Move) Command's 【Main】/【Action】 during this turn, choose 1 of your rested Resources. Set it as active.",
+"detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-130",
+"preview": true
 }
 ]
 }
