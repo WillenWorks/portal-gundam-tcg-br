@@ -4142,7 +4142,8 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
   );
 
   return (
-    <div className="fixed inset-0">
+    // `data-intro-stage`: etapa da abertura, só leitura (o teste de tela da abertura acompanha por ela)
+    <div className="fixed inset-0" data-intro-stage={introStage}>
       {content}
       {/* Sprint 4 — celular em retrato: em vez de girar o board via CSS (bugava
           toque/overflow), pede o modo paisagem. */}
