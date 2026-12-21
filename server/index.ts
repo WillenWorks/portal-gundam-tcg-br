@@ -129,7 +129,7 @@ import {
   fetchEligibleDecks,
 } from "./metaAnalyticsService.ts";
 import { getPowerRankingsWithProvenance, getMatchupMatrix, getWeeklyTrends } from "./tournamentIntelligenceService.ts";
-import { getMetagameStats } from "./metagameTrendsService.ts";
+import { getMetagameStats, parseMetagameSource } from "./metagameTrendsService.ts";
 import { getAvailableFormats, getFormatMetaBreakdown, getFormatsEvolution } from "./seasonFormatMetaService.ts";
 import { runZeroForesightSimulationCached } from "./services/zeroForesightService.ts";
 import { getRegionalMetagame } from "./services/regionalMetaService.ts";
@@ -139,6 +139,7 @@ import { getVedaIndex, invalidateVedaIndex, registerVedaRoutes } from "./vedaSer
 import { archetypeRows, player as vedaPlayer } from "./vedaCore.ts";
 import { registerAdminDashboardRoutes } from "./routes/adminDashboardRoutes.ts";
 import { registerSupporterRoutes } from "./routes/supporterRoutes.ts";
+import { registerCardTrashRoutes } from "./routes/cardTrashRoutes.ts";
 import { registerPlayerPrivacyRoutes } from "./routes/playerPrivacyRoutes.ts";
 import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
@@ -1693,6 +1694,9 @@ registerSupporterRoutes(app, {
   currentUserId: (req) => (req as RequestWithUser).user?.userId,
 });
 
+// Lixeira de cartas do admin (restaurar carta/impressão ocultada): server/routes/cardTrashRoutes.ts
+registerCardTrashRoutes(app, { prisma, authRequired, roleRequired, pickRepresentativePrint });
+
 // Contadores de filas do admin (badge no botão "Admin"): server/routes/adminInboxRoutes.ts
 registerAdminInboxRoutes(app, { prisma, authRequired, roleRequired });
 // Mesa do instrutor (dicas de jogadas nos posts de análise): server/routes/instructorDeskRoutes.ts
@@ -2882,8 +2886,9 @@ app.get("/api/stats/metagame", async (req, res) => {
   if (!resolved) return res.status(404).json({ error: "Temporada não encontrada." });
   const { seasonId, season } = resolved;
 
-  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate });
-  res.json({ season, ...stats });
+  const source = parseMetagameSource(req.query.source);
+  const stats = await getMetagameStats(prisma, { seasonId, setId, color, trait, series, startDate, endDate, source });
+  res.json({ season, source, ...stats });
 });
 
 // Resolve o parâmetro seasonId da mesma forma que /api/stats/metagame ("current" ->

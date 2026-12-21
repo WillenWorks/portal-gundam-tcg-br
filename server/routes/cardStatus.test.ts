@@ -43,6 +43,31 @@ describe("cardStatus — lógica de playability", () => {
     expect(gd06.revisao).toBe(0);
   });
 
+  it("carta apta com cláusula adiada traz a ressalva e não conta a cláusula como implementada (GD07-074)", () => {
+    const c = getCardStatus("GD07-074");
+    expect(c.status).toBe("apta");
+    expect(c.ressalvas).toHaveLength(1);
+    expect(c.ressalvas?.[0].tipo).toBe("adiada");
+    expect(c.ressalvas?.[0].clausula).toMatch(/Special Move/);
+    expect(c.motivo).toMatch(/ressalva/i);
+    expect(c.implementedClauses).toBe((c.totalClauses ?? 0) - 1);
+  });
+
+  it("aproximação aceita vira ressalva sem tirar a cláusula da contagem (EB01-004, GD07-125)", () => {
+    for (const code of ["EB01-004", "GD07-125"]) {
+      const c = getCardStatus(code);
+      expect(c.status).toBe("apta");
+      expect(c.ressalvas?.map((r) => r.tipo)).toEqual(["aproximacao"]);
+      expect(c.implementedClauses).toBe(c.totalClauses);
+    }
+  });
+
+  it("as 5 cartas de deferred.ts do GD07 têm ressalva; as demais do set não", () => {
+    const gd07 = Object.values(getAllCardStatuses().cards).filter((c) => c.set === "GD07");
+    const comRessalva = gd07.filter((c) => c.ressalvas?.length).map((c) => c.code).sort();
+    expect(comRessalva).toEqual(["GD07-020", "GD07-073", "GD07-074", "GD07-096", "GD07-125"]);
+  });
+
   it("uma carta de EB01 implementada é apta (EB01-001)", () => {
     const eb01Playable = getCardStatus("EB01-001");
     expect(eb01Playable.status).toBe("apta");

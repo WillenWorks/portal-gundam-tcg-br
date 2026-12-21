@@ -6,8 +6,20 @@ import { ALL_CARD_DEFS, getCardDefByCode } from "../../src/modules/simulator/con
 import { isCardPlayable } from "../deckCoverageGate.ts";
 import type { CardDef } from "../../src/modules/simulator/engine/types.ts";
 import { isNonStatsCard } from "../../src/lib/deck-legality.ts";
+import { DEFERRED_CLAUSES } from "../../src/modules/simulator/content/deferred.ts";
 
 export type PlayabilityStatus = "apta" | "revisao" | "fora";
+
+/**
+ * Ressalva de uma carta "apta": uma cláusula registrada em `content/deferred.ts`.
+ * `aproximacao` = o efeito acontece, com uma diferença registrada;
+ * `adiada` = o motor ainda não faz aquela cláusula (a carta entra em deck, mas essa parte fica sem efeito).
+ */
+export interface CardStatusRessalva {
+  tipo: "aproximacao" | "adiada";
+  clausula: string;
+  comportamento: string;
+}
 
 export interface CardStatusEntry {
   code: string;
@@ -18,6 +30,7 @@ export interface CardStatusEntry {
   missingClauses?: string[];
   totalClauses?: number;
   implementedClauses?: number;
+  ressalvas?: CardStatusRessalva[];
 }
 
 export interface SetStatusSummary {
@@ -76,6 +89,22 @@ const CLAUSE_COVERAGE_PATH = path.join(REPO_ROOT, "src/modules/simulator/content
 const COVERAGE_PATH = path.join(REPO_ROOT, "src/modules/simulator/content/_index/coverage.json");
 
 let cachedResponse: CardStatusResponse | null = null;
+
+function ressalvasByCode(): Map<string, CardStatusRessalva[]> {
+  const map = new Map<string, CardStatusRessalva[]>();
+  for (const d of DEFERRED_CLAUSES) {
+    if (!d.cardCode || d.cardCode === "*") continue;
+    const code = d.cardCode.toUpperCase();
+    const list = map.get(code) ?? [];
+    list.push({
+      tipo: d.kind === "approximation" ? "aproximacao" : "adiada",
+      clausula: d.clause,
+      comportamento: d.reason,
+    });
+    map.set(code, list);
+  }
+  return map;
+}
 
 function loadJsonSafe<T>(filePath: string): T | null {
   try {
@@ -142,6 +171,7 @@ export function buildCardStatusResponse(): CardStatusResponse {
     allCodes.add(code.toUpperCase());
   }
 
+  const ressalvasMap = ressalvasByCode();
   const cardsMap: Record<string, CardStatusEntry> = {};
   const setBuckets = new Map<string, { total: number; aptas: number; revisao: number; fora: number }>();
 
@@ -212,6 +242,19 @@ export function buildCardStatusResponse(): CardStatusResponse {
       implementedClauses = clauseCard.clauses.filter((cl) => cl.by !== "missing" && cl.by !== "partial").length;
     }
 
+    // Carta apta com cláusula registrada em deferred.ts: continua aceita em deck (mesmo critério do
+    // isCardPlayable), mas o status público não pode dizer "100%". A cláusula adiada sai da contagem de
+    // implementadas; a aproximação conta (o efeito acontece, só com uma diferença registrada).
+    const ressalvas = status === "apta" ? ressalvasMap.get(code) : undefined;
+    if (ressalvas && ressalvas.length > 0) {
+      const adiadas = ressalvas.filter((r) => r.tipo === "adiada").length;
+      if (implementedClauses !== undefined) implementedClauses = Math.max(0, implementedClauses - adiadas);
+      motivo =
+        adiadas > 0
+          ? "Apta com ressalva: entra em deck, mas uma parte do texto ainda não acontece no simulador."
+          : "Apta com ressalva: o efeito acontece com uma diferença registrada em relação ao texto.";
+    }
+
     const entry: CardStatusEntry = {
       code,
       name,
@@ -220,6 +263,7 @@ export function buildCardStatusResponse(): CardStatusResponse {
       set,
       ...(missingClauses && missingClauses.length > 0 ? { missingClauses } : {}),
       ...(totalClauses !== undefined ? { totalClauses, implementedClauses } : {}),
+      ...(ressalvas && ressalvas.length > 0 ? { ressalvas } : {}),
     };
 
     cardsMap[code] = entry;
