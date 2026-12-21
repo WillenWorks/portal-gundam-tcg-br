@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "path";
 import babel from "@rolldown/plugin-babel";
 import react from "@vitejs/plugin-react";
@@ -15,9 +16,13 @@ function gitShaCurto(): string {
   }
 }
 
+const appVersion: string = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version ?? "dev";
+
 export default defineConfig({
   define: {
     "import.meta.env.VITE_ENGINE_SHA": JSON.stringify(process.env.VITE_ENGINE_SHA ?? gitShaCurto()),
+    // versão do package.json no rodapé (antes era texto fixo e ficou em 2.2.0 até a 2.4.0)
+    "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),
   },
   plugins: [
     react(),
