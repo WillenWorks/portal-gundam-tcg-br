@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMetagameStats } from "./metagameTrendsService.ts";
+import { getMetagameStats, parseMetagameSource } from "./metagameTrendsService.ts";
 
 /** Carta mínima válida pro shape esperado pelo serviço. */
 function card(overrides: Partial<{ id: string; cardModelId: string; nameEn: string; color: string | null; setId: string | null; cardType: string; trait: string | null; traits: string[]; series: string | null; sourceTitle: string | null }> = {}) {
@@ -201,5 +201,52 @@ describe("getMetagameStats", () => {
     expect(stats.provenance.tournaments[0].tier).toBe("SMALL_OFFICIAL");
     expect(stats.provenance.tournaments[1].sourceUrl).toBe("https://gundam-gcg.com/events/sp2026");
     expect(stats.provenance.tournaments[1].organizer).toBe("Bandai Namco Brasil");
+  });
+});
+
+describe("getMetagameStats — fonte dos dados", () => {
+  const hostedParticipant = (id: string, dateN: number, wins: number) => ({
+    deckSnapshotId: id,
+    event: { id: `ev-${id}`, name: "Liga Local", dateStart: day(dateN), venueName: "Loja X", tier: "UNOFFICIAL", hoster: null, _count: { participants: 8 } },
+    matchesAsA: Array.from({ length: wins }, () => ({ result: "PLAYER_A_WIN" })),
+    matchesAsB: [],
+  });
+  const calls = { report: 0, system: 0 };
+  const prisma = {
+    tournamentEntry: { findMany: async () => (calls.report++, TOURNAMENT_ENTRIES.slice(0, 2).map((e) => ({ ...e, tournament: { ...e.tournament, id: `t-${e.deckSnapshotId}` } }))) },
+    hostedEventParticipant: { findMany: async () => (calls.system++, [hostedParticipant("S5", 5, 2), hostedParticipant("S6", 6, 0)]) },
+    deckSnapshotItem: {
+      findMany: async ({ where }: { where: { deckSnapshotId: { in: string[] } } }) =>
+        where.deckSnapshotId.in.flatMap((id) => (SNAPSHOT_ITEMS[id] || []).map((item) => ({ deckSnapshotId: id, ...item }))),
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any;
+
+  it("sem filtro mistura as duas fontes e conta os decks de cada uma", async () => {
+    const stats = await getMetagameStats(prisma, { seasonId: null });
+    expect(stats.totalDecks).toBe(4);
+    expect(stats.provenance.bySource).toEqual({ report: 2, system: 2 });
+    expect(new Set(stats.provenance.tournaments.map((t) => t.source))).toEqual(new Set(["report", "system"]));
+  });
+
+  it("source=report não consulta eventos do site; source=system não consulta torneios reportados", async () => {
+    calls.report = 0;
+    calls.system = 0;
+    const report = await getMetagameStats(prisma, { seasonId: null, source: "report" });
+    expect(calls).toEqual({ report: 1, system: 0 });
+    expect(report.totalDecks).toBe(2);
+    expect(report.provenance.bySource).toEqual({ report: 2, system: 0 });
+
+    const system = await getMetagameStats(prisma, { seasonId: null, source: "system" });
+    expect(calls).toEqual({ report: 1, system: 1 });
+    expect(system.totalDecks).toBe(2);
+    expect(system.provenance.tournaments.every((t) => t.source === "system")).toBe(true);
+  });
+
+  it("parseMetagameSource só aceita report/system; o resto vira all", () => {
+    expect(parseMetagameSource("report")).toBe("report");
+    expect(parseMetagameSource("system")).toBe("system");
+    expect(parseMetagameSource("SYSTEM")).toBe("all");
+    expect(parseMetagameSource(undefined)).toBe("all");
   });
 });

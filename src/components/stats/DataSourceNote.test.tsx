@@ -91,6 +91,20 @@ describe("DataSourceNote", () => {
     expect(hrefs).toContain("https://animegeek.com.br/torneios/42");
   });
 
+  it("mostra a fonte de cada torneio e a contagem de listas por fonte", () => {
+    const withSource: MetagameProvenance = {
+      ...mockProvenance,
+      bySource: { report: 16, system: 8 },
+      tournaments: mockProvenance.tournaments.map((t, i) => ({ ...t, source: i === 0 ? "report" : "system" })),
+    };
+    render(<DataSourceNote provenance={withSource} />);
+    fireEvent.click(screen.getByRole("button", { name: /Ver 3 torneios/i }));
+
+    expect(screen.getAllByText("Torneio reportado")).toHaveLength(1);
+    expect(screen.getAllByText("Evento no site")).toHaveLength(2);
+    expect(screen.getByTestId("provenance-by-source")).toHaveTextContent("16 de torneios reportados · 8 de eventos rodados no site");
+  });
+
   it("filtra a lista de torneios no diálogo pelo campo de busca", () => {
     render(<DataSourceNote provenance={mockProvenance} />);
 
