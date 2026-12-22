@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- banco em memória: linhas soltas, como o Prisma devolve */
 import { describe, expect, it } from "vitest";
-import { applyRankedResult, eloDelta, expectedScore, kFactor, seasonStartRating } from "./rankedRating.ts";
+import { applyRankedResult, eloDelta, expectedScore, kFactor, rankedMatchSummary, seasonStartRating } from "./rankedRating.ts";
 
 function fakePrisma() {
   const db = { ratings: [] as any[], results: [] as any[] };
@@ -85,5 +85,61 @@ describe("applyRankedResult", () => {
     // parte de 1150 (metade do caminho de 1300 até 1000) e perde para um 1000 com K 40
     expect(u1.rating).toBe(1150 + eloDelta(1150, 1000, 0, 0));
     expect(db.ratings.find((r) => r.id === "old").rating).toBe(1300);
+  });
+});
+
+describe("erro do motor × empate de regra", () => {
+  it("trigger_loop_guard chega como DRAW no log e não conta; os dois sem deck é empate de verdade", async () => {
+    const { prisma, db } = fakePrisma();
+    expect(await applyRankedResult(prisma, { matchId: "m1", playerAId: "u1", playerBId: "u2", winner: "DRAW", winReason: "trigger_loop_guard" }, "GD07")).toEqual({
+      applied: false,
+      reason: "no_winner",
+    });
+    expect(db.ratings).toHaveLength(0);
+    expect(await applyRankedResult(prisma, { matchId: "m2", playerAId: "u1", playerBId: "u2", winner: "DRAW", winReason: "deckOut" }, "GD07")).toMatchObject({ applied: true });
+  });
+});
+
+describe("rankedMatchSummary", () => {
+  it("dá o resultado do lado de quem pergunta e nada para quem não jogou", async () => {
+    const { prisma } = fakePrisma();
+    await applyRankedResult(prisma, { matchId: "m1", playerAId: "u1", playerBId: "u2", winner: "B" }, "GD07");
+    expect(await rankedMatchSummary(prisma, "m1", "u1")).toEqual({ matchId: "m1", seasonCode: "GD07", outcome: "loss", before: 1000, delta: -20, after: 980 });
+    expect(await rankedMatchSummary(prisma, "m1", "u2")).toMatchObject({ outcome: "win", delta: 20, after: 1020 });
+    expect(await rankedMatchSummary(prisma, "m1", "u3")).toBeNull();
+    expect(await rankedMatchSummary(prisma, "m2", "u1")).toBeNull();
+  });
+});
+
+describe("da fila ao rating (caminho completo, sem banco)", () => {
+  it.each(["desistência", "abandono"])("duas contas na ranqueada: %s conta como derrota, uma vez só", async (how) => {
+    const { prisma, db } = fakePrisma();
+    const store = await import("../src/modules/simulator/server/matchStore.ts");
+    const { buildSt01DeckList } = await import("../src/modules/simulator/fixtures/st01Deck.ts");
+    const applied: Promise<unknown>[] = [];
+    store.setMatchLogSink((log) => {
+      if (log.mode === "ranked") applied.push(applyRankedResult(prisma, log, "GD06"));
+    });
+    try {
+      const deckList = buildSt01DeckList();
+      const p1 = `p1-${how}`;
+      const p2 = `p2-${how}`;
+      store.joinQueue({ userId: p1, displayName: "P1", deckKey: "ST01", deckList, mode: "ranked" });
+      const joined = store.joinQueue({ userId: p2, displayName: "P2", deckKey: "ST01", deckList, mode: "ranked" });
+      const match = store.getMatch(joined.matchId!)!;
+      expect(store.matchViewFor(match, "A").mode).toBe("ranked");
+      const winnerSeat = match.seats.A!.userId === p1 ? "A" : "B";
+      if (how === "abandono") {
+        match.lastSeenAt[winnerSeat === "A" ? "B" : "A"] = Date.now() - 60 * 60_000;
+        store.claimAbandonWin(match.id, p1);
+      } else {
+        store.resignMatch(match.id, p2);
+      }
+      expect(applied).toHaveLength(1);
+      await Promise.all(applied);
+      expect(db.ratings.map((r) => [r.userId, r.rating]).sort()).toEqual([[p1, 1020], [p2, 980]]);
+    } finally {
+      store.setMatchLogSink(null);
+    }
   });
 });

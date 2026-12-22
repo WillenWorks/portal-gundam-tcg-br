@@ -268,6 +268,8 @@ export interface MatchView {
   serverNow: number;
   /** valor de `autoPassActionStep` do assento deste viewer (docs/19, Sessão 2) — pra UI renderizar o toggle. */
   autoPassActionStep: boolean;
+  /** casual | ranked | training — a tela mostra o rating no fim da ranqueada */
+  mode: MatchRecord["mode"];
   format: MatchFormat;
   matchStatus: MatchStatus;
   bo3Score: { A: number; B: number };
@@ -313,6 +315,7 @@ export function matchViewFor(match: MatchRecord, seat: PlayerId, eventsFrom?: nu
     version: match.version,
     serverNow: Date.now(),
     autoPassActionStep: match.seats[seat]?.autoPassActionStep ?? false,
+    mode: match.mode ?? "casual",
     format: match.format ?? "bo1",
     matchStatus: match.matchStatus ?? (match.state.gameOver ? "FINISHED" : (match.seats.A && match.seats.B ? "PLAYING" : "WAITING_PLAYERS")),
     bo3Score: match.bo3Score ?? { A: 0, B: 0 },
