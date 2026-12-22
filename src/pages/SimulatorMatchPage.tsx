@@ -1266,7 +1266,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       setSceneLocked(false);
      
     }
-  }, [processIncomingView, waitForPhaseBanners, hasQueuedPhaseBanners]);
+  }, [processIncomingView, waitForPhaseBanners, hasQueuedPhaseBanners, introStageRef, waitForIntroStageChange]);
 
   const applyIncomingView = useCallback(
     (incoming: SimulatorMatchView) => {
@@ -1671,7 +1671,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
     } else if ((prev.handLen === 0 && cur.handLen >= 5 && cur.turnNumber <= 1) || (prev.handLen < cur.handLen && cur.turnNumber === 1)) {
       setSetupAnim("deal-hand");
     }
-  }, [matchView, introStage]);
+  }, [matchView, introStage, setIntroStage]);
 
   const { handleSetupAnimDone } = useOpeningSequence({
     matchView,
