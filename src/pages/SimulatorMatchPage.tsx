@@ -241,7 +241,8 @@ import { LanguageSwitcher } from "@/components/layout/shared/LanguageSwitcher";
 import { ABANDON_THRESHOLD_MS, BURST_TARGET_KEY, EXIT_ROUTE, GAME_OVER_REDIRECT_MS, MOBILE_QUERY, PHASE_LABEL, PORTRAIT_QUERY, SETUP_ANIM_LABEL, VIEW_QUEUE_ITEM_TIMEOUT_MS, WIDE_QUERY } from "@/modules/simulator/ui/match/matchConstants";
 import { deckCenter, handCardPoint, handCenter, handLandingPoint, rectCenter, rightEdgeOf, shieldRailCenter, zoneAnchorOf } from "@/modules/simulator/ui/match/boardGeometry";
 import { errorMessage, findPublicCard, hasHighManeuverInView, isHidden, isLinkedInViews } from "@/modules/simulator/ui/match/viewCards";
-import { buildTurn1StagedViews, buildTurnStagedViews, endOfTurnBanners, heldFromMenu, isPostSetupView } from "@/modules/simulator/ui/match/stagedViews";
+import { useIntroStage, useOpeningSequence } from "@/modules/simulator/ui/match/useOpeningSequence";
+import { buildTurnStagedViews, endOfTurnBanners, heldFromMenu, isPostSetupView } from "@/modules/simulator/ui/match/stagedViews";
 import { useMediaQuery } from "@/modules/simulator/ui/match/useMediaQuery";
 import { usePhaseBannerQueue } from "@/modules/simulator/ui/match/usePhaseBannerQueue";
 import type { HandPlayMode, HandPreview, PendingAction } from "@/modules/simulator/ui/match/matchTypes";
@@ -392,37 +393,11 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
   const isMobile = useMediaQuery(MOBILE_QUERY);
 
   // Estados do Sequenciador de Abertura Tática
-  const [introStage, setIntroStage] = useState<
-    | "field-ready"
-    | "player-choice"
-    | "field-highlight"
-    | "deck-appear"
-    | "deck-shuffle"
-    | "deal-hand"
-    | "hand-revealed"
-    | "mulligan-decision"
-    | "waiting-opponent-mulligan"
-    | "mulligan-anim"
-    | "deal-shields"
-    | "ex-reveal"
-    | "phase-banner"
-    | "complete"
-  >("field-ready");
+  const { introStage, setIntroStage, introStageRef, waitForIntroStageChange } = useIntroStage();
   // spec simulador-cadencia-de-mesa (P1) — o oponente trocou a mão: os dois veem a mão dele voltar, o deck embaralhar
   // e 5 novas saírem; a minha decisão espera essa cena
   const [oppMulliganKey, setOppMulliganKey] = useState<number | null>(null);
   const introInitializedRef = useRef(false);
-  const mulliganDidMulliganRef = useRef(false);
-  const introStageRef = useRef(introStage);
-  const introStageResolveRef = useRef<(() => void) | null>(null);
-
-  // a fila de visões reavalia a cada etapa da abertura (ela pode passar a esperar justamente a visão que está na fila);
-  // o ref muda antes de acordar a fila, que lê a etapa nova
-  useEffect(() => {
-    introStageRef.current = introStage;
-    introStageResolveRef.current?.();
-    introStageResolveRef.current = null;
-  }, [introStage]);
 
   const { phaseBannerQueue, enqueuePhaseBanners, waitForPhaseBanners, hasQueuedPhaseBanners, handlePhaseBannerDone } = usePhaseBannerQueue();
 
@@ -1258,16 +1233,7 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
         };
         const guardUntil = Date.now() + 15_000;
         while (isPostSetupView(peekNext.view) && introStageRef.current !== "complete" && !closesSetupForMe() && Date.now() < guardUntil) {
-          await Promise.race([
-            new Promise<void>((resolve) => {
-              const prev = introStageResolveRef.current;
-              introStageResolveRef.current = () => {
-                prev?.();
-                resolve();
-              };
-            }),
-            new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, guardUntil - Date.now()))),
-          ]);
+          await waitForIntroStageChange(guardUntil - Date.now());
         }
 
         if (hasQueuedPhaseBanners()) {
@@ -1707,59 +1673,17 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
     }
   }, [matchView, introStage]);
 
-  // fim da abertura: a mesa do turno 1 e os banners dele
-  const startTurnOneBanners = useCallback(() => {
-    const postSetupView = viewQueueRef.current.find((item) => isPostSetupView(item.view)) ?? matchView;
-    setIntroStage("phase-banner");
-    if (!postSetupView) {
-      setIntroStage("complete");
-      return;
-    }
-    void playTurnStart(buildTurn1StagedViews(postSetupView), postSetupView.seat).finally(() => setIntroStage("complete"));
-  }, [matchView, playTurnStart]);
-
-  // Temporizadores automáticos das etapas sequenciais da abertura
-  useEffect(() => {
-    if (!matchView || introStage === "complete") return;
-
-    if (introStage === "field-ready") {
-      const t = setTimeout(() => {
-        setIntroStage("player-choice");
-      }, getScaledDuration(SCENE_MS.opening.fieldReady));
-      return () => clearTimeout(t);
-    }
-
-    if (introStage === "field-highlight") {
-      sfx.playNewtypeFlash();
-      const t = setTimeout(() => {
-        setIntroStage("deck-appear");
-      }, getScaledDuration(SCENE_MS.opening.fieldHighlight));
-      return () => clearTimeout(t);
-    }
-
-    if (introStage === "deck-appear") {
-      sfx.playDeploy();
-      const t = setTimeout(() => {
-        setIntroStage("deck-shuffle");
-        setSetupAnim("shuffle");
-      }, getScaledDuration(SCENE_MS.opening.deckAppear));
-      return () => clearTimeout(t);
-    }
-
-    if (introStage === "hand-revealed") {
-      const t = setTimeout(() => {
-        setIntroStage("mulligan-decision");
-      }, getScaledDuration(SCENE_MS.opening.handRevealed));
-      return () => clearTimeout(t);
-    }
-
-    // EX Base (e EX Resource de quem joga em 2º) aparecem depois dos escudos; então o turno 1 é anunciado
-    if (introStage === "ex-reveal") {
-      const t = setTimeout(() => startTurnOneBanners(), getScaledDuration(SCENE_MS.opening.exReveal));
-      return () => clearTimeout(t);
-    }
-  }, [introStage, matchView, startTurnOneBanners]);
-
+  const { handleSetupAnimDone } = useOpeningSequence({
+    matchView,
+    introStage,
+    setIntroStage,
+    setupAnim,
+    setSetupAnim,
+    oppMulliganKey,
+    phaseBannerQueue,
+    viewQueueRef,
+    playTurnStart,
+  });
 
   // Reseta confirmação de fim de turno quando deixa de ser o turno do jogador
   useEffect(() => {
@@ -1770,35 +1694,6 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       setShowEndTurnConfirm(false);
     }
   }, [matchView]);
-
-  // Callback de término de animações de setup/abertura
-  const handleSetupAnimDone = useCallback(() => {
-    setSetupAnim(null);
-    if (introStage === "deck-shuffle") {
-      setIntroStage("deal-hand");
-      setSetupAnim("deal-hand");
-    } else if (introStage === "deal-hand") {
-      setIntroStage("hand-revealed");
-    } else if (introStage === "mulligan-anim") {
-      // a preparação fecha quando os dois decidiram; o efeito abaixo segue para os escudos assim que a visão chegar
-      setIntroStage("waiting-opponent-mulligan");
-    } else if (introStage === "deal-shields") {
-      setIntroStage("ex-reveal");
-    }
-  }, [introStage]);
-
-  // Sincronização de Mulligan: quando o oponente conclui o mulligan dele,
-  // se o jogador local estava em waiting-opponent-mulligan, avança para deal-shields
-  useEffect(() => {
-    if (introStage !== "waiting-opponent-mulligan" || !matchView) return;
-    // só segue com a preparação fechada (ninguém com Mulligan pendente): quem começa decide primeiro, e a pendência do
-    // oponente só nasce depois da minha decisão — olhar só a dele fazia a abertura seguir sem esperar o bot.
-    // A troca de mão do oponente termina antes dos escudos saírem.
-    if (isPostSetupView(matchView.view) && oppMulliganKey === null) {
-      setIntroStage("deal-shields");
-      setSetupAnim("deal-shields");
-    }
-  }, [introStage, matchView, oppMulliganKey]);
 
   // Banner da End Phase: o Action Step da End Phase SEMPRE existe pelas regras
   // (CR — End Phase: Action Step → End Step → Hand Step → Cleanup), então o
@@ -1821,21 +1716,6 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
 
     enqueuePhaseBanners(["FASE DE AÇÕES"]);
   }, [matchView, introStage, enqueuePhaseBanners]);
-
-
-  // Recuperação de segurança: se a partida já está em andamento avançado (Turno 2+, sem mulligan ativo nem animação em curso),
-  // garante que os controles do jogador fiquem liberados caso a máquina de estados tenha ficado desincronizada (ex: reconexão).
-  useEffect(() => {
-    if (!matchView || introStage === "complete") return;
-    const v = matchView.view;
-    const hasMulligan = v.pendingDecision.A?.kind === "mulligan" || v.pendingDecision.B?.kind === "mulligan";
-    if (!hasMulligan && v.turnNumber > 1 && setupAnim === null && phaseBannerQueue.length === 0) {
-      const t = setTimeout(() => {
-        setIntroStage("complete");
-      }, 1200);
-      return () => clearTimeout(t);
-    }
-  }, [matchView, introStage, setupAnim, phaseBannerQueue]);
 
   // docs/55 tarefa 4 — Auto-pass do Passo de Ação: se eu tenho prioridade e
   // não tenho NENHUMA jogada real (nem Comando 【Action】 pagável na mão, nem
@@ -3494,13 +3374,11 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
           cardW={handCardW(seat) ?? 60}
           onResolve={(keep) => {
             if (keep) {
-              mulliganDidMulliganRef.current = false;
               // os escudos saem quando a preparação fechar (a visão que fecha é a minha resposta, se eu decidi por
               // último, ou a decisão do oponente, se eu comecei)
               setIntroStage("waiting-opponent-mulligan");
               runAction({ kind: "resolveMulligan", keep: true });
             } else {
-              mulliganDidMulliganRef.current = true;
               setIntroStage("mulligan-anim");
               setSetupAnim("mulligan");
               runAction({ kind: "resolveMulligan", keep: false });
