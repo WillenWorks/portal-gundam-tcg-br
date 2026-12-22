@@ -15,6 +15,24 @@ _Nada ainda._
 
 ---
 
+## [2.4.2] — 2026-12-22
+
+**Rating na tela de resultado** e correções da ranqueada em beta.
+
+### Arena
+- **Rating no fim da ranqueada**: a tela de resultado mostra quanto você ganhou ou perdeu e o rating novo.
+- **Falha do motor não mexe no rating**: partida encerrada por segurança, sem vencedor, contava como empate; agora não conta.
+- **Partida sem vencedor** aparece como "Empate" (antes dizia "Você perdeu").
+
+### Portal
+- **Regras e FAQs por carta**: a regra cadastrada no painel ou importada passa a valer para a carta, em qualquer impressão, e aparece na página dela.
+
+### Interno
+- Sequência de abertura da partida em hooks próprios.
+- Workflows esperam a VPS responder e repetem o envio de arquivos quando a rede falha.
+
+---
+
 ## [2.4.1] — 2026-12-21
 
 **Anúncio da ranqueada**: popup de novidade e selo de beta.
