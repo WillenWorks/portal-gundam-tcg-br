@@ -1782,8 +1782,8 @@ export const api = {
     request<RulesAskResponse>("/rules/ask", { method: "POST", body: JSON.stringify(cardCode ? { question, cardCode } : { question }) }),
   rateRulesAnswer: (id: string, value: 1 | -1, note?: string) =>
     request<{ ok: true }>(`/rules/ask/${id}/feedback`, { method: "POST", body: JSON.stringify(note ? { value, note } : { value }) }),
-  createRuling: (payload: any) => mutate<any>("/rulings", { method: "POST", body: JSON.stringify(payload) }, ["/rulings", "/rulings/filters"]),
-  updateRuling: (id: string, payload: any) => mutate<any>(`/rulings/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/rulings", "/rulings/filters"]),
+  createRuling: (payload: any) => mutate<any>("/rulings", { method: "POST", body: JSON.stringify(payload) }, ["/rulings", "/rulings/filters", "/cards"]),
+  updateRuling: (id: string, payload: any) => mutate<any>(`/rulings/${id}`, { method: "PUT", body: JSON.stringify(payload) }, ["/rulings", "/rulings/filters", "/cards"]),
   deleteRuling: (id: string) => mutate<void>(`/rulings/${id}`, { method: "DELETE" }, ["/rulings", "/rulings/filters"]),
   importRulings: (payload: any) => mutate<{ imported: number }>("/import/rulings", { method: "POST", body: JSON.stringify(payload) }, ["/rulings", "/rulings/filters"]),
   /** Sem as listas de cartas das participações. Sem `limit`, a lista completa só vem para quem administra. */
