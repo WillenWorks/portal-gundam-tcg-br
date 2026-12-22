@@ -11,6 +11,14 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
+_Nada ainda._
+
+---
+
+## [2.4.2] — 2026-12-22
+
+**Rating na tela de resultado** e correções da ranqueada em beta.
+
 ### Arena
 - **Rating no fim da ranqueada**: a tela de resultado mostra quanto você ganhou ou perdeu e o rating novo.
 - **Falha do motor não mexe no rating**: partida encerrada por segurança, sem vencedor, contava como empate; agora não conta.
