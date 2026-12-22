@@ -211,7 +211,7 @@ export function LatestCollectionsSection() {
                       </h3>
                       {set.releaseDate && (
                         <p className="text-[11px] text-slate-400 dark:text-slate-400 light:text-slate-600 mt-1 font-mono">
-                          {tr("Lançamento", "Release")}: {new Date(set.releaseDate).toLocaleDateString(locale)}
+                          {tr("Lançamento", "Release")}: {new Date(set.releaseDate).toLocaleDateString(locale, { timeZone: "UTC" })}
                         </p>
                       )}
                     </div>

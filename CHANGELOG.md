@@ -11,7 +11,12 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
-_Nada ainda._
+### Portal
+- **Calendário de lançamentos** com as datas oficiais de Blazing Fist (GD07), Cosmic Crisis (EB02), Unicorn Awakening (ST15) e Astral Brightness (GD08).
+- **Data das coleções** aparecia um dia antes para quem está no Brasil; agora mostra o dia certo.
+
+### Interno
+- A política de segurança do site deixa passar a medição do Google Analytics que estava sendo bloqueada.
 
 ---
 

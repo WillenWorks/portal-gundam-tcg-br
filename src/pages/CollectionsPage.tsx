@@ -71,7 +71,7 @@ export default function CollectionsPage() {
 
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="outline" className="rounded-none border-white/15 bg-white/5 text-slate-300 dark:text-slate-300 light:text-slate-700">
-                    {release ? `${isFuture ? "Previsto" : "Publicado"} ${release.toLocaleDateString("pt-BR")}` : "Data pendente"}
+                    {release ? `${isFuture ? "Previsto" : "Publicado"} ${release.toLocaleDateString("pt-BR", { timeZone: "UTC" })}` : "Data pendente"}
                   </Badge>
                   {set.coverImage ? (
                     <Badge variant="outline" className="rounded-none border-accent/40 bg-accent/10 text-accent">capa vinculada</Badge>

@@ -79,7 +79,7 @@ export default function SetDetailPage() {
                     {setData.shortDescription || "Página pública pronta para virar a entrada principal de cada coleção, com capa própria, metadados e leitura contextual de cartas."}
                   </p>
                   <div className="mt-4 grid gap-3 text-sm text-slate-300 md:grid-cols-2">
-                    <div className="panel-cut border surface-strong p-3">Lançamento: {releaseDate ? releaseDate.toLocaleDateString("pt-BR") : "não cadastrado"}</div>
+                    <div className="panel-cut border surface-strong p-3">Lançamento: {releaseDate ? releaseDate.toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "não cadastrado"}</div>
                     <div className="panel-cut border surface-strong p-3">Nome EN: {setData.nameEn}</div>
                   </div>
                 </div>
