@@ -387,6 +387,15 @@ async function main() {
     const slides = buildSlides();
     const slideFiles = slides.map((_, i) => file(`${i + 1}.jpg`));
     const done = await renderSlides(slides, slideFiles.map((f) => f.abs));
+    // o Chromium da VPS às vezes recusa um screenshot ("Unable to capture screenshot", visto no slide 1 em 22/12):
+    // tenta de novo só os que falharam, até 3 vezes, antes de desistir
+    for (let attempt = 1; attempt <= 3 && done.some((ok) => !ok); attempt += 1) {
+      const failed = done.map((ok, i) => (ok ? -1 : i)).filter((i) => i >= 0);
+      console.log(`slides ${failed.map((i) => i + 1).join(", ")} não renderizaram; tentativa ${attempt} de 3`);
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+      const retry = await renderSlides(failed.map((i) => slides[i]), failed.map((i) => slideFiles[i].abs));
+      failed.forEach((i, k) => (done[i] = retry[k]));
+    }
     if (done.some((ok) => !ok)) throw new Error(`slides que não renderizaram: ${done.map((ok, i) => (ok ? "" : i + 1)).filter(Boolean).join(", ")}`);
     const mediaUrls = slideFiles.map((f) => f.url);
     console.log(`carrossel: ${mediaUrls.length} slides`);
