@@ -233,6 +233,7 @@ import {
   captureSimulatorSnapshot,
   type BugReportSnapshot,
 } from "@/modules/simulator/ui";
+import { RankedMatchDelta } from "@/components/ranked/RankedMatchDelta";
 import { ClockedActionDock, ClockedCenterDecisionModal, ClockedGameOverOverlay, TurnTimeWarnings } from "@/modules/simulator/ui/MatchClockViews";
 import { useIsPast } from "@/modules/simulator/ui/matchClock";
 import { useSiteLanguage } from "@/i18n/siteLanguage";
@@ -2014,8 +2015,9 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
   const gameOverResult = view.gameOver
     ? {
         won: view.gameOver.winner === seat,
+        draw: view.gameOver.winner === null,
         reason: view.gameOver.reason,
-        reasonLabel: gameOverReasonLabel(view.gameOver.reason, view.gameOver.winner === seat),
+        reasonLabel: gameOverReasonLabel(view.gameOver.reason, view.gameOver.winner === seat, view.gameOver.winner === null),
       }
     : null;
 
@@ -4129,10 +4131,14 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
       {gameOverResult ? (
         <ClockedGameOverOverlay
           won={gameOverResult.won}
+          draw={gameOverResult.draw}
           reason={gameOverResult.reason}
           redirectAt={redirectAt}
           onLeave={leaveMatchScreen}
         >
+          {matchView?.mode === "ranked" ? (
+            <RankedMatchDelta matchId={matchView.matchId} counts={gameOverResult.reason !== "trigger_loop_guard"} />
+          ) : null}
           {matchView?.botCounter && matchView.botDeckList?.length ? (
             <ZeroCounterDeckSummary counter={matchView.botCounter} entries={matchView.botDeckList} />
           ) : null}

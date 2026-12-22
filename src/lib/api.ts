@@ -213,6 +213,16 @@ export interface RankedMe {
   provisional: boolean;
 }
 
+/** resultado de uma partida ranqueada para quem jogou (GET /ranked/matches/:id) */
+export interface RankedMatchSummary {
+  matchId: string;
+  seasonCode: string;
+  outcome: "win" | "loss" | "draw";
+  before: number;
+  delta: number;
+  after: number;
+}
+
 export interface RankedLeaderboard {
   seasonCode: string;
   currentSeasonCode: string;
@@ -1079,6 +1089,8 @@ export type SimulatorMatchView = {
   serverNow: number;
   /** valor de `autoPassActionStep` do assento deste viewer (docs/19, Sessão 2). */
   autoPassActionStep: boolean;
+  /** ausente em servidor antigo */
+  mode?: "casual" | "ranked" | "training";
   format?: "bo1" | "bo3";
   matchStatus?: "WAITING_PLAYERS" | "READY_TO_START" | "PLAYING" | "SIDEBOARDING" | "FINISHED";
   bo3Score?: { A: number; B: number };
@@ -1931,6 +1943,8 @@ export const api = {
     request<SimulatorQueueStatus>("/simulator/queue/join", { method: "POST", body: JSON.stringify({ deck, mode }) }),
   /** ranqueada: rating da própria conta na temporada atual (Elo; provisional nas 10 primeiras partidas) */
   getRankedMe: () => request<RankedMe>("/ranked/me", undefined, { bypassCache: true }),
+  getRankedMatch: (matchId: string) =>
+    request<{ result: RankedMatchSummary | null }>(`/ranked/matches/${encodeURIComponent(matchId)}`, undefined, { bypassCache: true }),
   /** ranqueada: top 100 da temporada (season = código; padrão a atual) */
   getRankedLeaderboard: (season?: string) =>
     request<RankedLeaderboard>(`/ranked/leaderboard${season ? `?season=${encodeURIComponent(season)}` : ""}`, undefined, { ttlMs: 30_000 }),
