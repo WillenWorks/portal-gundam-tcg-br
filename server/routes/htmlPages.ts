@@ -165,7 +165,7 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
       const cards = await cardRowsFor(prisma, { setId: set.id });
       return {
         title: `${name} (${set.code})`,
-        description: `Coleção ${set.code} de Gundam Card Game${set.releaseDate ? `, lançada em ${dayPt(set.releaseDate)}` : ""}: todas as cartas da coleção, com filtros e imagens.`,
+        description: `Coleção ${set.code} de Gundam Card Game${set.releaseDate ? `, com lançamento em ${dayPt(set.releaseDate)}` : ""}: todas as cartas da coleção, com filtros e imagens.`,
         image: set.coverImage,
         body: setBody({
           code: set.code, name, releaseDate: dayPt(set.releaseDate) || undefined, typeLabel: SET_KIND_PT[set.setType], season: set.season?.name,

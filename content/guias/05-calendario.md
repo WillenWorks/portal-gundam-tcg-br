@@ -13,12 +13,15 @@ Esta página responde a duas perguntas: "quando sai a próxima coleção?" e "te
 
 | Coleção | Código | Lançamento | Status |
 | --- | --- | --- | --- |
+| Astral Brightness | GD08 | 23/04/2027 | Anunciada |
+| Starter Deck 15: Unicorn Awakening | ST15 | 16/04/2027 | Anunciado |
+| Cosmic Crisis (booster extra) | EB02 | 26/02/2027 | Anunciada |
+| Blazing Fist | GD07 | 29/01/2027 | Próxima coleção, em spoilers |
 | Stardust Trails | GD06 | 30/10/2026 | Lançada (temporada atual) |
 | Starter Decks 11 a 14 (Aquatic Assault, Raging Onslaught, Silent Barrage, Heavy Dominion) | ST11–ST14 | 25/09/2026 | Lançados |
 | Freedom Ascension | GD05 | 24/07/2026 | Lançada |
-| GD07 | GD07 | Sem data confirmada | Aguardando anúncio |
 
-Assim que a data da GD07 for confirmada, ela entra aqui e em [Coleções](/sets).
+As datas são as do site oficial do jogo em inglês. No Brasil, a chegada às lojas pode variar: confirme com a sua antes de se programar.
 
 ## Do pré-release ao torneio
 

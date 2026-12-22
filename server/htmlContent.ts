@@ -237,7 +237,7 @@ const cardTable = (cards: CardRow[]) =>
 export function setBody(s: { code: string; name: string; releaseDate?: string; typeLabel?: string; description?: string | null; notes?: string | null; season?: string | null; cards: CardRow[] }): string {
   return pageShell({
     title: `${s.name} (${s.code})`,
-    lead: `Coleção de Gundam Card Game${s.releaseDate ? ` lançada em ${s.releaseDate}` : ""}, com ${s.cards.length} cartas.`,
+    lead: `Coleção de Gundam Card Game com ${s.cards.length} cartas${s.releaseDate ? `, lançamento em ${s.releaseDate}` : ""}.`,
     crumbs: [{ name: "Coleções", path: "/sets" }],
     sections: [
       section("Sobre a coleção", [dl([["Código", s.code], ["Tipo de produto", s.typeLabel], ["Lançamento", s.releaseDate], ["Temporada", s.season]]), paragraphs(s.description), paragraphs(s.notes)].join("\n")),
