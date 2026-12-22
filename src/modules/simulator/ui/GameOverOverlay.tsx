@@ -13,6 +13,8 @@ import { useSceneSound } from "../audio/useSceneSound";
 
 interface GameOverOverlayProps {
   won: boolean;
+  /** sem vencedor (os dois sem deck, ou o motor encerrou por segurança) */
+  draw?: boolean;
   reason: GameOverInfo["reason"];
   /** segundos até o redirect automático pro lobby (`null` = sem contagem). */
   redirectSeconds: number | null;
@@ -21,25 +23,26 @@ interface GameOverOverlayProps {
   children?: ReactNode;
 }
 
-export function GameOverOverlay({ won, reason, redirectSeconds, onLeave, children }: GameOverOverlayProps) {
+export function GameOverOverlay({ won, draw = false, reason, redirectSeconds, onLeave, children }: GameOverOverlayProps) {
   const { tr } = useSiteLanguage();
   useSceneSound(won ? "game.win" : "game.lose");
+  const title = draw ? tr("Empate", "Draw") : won ? tr("Você venceu", "You won") : tr("Você perdeu", "You lost");
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm"
       role="alertdialog"
-      aria-label={won ? tr("Você venceu", "You won") : tr("Você perdeu", "You lost")}
+      aria-label={title}
     >
       <div className="flex flex-col items-center gap-3 px-6 text-center">
         <p
           className={cn(
             "text-4xl font-black uppercase tracking-[0.12em] drop-shadow-[0_0_18px_currentColor] sm:text-6xl",
-            won ? "text-emerald-400" : "text-red-400",
+            draw ? "text-amber-300" : won ? "text-emerald-400" : "text-red-400",
           )}
         >
-          {won ? tr("Você venceu", "You won") : tr("Você perdeu", "You lost")}
+          {title}
         </p>
-        <p className="text-sm text-muted-portal sm:text-base">{gameOverReasonLabel(reason, won)}</p>
+        <p className="text-sm text-muted-portal sm:text-base">{gameOverReasonLabel(reason, won, draw)}</p>
         {children}
         <Button
           className="mt-3 rounded-arena bg-primary px-6 text-primary-foreground hover:bg-primary/90"

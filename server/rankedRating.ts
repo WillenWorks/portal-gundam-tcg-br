@@ -41,7 +41,12 @@ export interface RankedOutcomeInput {
   playerBId?: string | null;
   /** "A" | "B" | "DRAW" (ou null: sem vencedor) — mesmo formato de MatchLogDraft.winner */
   winner: string | null;
+  /** MatchLogDraft.winReason: separa o empate de regra (os dois sem deck) do encerramento por erro do motor */
+  winReason?: string | null;
 }
+
+/** fim de jogo por falha do simulador: a partida não conta para o rating de ninguém */
+export const ENGINE_FAILURE_REASONS: readonly string[] = ["trigger_loop_guard"];
 
 export type RankedApplyResult =
   | { applied: true; seasonCode: string; deltaA: number; deltaB: number; ratingA: number; ratingB: number }
@@ -57,7 +62,9 @@ export async function applyRankedResult(prisma: PrismaClient, input: RankedOutco
   const { matchId, playerAId, playerBId } = input;
   if (!playerAId || !playerBId) return { applied: false, reason: "missing_player" };
   if (playerAId === playerBId) return { applied: false, reason: "same_player" };
-  const winner = input.winner === "A" || input.winner === "B" || input.winner === "DRAW" ? input.winner : null;
+  // o log grava "DRAW" sempre que não há vencedor, inclusive quando o motor encerrou por segurança
+  const engineFailure = ENGINE_FAILURE_REASONS.includes(input.winReason ?? "");
+  const winner = !engineFailure && (input.winner === "A" || input.winner === "B" || input.winner === "DRAW") ? input.winner : null;
   if (!winner) return { applied: false, reason: "no_winner" };
 
   return prisma.$transaction(async (tx) => {
@@ -106,4 +113,24 @@ export async function applyRankedResult(prisma: PrismaClient, input: RankedOutco
     await bump(b, deltaB, scoreB);
     return { applied: true as const, seasonCode, deltaA, deltaB, ratingA, ratingB };
   });
+}
+
+export interface RankedMatchSummary {
+  matchId: string;
+  seasonCode: string;
+  outcome: "win" | "loss" | "draw";
+  before: number;
+  delta: number;
+  after: number;
+}
+
+/** resultado de UMA partida ranqueada do ponto de vista de quem jogou; null se ainda não contou ou se a conta não jogou */
+export async function rankedMatchSummary(prisma: PrismaClient, matchId: string, userId: string): Promise<RankedMatchSummary | null> {
+  const row = await prisma.rankedMatchResult.findUnique({ where: { matchId } });
+  if (!row || (row.playerAId !== userId && row.playerBId !== userId)) return null;
+  const isA = row.playerAId === userId;
+  const before = isA ? row.ratingABefore : row.ratingBBefore;
+  const delta = isA ? row.deltaA : row.deltaB;
+  const outcome = row.winner === "DRAW" ? "draw" : (row.winner === "A") === isA ? "win" : "loss";
+  return { matchId, seasonCode: row.seasonCode, outcome, before, delta, after: before + delta };
 }

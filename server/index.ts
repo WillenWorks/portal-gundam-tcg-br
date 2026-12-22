@@ -157,7 +157,7 @@ import { registerArticleAdminRoutes } from "./routes/articleAdminRoutes.ts";
 import { attachSocialSocket } from "./socialSocket.ts";
 import { createMailer, registerAuthEmailRoutes, sendVerificationEmail, validatePasswordRequirements } from "./authEmailService.ts";
 import { recaptchaVerifier } from "./recaptchaService.ts";
-import { applyRankedResult, OPEN_SEASON, PROVISIONAL_GAMES, seasonStartRating } from "./rankedRating.ts";
+import { applyRankedResult, OPEN_SEASON, PROVISIONAL_GAMES, rankedMatchSummary, seasonStartRating } from "./rankedRating.ts";
 import { captureServerError, initServerErrorMonitoring } from "./errorMonitoring.ts";
 import { createAuth, type AuthPayload, type RequestWithUser } from "./auth.ts";
 import { prismaWhereGuardExtension, whereGuardMode } from "./prismaWhereGuard.ts";
@@ -372,6 +372,21 @@ setBotTurnSink(({ matchId, seat, level }) => {
 // Gravação analítica e de treino para partidas finalizadas no Simulador.
 // Fire-and-forget: assíncrono, nunca bloqueia o motor; idempotente por matchId unique.
 setMatchLogSink((log) => {
+  // Ranqueada (server/rankedRating.ts): Elo da temporada atual; idempotente por partida. Separada do log de treino:
+  // uma falha ao gravar o log não pode tirar a contagem do jogador.
+  if (log.mode === "ranked") {
+    void (async () => {
+      const seasonCode = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
+      const result = await applyRankedResult(
+        prisma,
+        { matchId: log.matchId, playerAId: log.playerAId, playerBId: log.playerBId, winner: log.winner, winReason: log.winReason },
+        seasonCode,
+      );
+      if (!result.applied && result.reason !== "already_applied") console.info(`[SIMULADOR][RANQUEADA] partida ${log.matchId} não contou: ${result.reason}`);
+    })().catch((err) => {
+      console.error(`[SIMULADOR][RANQUEADA] falha ao contar a partida ${log.matchId}:`, err instanceof Error ? err.message : err);
+    });
+  }
   void (async () => {
     await prisma.simulatorMatchLog.upsert({
       where: { matchId: log.matchId },
@@ -396,12 +411,6 @@ setMatchLogSink((log) => {
         createdAt: new Date(log.createdAt),
       },
     });
-    // Ranqueada (server/rankedRating.ts): Elo da temporada atual; idempotente por partida
-    if (log.mode === "ranked") {
-      const seasonCode = (await loadFormatRule()).seasonCode ?? OPEN_SEASON;
-      const result = await applyRankedResult(prisma, { matchId: log.matchId, playerAId: log.playerAId, playerBId: log.playerBId, winner: log.winner }, seasonCode);
-      if (!result.applied && result.reason !== "already_applied") console.info(`[SIMULADOR][RANQUEADA] partida ${log.matchId} não contou: ${result.reason}`);
-    }
   })().catch((err) => {
     console.warn(`[SIMULADOR][MATCH-LOG] falha ao gravar log da partida ${log.matchId}:`, err instanceof Error ? err.message : err);
   });
@@ -5635,6 +5644,12 @@ app.get("/api/ranked/leaderboard", async (req, res) => {
     }));
   const seasonCodes = [...new Set([current, ...seasons.map((s) => s.seasonCode)])];
   res.json({ seasonCode, currentSeasonCode: current, seasonCodes, entries });
+});
+
+// "+N/−N" do fim da partida: só quem jogou vê; `result: null` = ainda não contou (a tela pergunta de novo)
+app.get("/api/ranked/matches/:matchId", authRequired, async (req: RequestWithUser, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ result: await rankedMatchSummary(prisma, String(req.params.matchId), req.user!.userId) });
 });
 
 app.get("/api/ranked/me", authRequired, async (req: RequestWithUser, res) => {
