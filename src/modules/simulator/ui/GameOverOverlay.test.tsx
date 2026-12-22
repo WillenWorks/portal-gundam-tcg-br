@@ -38,4 +38,11 @@ describe("GameOverOverlay", () => {
     expect(screen.getByText("Você perdeu")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Voltar ao lobby" })).toBeInTheDocument();
   });
+
+  it("sem vencedor: 'Empate', nunca 'Você perdeu'", () => {
+    render(<GameOverOverlay won={false} draw reason="deckOut" redirectSeconds={null} onLeave={vi.fn()} />);
+    expect(screen.getByText("Empate")).toBeInTheDocument();
+    expect(screen.queryByText("Você perdeu")).not.toBeInTheDocument();
+    expect(screen.getByText("Os dois jogadores ficaram sem cartas no deck")).toBeInTheDocument();
+  });
 });
