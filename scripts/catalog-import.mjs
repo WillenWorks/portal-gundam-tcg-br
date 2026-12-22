@@ -161,7 +161,8 @@ async function importRulings(items) {
         sourceType: ruling.sourceType,
         title: ruling.title,
         originalUrl: ruling.originalUrl || null,
-        cardId: card?.id || null,
+        // a ruling vale para a carta (CardModel), não para uma impressão
+        ...(card?.cardModelId ? { OR: [{ cardModelId: card.cardModelId }, { card: { is: { cardModelId: card.cardModelId } } }] } : { cardId: card?.id || null }),
       },
     });
 
@@ -179,6 +180,7 @@ async function importRulings(items) {
       officialUpdatedAt: toDateOrNull(ruling.officialUpdatedAt),
       translationStatus: ruling.translationStatus || "reviewed",
       cardId: card?.id || null,
+      cardModelId: card?.cardModelId || null,
     };
 
     if (existing) await prisma.ruling.update({ where: { id: existing.id }, data });

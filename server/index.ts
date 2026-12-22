@@ -145,6 +145,7 @@ import { registerAdminInboxRoutes } from "./routes/adminInboxRoutes.ts";
 import { registerInstructorDeskRoutes } from "./routes/instructorDeskRoutes.ts";
 import { registerPilotReportRoutes } from "./routes/pilotReportRoutes.ts";
 import { resizedUploads, resizeRateLimit } from "./imageResize.ts";
+import { NO_CARD, resolveRulingCard, rulingFields, withRulingCard } from "./rulingCardLink.ts";
 import { opponentMatchesOf, tallyByOpponentArchetype, type OpponentArchetypeRow, type OpponentMatch } from "./cardMatchupStats.ts";
 import { invalidateRulesIndex, registerRulesAssistantRoutes } from "./routes/rulesAssistantRoutes.ts";
 import { registerDiscordLinkRoutes } from "./routes/discordLinkRoutes.ts";
@@ -1075,13 +1076,14 @@ async function syncCardModelForCode(code: string) {
 
 async function upsertRulings(items: RulingImportInput[]) {
   for (const ruling of items) {
-    const card = ruling.cardCode ? await prisma.card.findFirst({ where: { code: ruling.cardCode } }) : null;
+    const link = (await resolveRulingCard(prisma, ruling.cardCode)) ?? NO_CARD;
     const existing = await prisma.ruling.findFirst({
       where: {
         sourceType: ruling.sourceType,
         title: ruling.title,
         originalUrl: ruling.originalUrl || null,
-        cardId: card?.id || null,
+        // a mesma carta por qualquer impressão (ou pelo vínculo antigo, só com cardId)
+        ...(link.cardModelId ? { OR: [{ cardModelId: link.cardModelId }, { card: { is: { cardModelId: link.cardModelId } } }] } : { cardId: link.cardId, cardModelId: null }),
       },
     });
 
@@ -1098,7 +1100,7 @@ async function upsertRulings(items: RulingImportInput[]) {
       relatedPhase: ruling.relatedPhase || null,
       officialUpdatedAt: toDateOrNull(ruling.officialUpdatedAt),
       translationStatus: ruling.translationStatus || "reviewed",
-      cardId: card?.id || null,
+      ...link,
     };
 
     if (existing) await prisma.ruling.update({ where: { id: existing.id }, data });
@@ -3343,10 +3345,10 @@ app.get("/api/rulings", async (req, res) => {
         title ? { title: { equals: title } } : {},
       ],
     },
-    include: { card: true },
+    include: { card: true, cardModel: true },
     orderBy: sort === "title_asc" ? [{ title: "asc" }] : [{ updatedAt: "desc" }],
   });
-  res.json(rulings);
+  res.json(rulings.map(withRulingCard));
 });
 
 app.get("/api/rulings/filters", async (_req, res) => {
@@ -3368,20 +3370,32 @@ app.get("/api/rulings/filters", async (_req, res) => {
 app.get("/api/rulings/:id", async (req, res) => {
   setPublicCache(res, 30, 120);
   const id = String(req.params.id);
-  const ruling = await prisma.ruling.findUnique({ where: { id }, include: { card: { include: { set: true } } } });
+  const ruling = await prisma.ruling.findUnique({ where: { id }, include: { card: { include: { set: true } }, cardModel: true } });
   if (!ruling) return res.status(404).json({ error: "Ruling não encontrada." });
-  res.json(ruling);
+  res.json(withRulingCard(ruling));
 });
 
 app.post("/api/rulings", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDITOR]), async (req, res) => {
-  const ruling = await prisma.ruling.create({ data: req.body });
+  // `cardId` do pedido é o id da listagem de cartas (CardModel), de uma impressão ou o código: server/rulingCardLink.ts
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const fields = rulingFields(body);
+  if (!fields.title || !fields.sourceType) return res.status(400).json({ error: "Informe o título e o tipo da regra." });
+  const link = await resolveRulingCard(prisma, body.cardId as string | null | undefined);
+  if (!link) return res.status(400).json({ error: "A carta vinculada não foi encontrada." });
+  const ruling = await prisma.ruling.create({ data: { ...fields, ...link } as Prisma.RulingUncheckedCreateInput });
   invalidateRulesIndex();
   res.status(201).json(ruling);
 });
 
 app.put("/api/rulings/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDITOR]), async (req, res) => {
   const id = String(req.params.id);
-  const ruling = await prisma.ruling.update({ where: { id }, data: req.body });
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const fields = rulingFields(body);
+  if (fields.title === "") return res.status(400).json({ error: "Informe o título da regra." });
+  // sem `cardId` no pedido, o vínculo fica como está; vazio desfaz o vínculo
+  const link = body.cardId === undefined ? {} : await resolveRulingCard(prisma, body.cardId as string | null);
+  if (!link) return res.status(400).json({ error: "A carta vinculada não foi encontrada." });
+  const ruling = await prisma.ruling.update({ where: { id }, data: { ...fields, ...link } as Prisma.RulingUncheckedUpdateInput });
   invalidateRulesIndex();
   res.json(ruling);
 });
