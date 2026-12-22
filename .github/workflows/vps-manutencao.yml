@@ -78,11 +78,30 @@ permissions:
 jobs:
   vps:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
+      # a porta SSH às vezes não responde ao GitHub por alguns instantes (rede entre os dois; o servidor não bloqueia:
+      # tarefa `ssh-conferir`). Espera responder antes de abrir a sessão, para o passo seguinte não cair por timeout.
+      - name: Espera a VPS responder
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          PORT: ${{ secrets.VPS_PORT || 22 }}
+        run: |
+          for i in $(seq 1 12); do
+            if timeout 10 bash -c 'exec 3<>"/dev/tcp/$HOST/$PORT"' 2>/dev/null; then
+              echo "porta SSH respondeu (tentativa $i)"
+              exit 0
+            fi
+            echo "tentativa $i de 12: sem resposta"
+            sleep 15
+          done
+          echo "::error::a porta SSH da VPS não respondeu em 12 tentativas (cerca de 5 min); rode de novo mais tarde"
+          exit 1
       - uses: actions/checkout@v7
         if: inputs.tarefa == 'nginx-aplicar'
       - name: Envia a configuração do nginx
+        id: envio_nginx
+        continue-on-error: true
         if: inputs.tarefa == 'nginx-aplicar'
         uses: appleboy/scp-action@v1.0.0
         with:
@@ -90,6 +109,20 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
+          source: deploy/nginx/anaheimhub.com.conf
+          target: /root/nginx-novo
+          strip_components: 2
+          overwrite: true
+      - name: Envia a configuração do nginx (2ª tentativa)
+        if: steps.envio_nginx.outcome == 'failure'
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
           source: deploy/nginx/anaheimhub.com.conf
           target: /root/nginx-novo
           strip_components: 2
@@ -97,6 +130,8 @@ jobs:
       - uses: actions/checkout@v7
         if: startsWith(inputs.tarefa, 'post-avulso-')
       - name: Envia os scripts de post avulso
+        id: envio_posts
+        continue-on-error: true
         if: startsWith(inputs.tarefa, 'post-avulso-')
         uses: appleboy/scp-action@v1.0.0
         with:
@@ -104,6 +139,20 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
+          source: scripts/posts-avulsos/*
+          target: /root/posts-avulsos
+          strip_components: 2
+          overwrite: true
+      - name: Envia os scripts de post avulso (2ª tentativa)
+        if: steps.envio_posts.outcome == 'failure'
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
           source: scripts/posts-avulsos/*
           target: /root/posts-avulsos
           strip_components: 2
@@ -123,6 +172,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
           envs: TAREFA,BACKUP_DRIVE_TOKEN,BACKUP_PASSPHRASE,DISCORD_SEGREDO
           command_timeout: 35m
           # sem script_stop: ele quebra funções e `case` multilinha (o script já usa `set -e`)
