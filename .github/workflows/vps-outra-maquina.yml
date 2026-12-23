@@ -1,0 +1,61 @@
+# Troca de máquina quando a VPS não responde ao GitHub.
+#
+# Às vezes uma máquina do GitHub não alcança a porta SSH da VPS por vários minutos, enquanto as outras alcançam na hora
+# (23/12/2026: 12 tentativas em 5 min sem resposta, com a VPS no ar e sem carga). Insistir da mesma máquina não resolve;
+# rodar de novo resolve, porque a tarefa cai em outra máquina, com outro IP.
+#
+# Só age quando o passo que falhou foi "Espera a VPS responder", que vem antes de qualquer comando ou envio: nada
+# chegou a rodar na VPS, então repetir é seguro. Falha em qualquer outro passo não é repetida. Até 2 trocas.
+name: VPS - tenta de outra máquina
+
+on:
+  workflow_run:
+    workflows: ["Deploy Production (AnaheimHub)", "Dados do site", "Manutenção da VPS"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  tentar:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Roda de novo em outra máquina
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          # resultado do passo de espera na tentativa mais recente: success, failure ou vazio (ainda não chegou lá)
+          espera() {
+            gh api "$RUN/jobs?filter=latest&per_page=100" \
+              --jq '[.jobs[].steps[]? | select(.name == "Espera a VPS responder") | .conclusion // empty] | if index("failure") then "failure" else (.[0] // "") end'
+          }
+          if [ "$(espera)" != "failure" ]; then
+            echo "a falha não foi na conexão com a VPS: nada a repetir"
+            exit 0
+          fi
+          for troca in 1 2; do
+            echo "troca de máquina $troca de 2"
+            gh api -X POST "$RUN/rerun-failed-jobs" >/dev/null
+            sleep 30 # a nova tentativa leva alguns segundos para aparecer na API
+            R=""
+            for _ in $(seq 1 60); do
+              R="$(espera || true)"
+              [ -n "$R" ] && break
+              sleep 10
+            done
+            if [ "$R" = "success" ]; then
+              echo "a VPS respondeu: a tarefa segue na execução original"
+              exit 0
+            fi
+            [ "$R" = "failure" ] || { echo "::error::a nova tentativa não começou em 10 min"; exit 1; }
+            # só dá para repetir de novo depois que a tentativa termina
+            for _ in $(seq 1 30); do
+              [ "$(gh api "$RUN" --jq .status)" = "completed" ] && break
+              sleep 5
+            done
+          done
+          echo "::error::a VPS não respondeu a 3 máquinas diferentes: confira se ela está no ar no painel da Hostinger"
+          exit 1
