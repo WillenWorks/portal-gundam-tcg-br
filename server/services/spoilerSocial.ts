@@ -2,7 +2,7 @@
  * apontando para o artigo do dia. Chamado por createSocialPostDraft (tipo SPOILER_DIGEST). */
 import { SocialPostType, type PrismaClient } from "@prisma/client";
 import { escapeHtml, slideDocument, type ReelCardInput } from "./socialSlides.ts";
-import { normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract.ts";
+import { isFullyRevealed, normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract.ts";
 import { DIGEST_MAX_SLIDE_CARDS, DIGEST_MAX_STORIES, setCodeOf } from "./spoilerService.ts";
 import {
   buildSocialCardHtml,
@@ -203,6 +203,7 @@ Responda APENAS com JSON válido:
       ? `♻️ Versão nova de carta já publicada: aprovar atualiza o artigo "${updated.title}" (mesmo link) e os dados da carta no catálogo.`
       : `📰 Artigo "${draftArticle.title}" sai junto ao aprovar · ${base.replace(/\/+$/, "")}/admin#articles`,
     `🃏 ${cards.filter((c) => c.inCatalog).length} carta(s) entram no catálogo como prévia · 📱 ${storyCards.length} story(s)`,
+    cards.some((c) => !isFullyRevealed(c.data)) ? `⏳ ${cards.filter((c) => !isFullyRevealed(c.data)).length} carta(s) sem revelação completa: só no artigo e no post, fora da galeria e do simulador` : null,
     failed.length ? `⚠️ ${failed.length} imagem(ns) não lida(s) nas últimas 24 h: ${failed.slice(0, 3).map((f) => (f.imageUrl ? absolute(f.imageUrl, base) : f.error)).join(" · ")}` : null,
   ].filter(Boolean).join("\n");
 

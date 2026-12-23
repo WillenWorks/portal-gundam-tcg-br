@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract";
+import { isFullyRevealed, normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract";
 import { analyzeSpoiler, traitsMentioned, type CatalogCard, type SpoilerAnalysisContext } from "./spoilerAnalysis";
 import {
   buildDigestMarkdown,
@@ -52,6 +52,22 @@ describe("normalizeSpoilerCard", () => {
   it("descarta número fora da faixa e código fora do padrão; AP/HP só em Unidade/Base", () => {
     const out = normalizeSpoilerCard({ isCard: true, nameEn: "Cmd", cardType: "COMMAND", code: "GD07 010 extra", cost: 99, ap: 3, hp: 3 });
     expect(out).toMatchObject({ code: null, cost: null, ap: null, hp: null });
+  });
+});
+
+describe("isFullyRevealed", () => {
+  it("unidade precisa de código, nível, custo, AP e HP; efeito não, porque existe vanilla", () => {
+    expect(isFullyRevealed(spoiler)).toBe(true);
+    expect(isFullyRevealed({ ...spoiler, effectEn: null, effectPt: null })).toBe(true);
+    for (const k of ["code", "level", "cost", "ap", "hp"] as const) expect(isFullyRevealed({ ...spoiler, [k]: null })).toBe(false);
+    expect(isFullyRevealed({ ...spoiler, cost: 0, ap: 0 })).toBe(true);
+  });
+  it("piloto e comando precisam do efeito; base, do HP", () => {
+    const pilot: SpoilerCardData = { ...spoiler, cardType: "PILOT", ap: null, hp: null };
+    expect(isFullyRevealed(pilot)).toBe(true);
+    expect(isFullyRevealed({ ...pilot, effectEn: null, effectPt: null })).toBe(false);
+    expect(isFullyRevealed({ ...spoiler, cardType: "BASE", ap: null })).toBe(true);
+    expect(isFullyRevealed({ ...spoiler, cardType: "BASE", hp: null })).toBe(false);
   });
 });
 
@@ -416,6 +432,42 @@ describe("captura e propostas (banco em memória)", () => {
     expect(await svc.upsertPreviewCard(prisma as never, spoiler, "/x.png", { applyToPublished: true })).toEqual({ cardModelId: "real", code: "GD07-010", official: true });
     expect(db.card.rows).toHaveLength(0);
     expect(await svc.upsertPreviewCard(prisma as never, { ...spoiler, code: null }, "/x.png")).toBeNull();
+  });
+
+  it("revelação parcial: artigo sai, carta fica fora do catálogo; a completa, no mesmo idioma, atualiza o artigo e entra", async () => {
+    const { svc, prisma, deps } = await setup();
+    const now = new Date("2026-12-20T12:00:00Z");
+    const partial: SpoilerCardData = { ...spoiler, level: null, cost: null, ap: null, hp: null, traits: [], linkText: null, effectEn: null, effectPt: null };
+    let batch = [message("500001", 9, now)];
+    let card = partial;
+    const fetchFn = vi.fn(async (url: string) => (url.includes("/messages") ? new Response(JSON.stringify(batch)) : new Response(png))) as unknown as typeof fetch;
+    const extract = vi.fn(async () => ({ card, provider: "gemini" as const, model: "m" }));
+    const capture = () => svc.captureNewSpoilers(prisma as never, config, { fetchFn, extract, now: () => now });
+    const approve = (id: string, digestId: string) => svc.publishSpoilerDigestSite(prisma as never, { id, metadata: JSON.stringify({ spoilerDigestId: digestId }) });
+
+    expect(await capture()).toEqual({ captured: 1, failed: 0 });
+    const [first] = await svc.buildSpoilerDigests(prisma as never, deps);
+    await approve("sp1", first.id);
+    expect(db.cardModel.rows).toHaveLength(0);
+    expect(db.cardSet.rows).toHaveLength(0);
+    const article = db.post.rows[0];
+    expect(article).toMatchObject({ status: "PUBLISHED", excerpt: expect.stringContaining("ainda não foram revelados") });
+    expect(String(article.contentMd)).toContain("quando a carta completa sair");
+    expect(String(article.contentMd)).not.toContain("**prévia**");
+
+    // a mesma imagem parcial de novo é repostagem
+    batch = [message("500002", 5, now)];
+    expect(await capture()).toEqual({ captured: 0, failed: 0 });
+
+    batch = [message("500003", 1, now)];
+    card = spoiler;
+    expect(await capture()).toEqual({ captured: 1, failed: 0 });
+    const [full] = await svc.buildSpoilerDigests(prisma as never, deps);
+    expect(full.updatesArticleId).toBe(article.id);
+    await approve("sp2", full.id);
+    expect(db.cardModel.rows[0]).toMatchObject({ code: "GD07-010", isActive: true, cost: 3 });
+    expect(db.post.rows).toHaveLength(1);
+    expect(String(db.post.rows[0].contentMd)).toContain("**prévia**");
   });
 });
 

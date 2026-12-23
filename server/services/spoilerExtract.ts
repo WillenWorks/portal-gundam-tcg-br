@@ -131,6 +131,20 @@ export function normalizeSpoilerCard(raw: unknown): SpoilerCardData | null {
   };
 }
 
+/**
+ * A carta foi revelada por inteiro? Só assim ela entra na galeria, no deckbuilder e no simulador; revelação parcial
+ * (arte e nome, sem números ou efeito) fica só no artigo e no post. Unidade sem efeito é válida: existe carta "vanilla".
+ * A mesma regra, em SQL, está na migração 0041.
+ */
+export function isFullyRevealed(card: SpoilerCardData): boolean {
+  if (!card.code) return false;
+  if (card.cardType === "RESOURCE") return true;
+  if (card.level == null || card.cost == null) return false;
+  if (card.cardType === "UNIT") return card.ap != null && card.hp != null;
+  if (card.cardType === "BASE") return card.hp != null;
+  return Boolean(card.effectEn || card.effectPt);
+}
+
 export type SpoilerExtraction = { card: SpoilerCardData | null; provider: "gemini" | "claude" | null; model: string | null; error?: string };
 
 type ImageInput = { data: Buffer; mimeType: string };
