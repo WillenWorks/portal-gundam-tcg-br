@@ -11,7 +11,8 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
-_Nada ainda._
+### Portal
+- **Spoiler incompleto fica só no artigo**: carta revelada sem números ou efeito não entra mais na galeria, no deckbuilder nem no simulador; entra quando a carta completa sair.
 
 ---
 

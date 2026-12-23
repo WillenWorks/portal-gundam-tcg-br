@@ -6,13 +6,14 @@
  *     pessoal (self-bot é proibido pelo Discord) e não precisa estar no servidor de origem.
  *  2. Cada imagem nova é copiada para /uploads/spoilers (o link do Discord expira) e a IA lê a carta
  *     (spoilerExtract.ts). Carta em japonês sai com nome, efeito, traits e Link traduzidos para o inglês e o português
- *     (e o texto original guardado). Com código, a carta entra no catálogo como PRÉVIA e INATIVA.
+ *     (e o texto original guardado). Revelada por inteiro (isFullyRevealed), a carta entra no catálogo como PRÉVIA e
+ *     INATIVA; revelação parcial fica só no artigo e no post, até a imagem completa chegar.
  *  3. Cada mensagem nova vira uma PROPOSTA na hora: artigo (rascunho) com a análise de spoilerAnalysis.ts, carrossel e
  *     um story por carta. Aviso no Discord com ✅/❌ — dá para aprovar a versão em japonês ou esperar a em inglês.
  *  4. A Bandai costuma mostrar a carta em japonês e depois em inglês. Quando a versão em inglês chega:
  *     - proposta em japonês ainda pendente → é substituída (descartada) pela nova;
  *     - proposta em japonês já publicada → a nova ATUALIZA o mesmo artigo (mesmo link) e os dados da carta ao aprovar.
- *     A mesma carta no mesmo idioma postada de novo não gera proposta (DUPLICATE).
+ *     A mesma carta no mesmo idioma postada de novo não gera proposta (DUPLICATE), a não ser que agora venha completa.
  *  5. ✅ ativa/atualiza as cartas prévia, publica (ou atualiza) o artigo e posta carrossel + stories. ❌ deixa tudo como
  *     rascunho (dá para revisar e publicar pelo painel).
  * Nada vai ao ar sem o clique.
@@ -33,7 +34,7 @@ import { PostStatus, PostType, SocialPostType, UserRole, type Prisma, type Prism
 import { sniffImageType, IMAGE_EXTENSION_BY_TYPE } from "../imageSniff.ts";
 import { articlePaths, publicContentChanged } from "../seoRefresh.ts";
 import { parseCardEffects } from "../../src/lib/gundam-card-effects.ts";
-import { extractSpoilerCard, normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract.ts";
+import { extractSpoilerCard, isFullyRevealed, normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract.ts";
 import { analyzeSpoiler, loadSpoilerAnalysisContext, type SpoilerAnalysis, type SpoilerAnalysisContext } from "./spoilerAnalysis.ts";
 
 const DISCORD_API = "https://discord.com/api/v10";
@@ -200,7 +201,7 @@ export async function saveSpoilerImage(url: string, stem: string, fetchFn: Fetch
 
 /**
  * Grava a carta como prévia INATIVA (aparece só depois do ✅). Carta já lançada (ativa e não prévia) não é tocada:
- * o spoiler só aponta para ela. Sem código impresso não há como entrar no catálogo.
+ * o spoiler só aponta para ela. Sem código impresso ou sem a revelação completa, não entra no catálogo.
  * Prévia já publicada (ativa) só muda com `applyToPublished` — na aprovação; na captura, nada no ar muda sem o ✅.
  */
 export async function upsertPreviewCard(
@@ -213,6 +214,7 @@ export async function upsertPreviewCard(
   const code = card.code;
   const existing = await prisma.cardModel.findUnique({ where: { code }, select: { id: true, isActive: true, legalityStatus: true } });
   if (existing && existing.isActive && existing.legalityStatus !== "preview") return { cardModelId: existing.id, code, official: true };
+  if (!isFullyRevealed(card)) return null;
   if (existing && existing.isActive && !opts.applyToPublished) return { cardModelId: existing.id, code, official: false };
 
   const parsed = parseCardEffects(card.effectEn || "", "");
@@ -262,6 +264,11 @@ export async function upsertPreviewCard(
 // ---------------------------------------------------------------------------------------------------------
 // Captura
 
+const capturedFully = (extracted: unknown): boolean => {
+  const data = normalizeSpoilerCard({ isCard: true, ...(extracted as Record<string, unknown>) });
+  return !!data && isFullyRevealed(data);
+};
+
 export type CaptureDeps = { fetchFn?: FetchFn; extract?: typeof extractSpoilerCard; now?: () => Date };
 
 let lastSeenMessageId: string | null = null;
@@ -303,12 +310,15 @@ export async function captureNewSpoilers(prisma: PrismaClient, config: SpoilerCo
           }
           const language = result.card.language;
           // mesma carta no mesmo idioma de uma proposta que não foi descartada: é repostagem, não gera proposta nova
-          const repeated = result.card.code
-            ? await prisma.spoilerCapture.findFirst({
+          const previous = result.card.code
+            ? await prisma.spoilerCapture.findMany({
                 where: { cardCode: result.card.code, language, OR: [{ status: "CAPTURED" }, { status: "DIGESTED", digest: { status: { not: "REJECTED" } } }] },
-                select: { id: true },
+                select: { extracted: true },
               })
-            : null;
+            : [];
+          // antes só havia a revelação parcial e agora veio a completa: não é repostagem, atualiza a proposta ou o artigo
+          const completesPartial = isFullyRevealed(result.card) && !previous.some((c) => capturedFully(c.extracted));
+          const repeated = previous.length > 0 && !completesPartial;
           const linked = repeated ? null : await upsertPreviewCard(prisma, result.card, image.localUrl);
           await prisma.spoilerCapture.create({
             data: {
@@ -348,6 +358,8 @@ export function resetSpoilerCursor(): void {
 // Artigo do dia (puro)
 
 export type DigestCard = { data: SpoilerCardData; imageUrl: string; inCatalog: boolean; analysis: SpoilerAnalysis; take?: string | null };
+
+const PARTIAL_REVEAL_NOTE = "A Bandai ainda não mostrou números e efeito, por isso ela só entra no catálogo e no simulador do Anaheim Hub quando a carta completa sair.";
 
 const cardRef = (code: string, name: string) => `[[${code}]] ${name}`;
 const usageNote = (decks: number) => (decks ? ` — em ${decks} ${decks === 1 ? "lista" : "listas"} recentes` : "");
@@ -420,8 +432,15 @@ export function buildDigestMarkdown(opts: { cards: DigestCard[]; setCode: string
     }
   }
   lines.push(`---`, "");
+  const partial = cards.filter((c) => !isFullyRevealed(c.data)).length;
+  const catalogNote =
+    partial === 0
+      ? "Elas entram no catálogo do Anaheim Hub como **prévia**: os textos podem mudar até a lista oficial em inglês, e nós atualizamos quando ela sair."
+      : partial === cards.length
+        ? PARTIAL_REVEAL_NOTE
+        : "As reveladas por inteiro entram no catálogo do Anaheim Hub como **prévia**, e os textos podem mudar até a lista oficial em inglês; as outras entram quando a Bandai mostrar números e efeito.";
   lines.push(
-    `As cartas foram reveladas pela Bandai nas apresentações oficiais e chegaram até nós pelos canais de spoilers da comunidade${opts.sourceUrls.length ? ` ([fonte](${opts.sourceUrls[0]}))` : ""}. Elas entram no catálogo do Anaheim Hub como **prévia**: os textos podem mudar até a lista oficial em inglês, e nós atualizamos quando ela sair. Números de torneio: ${windowLabel}.`,
+    `As cartas foram reveladas pela Bandai nas apresentações oficiais e chegaram até nós pelos canais de spoilers da comunidade${opts.sourceUrls.length ? ` ([fonte](${opts.sourceUrls[0]}))` : ""}. ${catalogNote} Números de torneio: ${windowLabel}.`,
   );
   return lines.join("\n");
 }
@@ -543,7 +562,9 @@ export async function buildSpoilerDigests(prisma: PrismaClient, deps: DigestDeps
             title,
             slug,
             excerpt:
-              cards.length === 1
+              cards.length === 1 && !isFullyRevealed(cards[0].data)
+                ? `Primeira imagem de ${cards[0].data.nameEn}${setCode ? `, de ${setCode}` : ""}. Números e efeito ainda não foram revelados.`
+                : cards.length === 1
                 ? `${cards[0].data.nameEn}${setCode ? `, de ${setCode},` : ""} com texto em português, sinergias, arquétipos e cartas parecidas.`
                 : `${cards.length} cartas novas${setCode ? ` de ${setCode}` : ""} com texto em português, sinergias, arquétipos e cartas parecidas.`,
             contentMd: buildDigestMarkdown({ cards, setCode, intro: ai?.intro, windowLabel: context.windowLabel, sourceUrls }),
@@ -594,7 +615,8 @@ export async function publishSpoilerDigestSite(prisma: PrismaClient, post: Pick<
     const result = data ? await upsertPreviewCard(prisma, data, capture.imageUrl, { applyToPublished: true }) : null;
     if (result && !result.official) linked.push(result.cardModelId);
   }
-  const modelIds = [...new Set([...linked, ...digest.captures.map((c) => c.cardModelId).filter((id): id is string => !!id)])];
+  // proposta antiga, de antes desta regra, pode apontar para uma carta parcial: ela não é ativada
+  const modelIds = [...new Set([...linked, ...digest.captures.filter((c) => !c.extracted || capturedFully(c.extracted)).map((c) => c.cardModelId).filter((id): id is string => !!id)])];
   const previewModels = await prisma.cardModel.findMany({ where: { id: { in: modelIds }, legalityStatus: "preview" }, select: { id: true } });
   const ids = previewModels.map((m) => m.id);
   const now = new Date();
