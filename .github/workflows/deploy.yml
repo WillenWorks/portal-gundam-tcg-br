@@ -37,22 +37,23 @@ jobs:
         with:
           ref: ${{ env.DEPLOY_SHA }}
 
-      # a porta SSH às vezes não responde ao GitHub por alguns instantes (rede entre os dois; o servidor não bloqueia:
-      # tarefa `ssh-conferir`). Espera responder antes de abrir a sessão, para o passo seguinte não cair por timeout.
+      # algumas máquinas do GitHub não alcançam a porta SSH da VPS (o servidor não bloqueia: tarefa `ssh-conferir`).
+      # Confere antes de abrir a sessão; se falhar, vps-outra-maquina.yml roda de novo em outra máquina. Não mude o nome
+      # deste passo sem mudar lá, e nada pode rodar na VPS antes dele.
       - name: Espera a VPS responder
         env:
           HOST: ${{ secrets.VPS_HOST }}
           PORT: ${{ secrets.VPS_PORT || 22 }}
         run: |
-          for i in $(seq 1 12); do
+          for i in $(seq 1 4); do
             if timeout 10 bash -c 'exec 3<>"/dev/tcp/$HOST/$PORT"' 2>/dev/null; then
               echo "porta SSH respondeu (tentativa $i)"
               exit 0
             fi
-            echo "tentativa $i de 12: sem resposta"
+            echo "tentativa $i de 4: sem resposta"
             sleep 15
           done
-          echo "::error::a porta SSH da VPS não respondeu em 12 tentativas (cerca de 5 min); rode de novo mais tarde"
+          echo "::error::esta máquina do GitHub não alcançou a porta SSH da VPS; a tarefa será repetida em outra máquina"
           exit 1
 
       # Deploy atômico:
