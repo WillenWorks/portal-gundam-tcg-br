@@ -20,6 +20,9 @@ _Nada ainda._
 ### Portal
 - **GD07 com nome e data**: Blazing Fist, lançamento em 29/01/2027.
 
+### Interno
+- E-mail da conta de admin apontado para anaheimhub.lab@gmail.com, para a recuperação de senha chegar nessa caixa.
+
 ---
 
 ## [2.4.4] — 2026-12-23
