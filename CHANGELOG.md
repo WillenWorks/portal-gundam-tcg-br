@@ -15,6 +15,13 @@ _Nada ainda._
 
 ---
 
+## [2.4.5] — 2026-12-23
+
+### Portal
+- **GD07 com nome e data**: Blazing Fist, lançamento em 29/01/2027.
+
+---
+
 ## [2.4.4] — 2026-12-23
 
 **Spoilers incompletos** fora da galeria e do simulador.
