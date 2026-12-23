@@ -11,12 +11,22 @@ primeiro grande lançamento (`v1.0.0`) — esperem ajustes e coisa nova toda sem
 
 ## [Não lançado]
 
+_Nada ainda._
+
+---
+
+## [2.4.3] — 2026-12-22
+
+**Calendário de 2027** e correção na data das coleções.
+
 ### Portal
 - **Calendário de lançamentos** com as datas oficiais de Blazing Fist (GD07), Cosmic Crisis (EB02), Unicorn Awakening (ST15) e Astral Brightness (GD08).
 - **Data das coleções** aparecia um dia antes para quem está no Brasil; agora mostra o dia certo.
 
 ### Interno
 - A política de segurança do site deixa passar a medição do Google Analytics que estava sendo bloqueada.
+- Zero System com os decks de torneio do GD06 coletados até 22/12.
+- Correção de segurança em uma dependência dos gráficos (`es-toolkit`).
 
 ---
 
