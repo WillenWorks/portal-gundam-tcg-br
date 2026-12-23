@@ -1,7 +1,7 @@
 {
   "name": "portal-gundam-tcg-br",
   "private": true,
-  "version": "2.4.3",
+  "version": "2.4.4",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "pnpm": {
@@ -14,7 +14,7 @@
       "follow-redirects": "^1.16.2",
       "glob": "^14.0.6",
       "minimatch": "^11.0.8",
-      "hono": "^4.13.16",
+      "hono": "^4.13.26",
       "@hono/node-server": "^2.1.6",
       "effect": "^3.22.1",
       "cross-spawn": "^7.1.0",

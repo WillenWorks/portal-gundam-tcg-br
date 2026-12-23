@@ -15,6 +15,19 @@ _Nada ainda._
 
 ---
 
+## [2.4.4] — 2026-12-23
+
+**Spoilers incompletos** fora da galeria e do simulador.
+
+### Portal
+- **Spoiler incompleto fica só no artigo**: carta revelada sem números ou efeito não entra mais na galeria, no deckbuilder nem no simulador; entra quando a carta completa sair.
+
+### Interno
+- Quando uma máquina do GitHub não alcança a VPS, o workflow é repetido sozinho em outra máquina.
+- Correção de segurança em uma dependência (`hono`).
+
+---
+
 ## [2.4.3] — 2026-12-22
 
 **Calendário de 2027** e correção na data das coleções.
