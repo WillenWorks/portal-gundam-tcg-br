@@ -130,20 +130,21 @@ const ILLUSTRATIONS = {
   // linha do tempo de lançamentos (datas confirmadas do guia)
   "calendario-gundam-card-game-brasil": () => {
     const items = [
-      ["24/07/2026", "GD05", "Freedom Ascension", "LANÇADA", false],
-      ["25/09/2026", "ST11–ST14", "Starter Decks", "LANÇADOS", false],
-      ["30/10/2026", "GD06", "Stardust Trails", "TEMPORADA ATUAL", true],
-      ["A CONFIRMAR", "GD07", "Próxima coleção", "SEM DATA", false],
+      ["25/09/2026", "ST11–ST14", "Starter Decks", "LANÇADOS", "lancado"],
+      ["30/10/2026", "GD06", "Stardust Trails", "TEMPORADA ATUAL", "atual"],
+      ["29/01/2027", "GD07", "Blazing Fist", "PRÓXIMA COLEÇÃO", "futuro"],
+      ["26/02/2027", "EB02", "Cosmic Crisis", "ANUNCIADA", "futuro"],
     ];
     return `<svg viewBox="0 0 760 640" xmlns="http://www.w3.org/2000/svg">
       <line x1="40" y1="40" x2="40" y2="610" stroke="${BLUE}" stroke-width="3" />
-      <line x1="40" y1="500" x2="40" y2="610" stroke="#020617" stroke-width="5" stroke-dasharray="1 12" />
-      ${items.map(([date, code, name, status, current], i) => {
+      <line x1="40" y1="245" x2="40" y2="610" stroke="#020617" stroke-width="5" stroke-dasharray="1 12" />
+      ${items.map(([date, code, name, status, phase], i) => {
         const y = 70 + i * 150;
-        const color = current ? YELLOW : i === 3 ? "#64748b" : BLUE;
+        const current = phase === "atual";
+        const color = current ? YELLOW : phase === "futuro" ? "#94a3b8" : BLUE;
         return `<circle cx="40" cy="${y}" r="${current ? 20 : 14}" fill="${current ? YELLOW : "#020617"}" stroke="${color}" stroke-width="4" />
           <text x="90" y="${y - 18}" class="svg-mono" fill="${color}">${esc(date)}</text>
-          <text x="90" y="${y + 30}" class="svg-code" fill="${i === 3 ? "#94a3b8" : "#f8fafc"}">${esc(code)}</text>
+          <text x="90" y="${y + 30}" class="svg-code" fill="#f8fafc">${esc(code)}</text>
           <text x="${90 + (code.length > 6 ? 230 : 130)}" y="${y + 28}" class="svg-l" style="font-size:28px">${esc(name)}</text>
           <text x="90" y="${y + 66}" class="svg-tag" fill="${color}">${esc(status)}</text>`;
       }).join("")}
