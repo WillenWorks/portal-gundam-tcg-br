@@ -27,6 +27,8 @@ name: Manutenção da VPS
 #                     BACKUP_PASSPHRASE), agenda o backup diário criptografado no Drive e roda o primeiro
 #   backup-externo-testar      baixa o backup mais recente do Drive, descriptografa e confere
 #   canais-apoio      grava no .env os canais públicos de apoio/comunidade (CANAIS_* abaixo; vazio = não mexe) — depois rode o Deploy para o site mostrar
+#   admin-conferir    só leitura: se a recuperação de senha do admin pode funcionar — nº de admins, se existe conta
+#                     com o e-mail de serviço, se o SMTP está configurado e quantos pedidos de redefinição houve (sem mostrar e-mails)
 #   pendencias-conferir só leitura: artigos em rascunho/revisão (com o texto), posts do Instagram aguardando aprovação ou com falha, relatos de bug do simulador em aberto
 #   social-limpar-conferir só leitura: lista os posts do Instagram em aberto que a limpeza descartaria (com falha
 #                     ao publicar ou duplicados de outro post) e duplicados já publicados (só aviso)
@@ -64,7 +66,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, post-avulso-ranqueada, post-avulso-artigos, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, admin-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, post-avulso-ranqueada, post-avulso-artigos, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -915,6 +917,35 @@ jobs:
               rm -f "$S"
             }
 
+            admin_conferir() {
+              # só leitura: diz se a recuperação de senha do admin tem como funcionar, sem mostrar nenhum e-mail.
+              S="$APP/.admin-conferir.mjs"
+              cat > "$S" <<'JS'
+            import "dotenv/config";
+            import { PrismaClient } from "@prisma/client";
+            const prisma = new PrismaClient();
+            const alvo = "anaheimhub.lab@gmail.com";
+            const admins = await prisma.user.count({ where: { role: "ADMIN" } });
+            const ativos = await prisma.user.count({ where: { role: "ADMIN", isActive: true } });
+            const conta = await prisma.user.findFirst({ where: { email: { equals: alvo, mode: "insensitive" } }, select: { role: true, isActive: true, passwordHash: true } });
+            const smtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+            const desde = new Date(Date.now() - 2 * 60 * 60_000);
+            const tokens = await prisma.authToken.count({ where: { type: "PASSWORD_RESET", createdAt: { gte: desde } } });
+            console.log("=================== recuperação de senha do admin");
+            console.log(`admins no total: ${admins} (ativos: ${ativos})`);
+            console.log(`conta com o e-mail alvo: ${conta ? "existe" : "NÃO existe"}`);
+            if (conta) console.log(`  é admin: ${conta.role === "ADMIN" ? "sim" : "não (" + conta.role + ")"} · ativa: ${conta.isActive ? "sim" : "não"} · tem senha: ${conta.passwordHash ? "sim" : "não (só Google, até redefinir)"}`);
+            console.log(`envio de e-mail (SMTP) configurado: ${smtp ? "sim" : "NÃO"}`);
+            console.log(`pedidos de redefinição nas últimas 2h: ${tokens}`);
+            if (!conta && admins !== 1) console.log("=> a migração não mexeu: há " + admins + " admins e nenhuma conta com esse e-mail. Diga qual conta deve virar o acesso.");
+            else if (conta && smtp && tokens > 0) console.log("=> tudo certo: o link foi gerado; se não chegou, veja spam/promoções nessa caixa.");
+            else if (!smtp) console.log("=> o e-mail não sai porque o SMTP não está configurado na VPS.");
+            await prisma.$disconnect();
+            JS
+              (cd "$APP" && node .admin-conferir.mjs) || echo "a conferência falhou (veja a mensagem acima)"
+              rm -f "$S"
+            }
+
             pendencias_conferir() {
               # script temporário dentro do app (acha @prisma/client e dotenv); só leitura
               S="$APP/.pendencias-conferir.mjs"
@@ -1130,6 +1161,7 @@ jobs:
               spoilers-desligar) spoilers_definir false ;;
               spoilers-conferir) spoilers_conferir ;;
               pendencias-conferir) pendencias_conferir ;;
+              admin-conferir) admin_conferir ;;
               social-limpar-conferir) social_limpar conferir ;;
               social-limpar) social_limpar aplicar ;;
               capas-site-conferir) capas_site conferir ;;
