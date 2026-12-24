@@ -27,6 +27,8 @@ name: Manutenção da VPS
 #                     BACKUP_PASSPHRASE), agenda o backup diário criptografado no Drive e roda o primeiro
 #   backup-externo-testar      baixa o backup mais recente do Drive, descriptografa e confere
 #   canais-apoio      grava no .env os canais públicos de apoio/comunidade (CANAIS_* abaixo; vazio = não mexe) — depois rode o Deploy para o site mostrar
+#   admin-conferir    só leitura: se a recuperação de senha do admin pode funcionar e lista as contas de admin e as
+#                     que têm "anaheim" (usuário, papel, login, e-mail mascarado, se é autora de posts) para decidir qual é a sua
 #   pendencias-conferir só leitura: artigos em rascunho/revisão (com o texto), posts do Instagram aguardando aprovação ou com falha, relatos de bug do simulador em aberto
 #   social-limpar-conferir só leitura: lista os posts do Instagram em aberto que a limpeza descartaria (com falha
 #                     ao publicar ou duplicados de outro post) e duplicados já publicados (só aviso)
@@ -64,7 +66,7 @@ on:
       tarefa:
         description: "O que fazer"
         type: choice
-        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, post-avulso-ranqueada, post-avulso-artigos, pg17-remover]
+        options: [diagnostico, dns-conferir, inventario-migracao, seguranca-conferir, ssh-conferir, upgrade-preparar, upgrade-executar, upgrade-status, backup-externo-configurar, backup-externo-testar, postgres-18, fail2ban-instalar, logs-api, investigar-oom, monitorar-memoria, nginx-aplicar, backup, baseline-conferir, baseline-aplicar, bug-reports, social-conferir, social-navegador, social-semana-nova, guias-publicar, spoilers-ligar, spoilers-desligar, spoilers-conferir, pendencias-conferir, admin-conferir, social-limpar-conferir, social-limpar, capas-site-conferir, capas-site, canais-apoio, discord-configurar, discord-conferir, post-avulso-estatisticas, post-avulso-aplicar, post-avulso-ranqueada, post-avulso-artigos, pg17-remover]
         default: diagnostico
 
 # nunca junto com um deploy ou outra manutenção
@@ -915,6 +917,37 @@ jobs:
               rm -f "$S"
             }
 
+            admin_conferir() {
+              # só leitura: diz se a recuperação de senha do admin pode funcionar e lista as contas de admin e as que
+              # têm "anaheim", para o Willen dizer qual é a dele. Não mostra e-mail inteiro (o log é público).
+              S="$APP/.admin-conferir.mjs"
+              cat > "$S" <<'JS'
+            import "dotenv/config";
+            import { PrismaClient } from "@prisma/client";
+            const prisma = new PrismaClient();
+            const alvo = "anaheimhub.lab@gmail.com";
+            const mask = (e) => { const [u, d] = String(e).split("@"); return (u.slice(0, 2) + "***") + "@" + (d || "?"); };
+            const sel = { id: true, username: true, email: true, role: true, isActive: true, passwordHash: true, googleId: true, discordId: true, isHoster: true, createdAt: true, _count: { select: { posts: true, decks: true, hostedEvents: true } } };
+            const linha = (u) => `  @${u.username} [${u.role}${u.isActive ? "" : ", inativa"}] ${mask(u.email)} · login: ${[u.passwordHash ? "senha" : null, u.googleId ? "google" : null, u.discordId ? "discord" : null].filter(Boolean).join("+") || "nenhum"} · artigos:${u._count.posts} decks:${u._count.decks} eventos:${u._count.hostedEvents}${u.isHoster ? " · hoster" : ""} · criada ${u.createdAt.toISOString().slice(0, 10)}`;
+            const smtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+            const conta = await prisma.user.findFirst({ where: { email: { equals: alvo, mode: "insensitive" } }, select: sel });
+            console.log("=================== recuperação de senha do admin");
+            console.log(`envio de e-mail (SMTP) configurado: ${smtp ? "sim" : "NÃO"}`);
+            console.log(`conta com o e-mail alvo (${mask(alvo)}): ${conta ? "existe (@" + conta.username + ")" : "NÃO existe"}`);
+            console.log("\n=================== contas de admin");
+            const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: sel, orderBy: { createdAt: "asc" } });
+            for (const u of admins) console.log(linha(u));
+            console.log("\n=================== contas com \"anaheim\" no usuário ou e-mail (qualquer papel)");
+            const anaheim = await prisma.user.findMany({ where: { OR: [{ username: { contains: "anaheim", mode: "insensitive" } }, { email: { contains: "anaheim", mode: "insensitive" } }] }, select: sel, orderBy: { createdAt: "asc" } });
+            for (const u of anaheim) console.log(linha(u));
+            if (!anaheim.length) console.log("  nenhuma");
+            console.log("\n(artigos>0 = a conta é autora de posts do site, ex.: automação de spoiler/Instagram — não remover sem checar)");
+            await prisma.$disconnect();
+            JS
+              (cd "$APP" && node .admin-conferir.mjs) || echo "a conferência falhou (veja a mensagem acima)"
+              rm -f "$S"
+            }
+
             pendencias_conferir() {
               # script temporário dentro do app (acha @prisma/client e dotenv); só leitura
               S="$APP/.pendencias-conferir.mjs"
@@ -1130,6 +1163,7 @@ jobs:
               spoilers-desligar) spoilers_definir false ;;
               spoilers-conferir) spoilers_conferir ;;
               pendencias-conferir) pendencias_conferir ;;
+              admin-conferir) admin_conferir ;;
               social-limpar-conferir) social_limpar conferir ;;
               social-limpar) social_limpar aplicar ;;
               capas-site-conferir) capas_site conferir ;;
