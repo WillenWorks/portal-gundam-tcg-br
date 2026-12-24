@@ -15,6 +15,14 @@ _Nada ainda._
 
 ---
 
+## [2.4.6] — 2026-12-23
+
+### Interno
+- Um único admin, com e-mail recuperável. A mudança de e-mail prevista na 2.4.5 não teve efeito, porque havia duas contas de admin.
+- Tarefa de manutenção `admin-conferir`, só leitura.
+
+---
+
 ## [2.4.5] — 2026-12-23
 
 ### Portal
