@@ -147,7 +147,7 @@ export default function Home({ targetSection }: HomeProps) {
                             : "border-primary/40 bg-primary/15 text-primary"
                         )}>
                           <span className={cn("size-1.5 rounded-full animate-pulse", isZeon ? "bg-red-500" : "bg-primary")} />
-                          {tr("SIMULADOR ONLINE · LOGIN OPCIONAL", "ONLINE SIMULATOR · SIGN-IN OPTIONAL")}
+                          {tr("SIMULADOR ONLINE · CONTA GRÁTIS", "ONLINE SIMULATOR · FREE ACCOUNT")}
                         </span>
                       </div>
                       <h4 className={cn(

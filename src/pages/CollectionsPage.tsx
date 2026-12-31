@@ -8,6 +8,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ParallaxHeroBanner } from "@/components/catalog/ParallaxHeroBanner";
 import { api } from "@/lib/api";
 import { uploadImageProps } from "@/lib/resizedImage";
+import { setSummary, setTypeLabel, sortSetsByRelease } from "@/lib/setLabels";
+import { useSiteLanguage } from "@/i18n/siteLanguage";
 
 type SetRow = {
   id: string;
@@ -23,21 +25,22 @@ type SetRow = {
 
 export default function CollectionsPage() {
   const [sets, setSets] = useState<SetRow[]>([]);
+  const { tr, locale } = useSiteLanguage();
   const today = useMemo(() => new Date(), []);
 
   useEffect(() => {
-    api.listSets().then(setSets).catch(() => undefined);
+    api.listSets().then((rows: SetRow[]) => setSets(sortSetsByRelease(rows))).catch(() => undefined);
   }, []);
 
   return (
     <PublicShell ad
-      breadcrumbs={[{ label: "Coleções & Produtos" }]}
+      breadcrumbs={[{ label: tr("Coleções & Produtos", "Sets & Products") }]}
       heroBanner={
         <ParallaxHeroBanner
           image="/images/gundam_hangar_deploy_banner.webp"
-          eyebrow="Coleções oficiais"
-          title="Coleções & Produtos"
-          badge={`${sets.length} coleções catalogadas`}
+          eyebrow={tr("Coleções oficiais", "Official sets")}
+          title={tr("Coleções & Produtos", "Sets & Products")}
+          badge={tr(`${sets.length} coleções catalogadas`, `${sets.length} sets cataloged`)}
         />
       }
     >
@@ -55,7 +58,7 @@ export default function CollectionsPage() {
                     <img loading="lazy" decoding="async" {...uploadImageProps(set.coverImage, "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw", [320, 480, 640, 960])} alt={set.namePt || set.nameEn} className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                      <span className="text-[10px] uppercase tracking-[0.28em] text-slate-500">Sem capa local</span>
+                      <span className="text-[10px] uppercase tracking-[0.28em] text-slate-500">{isFuture ? tr("Capa em breve", "Cover coming soon") : setTypeLabel(set, tr)}</span>
                       <span className="font-heading text-3xl uppercase text-slate-300 dark:text-slate-300 light:text-slate-700">{set.code}</span>
                     </div>
                   )}
@@ -63,31 +66,29 @@ export default function CollectionsPage() {
 
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-xs uppercase tracking-[0.22em] text-slate-500">{set.code} · {set.setType || "BOOSTER"}</p>
+                    <p className="text-xs uppercase tracking-[0.22em] text-slate-500">{set.code} · {setTypeLabel(set, tr)}</p>
                     <h3 className="mt-2 font-heading text-2xl uppercase leading-none">{set.namePt || set.nameEn}</h3>
                   </div>
-                  <Badge className="rounded-none border border-primary/40 bg-primary/10 text-primary">{totalCards} cartas</Badge>
+                  <Badge className="rounded-none border border-primary/40 bg-primary/10 text-primary">{tr(`${totalCards} cartas`, `${totalCards} cards`)}</Badge>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="outline" className="rounded-none border-white/15 bg-white/5 text-slate-300 dark:text-slate-300 light:text-slate-700">
-                    {release ? `${isFuture ? "Previsto" : "Publicado"} ${release.toLocaleDateString("pt-BR", { timeZone: "UTC" })}` : "Data pendente"}
+                    {release ? `${isFuture ? tr("Lança em", "Releases") : tr("Lançada em", "Released")} ${release.toLocaleDateString(locale, { timeZone: "UTC" })}` : tr("Data a confirmar", "Date to be confirmed")}
                   </Badge>
-                  {set.coverImage ? (
-                    <Badge variant="outline" className="rounded-none border-accent/40 bg-accent/10 text-accent">capa vinculada</Badge>
-                  ) : null}
+                  {isFuture ? <Badge variant="outline" className="rounded-none border-accent/40 bg-accent/10 text-accent">{tr("Prévia", "Preview")}</Badge> : null}
                 </div>
 
                 <p className="text-sm leading-7 text-slate-300 dark:text-slate-300 light:text-slate-600">
-                  {set.shortDescription || "Coleção preparada para ligar catálogo, detalhes de cartas, regras e assets locais sem depender de placeholder genérico."}
+                  {setSummary(set, tr, today)}
                 </p>
 
                 <div className="flex flex-wrap gap-3">
                   <Link href={`/cards?setCode=${encodeURIComponent(set.code)}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] transition hover:bg-white/10 dark:text-white light:text-slate-900">
-                    Ver cartas
+                    {tr("Ver cartas", "View cards")}
                   </Link>
                   <Link href={`/sets/${set.code}`} className="inline-flex items-center rounded-none border border-white/15 bg-white/5 px-4 py-2 text-sm uppercase tracking-[0.18em] transition hover:bg-white/10 dark:text-white light:text-slate-900">
-                    Abrir coleção
+                    {tr("Abrir coleção", "Open set")}
                   </Link>
                 </div>
               </CardContent>

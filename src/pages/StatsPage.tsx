@@ -495,11 +495,11 @@ export default function StatsPage() {
 
                 </p>
 
-                <h2 className="mt-2 font-heading text-4xl sm:text-5xl uppercase tracking-wider dark:text-white light:text-slate-900">
+                <h1 className="mt-2 font-heading text-4xl sm:text-5xl uppercase tracking-wider dark:text-white light:text-slate-900">
 
                   Meta e estatísticas
 
-                </h2>
+                </h1>
 
                 <p className="mt-3 max-w-3xl text-sm leading-relaxed dark:text-slate-300 light:text-slate-600">
 

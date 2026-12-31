@@ -40,6 +40,7 @@ import { AdSlot } from "@/components/ads/AdSlot";
 
 import { usePageMeta } from "@/lib/pageMeta";
 
+import { resolveGameColorLabelPt } from "@/lib/gundam-catalog";
 import { tr as trNow, useSiteLanguage, type Localized } from "@/i18n/siteLanguage";
 import { cardPath } from "@/lib/cardPath";
 
@@ -239,6 +240,8 @@ export default function CardDetailPage() {
 
   const breadcrumbs = useMemo(() => [{ label: "Cartas", href: "/cards" }, ...(selectedPrint?.set?.code ? [{ label: selectedPrint.set.code, href: `/sets/${selectedPrint.set.code}` }] : []), { label: displayName || selectedPrint?.code || "Detalhe" }], [selectedPrint, displayName]);
 
+  // Piloto (ou Comando com Piloto impresso) soma AP/HP na Unidade: a carta mostra "+2"
+  const statBonus = (value: number | null | undefined) => (value != null && (card?.cardType === "PILOT" || card?.pilotName) ? `+${value}` : value);
   const traitList: string[] = card?.traits?.length ? card.traits : (card?.trait ? [card.trait] : []);
 
   const mediaValue: string = card?.sourceTitle || card?.series || "";
@@ -346,7 +349,7 @@ export default function CardDetailPage() {
 
               ) : <Badge className="rounded-none border border-primary/40 bg-primary/10 text-primary">{(isEffectivePt ? TYPE_LABELS : TYPE_LABELS_EN)[card.cardType] || card.cardType}</Badge>}
 
-              {card.color ? <Link href={`/cards?color=${encodeURIComponent(card.color)}`}><Badge variant="outline" className="cursor-pointer rounded-none border-white/20 text-slate-300 transition hover:border-primary/60 hover:text-primary">{card.color}</Badge></Link> : null}
+              {card.color ? <Link href={`/cards?color=${encodeURIComponent(card.color)}`}><Badge variant="outline" className="cursor-pointer rounded-none border-white/20 text-slate-300 transition hover:border-primary/60 hover:text-primary">{tr(resolveGameColorLabelPt(card.color), card.color)}</Badge></Link> : null}
 
               {selectedPrint?.rarity ? (
 
@@ -390,9 +393,11 @@ export default function CardDetailPage() {
 
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Custo", card.cost], ["Level", card.level], ["AP", card.ap], ["HP", card.hp]].map(([label, value]) => <div key={String(label)} className="border border-white/10 bg-slate-950/40 p-3 light:border-slate-300/80 light:bg-slate-50"><p className="text-[10px] uppercase tracking-[0.18em] text-slate-500">{String(label)}</p><p className="mt-1 font-heading text-3xl dark:text-white light:text-slate-900">{value ?? "—"}</p></div>)}</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[[tr("Custo", "Cost"), card.cost], ["Level", card.level], ["AP", statBonus(card.ap)], ["HP", statBonus(card.hp)]].map(([label, value]) => <div key={String(label)} className="border border-white/10 bg-slate-950/40 p-3 light:border-slate-300/80 light:bg-slate-50"><p className="text-[10px] uppercase tracking-[0.18em] text-slate-500">{String(label)}</p><p className="mt-1 font-heading text-3xl dark:text-white light:text-slate-900">{value ?? "—"}</p></div>)}</div>
 
             <div className="space-y-2 text-sm leading-7 text-slate-300">
+
+              {card.pilotName ? <p><span className="text-slate-500">{tr("Também pode ser jogada como Piloto:", "Can also be played as Pilot:")}</span> {card.pilotName}</p> : null}
 
               <p>
 

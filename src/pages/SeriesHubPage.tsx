@@ -44,7 +44,6 @@ export default function SeriesHubPage() {
                     <img loading="lazy" decoding="async" {...uploadImageProps(entry.coverImage, "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw", [320, 480, 640, 960])} alt={entry.name} className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-center px-4">
-                      <span className="text-[10px] uppercase tracking-[0.28em] text-slate-500">Sem capa local</span>
                       <span className="font-heading text-2xl uppercase text-slate-300 dark:text-slate-300 light:text-slate-700">{entry.name}</span>
                     </div>
                   )}

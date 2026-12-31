@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ParallaxHeroBanner } from "@/components/catalog/ParallaxHeroBanner";
 import { api, type CardFilters } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { CARD_TYPE_OPTIONS, GAME_COLOR_HEX } from "@/lib/gundam-catalog";
+import { CARD_TYPE_OPTIONS, GAME_COLOR_HEX, resolveGameColorLabelPt } from "@/lib/gundam-catalog";
 import { MultiSelectFilter } from "@/components/catalog/MultiSelectFilter";
 import { normalizeRarityLabel, groupRaritiesByLabel, expandRarityFilter } from "@/lib/rarityLabels";
 import { useCardLanguage } from "@/i18n";
@@ -271,7 +271,7 @@ export default function CardsPage() {
                   <div className="absolute right-1 top-1 flex flex-col items-end gap-1">
                     {rarityLabel ? <span className={`rounded-none border px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-[0.06em] backdrop-blur-sm ${RARITY_BADGE_STYLE[rarityLabel] ?? DEFAULT_RARITY_STYLE}`}>{rarityLabel}</span> : null}
                     {card.color ? (
-                      <span className="rounded-none border bg-slate-950/85 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-[0.06em] text-white" style={{ borderColor: `${GAME_COLOR_HEX[card.color] ?? "#94a3b8"}80` }}>{card.color}</span>
+                      <span className="rounded-none border bg-slate-950/85 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-[0.06em] text-white" style={{ borderColor: `${GAME_COLOR_HEX[card.color] ?? "#94a3b8"}80` }}>{tr(resolveGameColorLabelPt(card.color), card.color)}</span>
                     ) : null}
                     {card.printCount > 1 ? <span className="rounded-none border border-accent/40 bg-slate-950/85 backdrop-blur-sm px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-[0.06em] text-accent">{card.printCount} artes</span> : null}
                   </div>
