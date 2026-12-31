@@ -152,8 +152,8 @@ export function AppFooter({ className }: { className?: string }) {
                   </li>
                 ) : null}
                 <li>
-                  <a href="mailto:admin@anaheimhub.com" className="transition-colors hover:text-primary">
-                    admin@anaheimhub.com
+                  <a href="mailto:anaheimhub.lab@gmail.com" className="transition-colors hover:text-primary">
+                    anaheimhub.lab@gmail.com
                   </a>
                 </li>
                 <li>

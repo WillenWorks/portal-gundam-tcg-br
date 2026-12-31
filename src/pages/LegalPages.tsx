@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { PublicShell } from "@/components/layout/PublicShell";
 import privacyPolicyHtml from "@/legal/privacy-policy.html?raw";
 
-const CONTACT_ADMIN = "admin@anaheimhub.com";
+const CONTACT_ADMIN = "anaheimhub.lab@gmail.com";
 const CONTACT_SUPPORT = "contato@anaheimhub.com";
 const UPDATED = "10 de novembro de 2026";
 export const PRIVACY_UPDATED = "9 de dezembro de 2026";
