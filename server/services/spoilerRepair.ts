@@ -53,6 +53,19 @@ export function replaceArticleColor(markdown: string, title: string, color: stri
   return markdown.slice(0, start) + markdown.slice(start, end).replace(/(\*\*Cor:\*\* )[^·\n]+?( ·|\n)/, `$1${colorPt(color)}$2`) + markdown.slice(end);
 }
 
+const articleTitleOf = (data: SpoilerCardData) => (data.code ? `${data.nameEn} (${data.code})` : data.nameEn);
+
+/** Abertura e "Primeira leitura" que já estão no artigo, para não reescrever o que continua valendo. */
+export function previousTexts(markdown: string, title: string): { intro: string | null; take: string | null } {
+  const firstCard = markdown.search(/^## /m);
+  const intro = firstCard > 0 ? markdown.slice(0, firstCard).trim() || null : null;
+  const start = markdown.indexOf(`## ${title}\n`);
+  if (start < 0) return { intro, take: null };
+  const next = markdown.indexOf("\n## ", start + 3);
+  const section = markdown.slice(start, next < 0 ? markdown.length : next);
+  return { intro, take: /### Primeira leitura\n\n([\s\S]*?)(?=\n\n(?:### |\*Ainda não|---)|$)/.exec(section)?.[1]?.trim() || null };
+}
+
 /** publicar grava o artigo na hora; qualquer gravação bem depois disso é edição de alguém */
 const EDIT_GRACE_MS = 10 * 60_000;
 
@@ -94,16 +107,21 @@ export async function syncSpoilerArticles(prisma: PrismaClient, deps: SpoilerRep
     const touched = !!article.instructorNote?.trim() || !digest.publishedAt || article.updatedAt.getTime() - digest.publishedAt.getTime() > EDIT_GRACE_MS;
     let data: { contentMd: string; title?: string };
     if (touched) {
-      data = { contentMd: outdated.reduce((md, c) => replaceArticleColor(md, c.before.code ? `${c.before.nameEn} (${c.before.code})` : c.before.nameEn, c.after.color), article.contentMd) };
+      data = { contentMd: outdated.reduce((md, c) => replaceArticleColor(md, articleTitleOf(c.before), c.after.color), article.contentMd) };
     } else {
       context ??= await loadSpoilerAnalysisContext(prisma, new Date());
       const ctx = context;
       const digestCards: DigestCard[] = cards.map((c) => ({ data: c.after, imageUrl: c.imageUrl, inCatalog: c.inCatalog, analysis: analyzeSpoiler(c.after, ctx) }));
-      const ai = await (deps.writeTakes ?? writeTakes)(digestCards, digest.setCode);
-      for (const card of digestCards) card.take = ai?.takes.get(card.data.code || card.data.nameEn) ?? null;
+      // o texto da IA só é refeito para a carta cuja cor ou efeito mudou; no resto (bônus de Piloto, Link) o atual vale
+      const reread = new Set(outdated.filter((c) => c.before.color !== c.after.color || c.before.effectEn !== c.after.effectEn).map((c) => c.captureId));
+      const ai = reread.size ? await (deps.writeTakes ?? writeTakes)(digestCards, digest.setCode) : null;
+      const before = cards.map((c) => previousTexts(article.contentMd, articleTitleOf(c.before)));
+      digestCards.forEach((card, i) => {
+        card.take = reread.has(cards[i].captureId) ? (ai?.takes.get(card.data.code || card.data.nameEn) ?? null) : before[i].take;
+      });
       const sourceUrls = [...new Set(digest.captures.map((c) => c.sourceUrl).filter((u): u is string => !!u))];
       data = {
-        contentMd: buildDigestMarkdown({ cards: digestCards, setCode: digest.setCode, intro: ai?.intro, windowLabel: ctx.windowLabel, sourceUrls }),
+        contentMd: buildDigestMarkdown({ cards: digestCards, setCode: digest.setCode, intro: ai?.intro ?? before[0]?.intro, windowLabel: ctx.windowLabel, sourceUrls }),
         // o título com várias cartas leva o dia da revelação; só o de uma carta depende do nome
         ...(digestCards.length === 1 ? { title: digestTitle(digest.setCode, [digestCards[0].data], "") } : {}),
       };

@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { catalogImageUrl, parseAiCardBox, readSpoilerCardImage } from "./spoilerCardImage.ts";
-import { repairPreviewImages, replaceArticleColor, syncSpoilerArticles } from "./spoilerRepair.ts";
+import { previousTexts, repairPreviewImages, replaceArticleColor, syncSpoilerArticles } from "./spoilerRepair.ts";
 import { normalizeSpoilerCard } from "./spoilerExtract.ts";
 
 /** cores medidas nas molduras oficiais */
@@ -73,12 +73,12 @@ describe("conferência das prévias no ar", () => {
 
   const extracted = { code: "GD07-038", nameEn: "Noble Gundam", cardType: "UNIT", color: "Purple", level: 6, cost: 4, ap: 4, hp: 4, traits: ["MF"], linkText: null, effectEn: "【Deploy】Draw 1.", effectPt: "【Deploy】Compre 1.", language: "en", provider: "gemini" };
   const publishedAt = new Date("2026-12-21T12:00:00Z");
-  function articleDb(article: { updatedAt: Date; contentMd: string; instructorNote?: string | null }) {
+  function articleDb(article: { updatedAt: Date; contentMd: string; instructorNote?: string | null }, model: Record<string, unknown> = { color: "Red" }) {
     const capture = { id: "c1", cardModelId: "m1", imageUrl: "/uploads/spoilers/a.png", sourceUrl: null, extracted: { ...extracted } as Record<string, unknown> };
     const post = { slug: "spoiler-gd07-038", title: "t", instructorNote: null, ...article };
     const prisma = {
       spoilerDigest: { findMany: async () => [{ id: "d1", articleId: "a1", setCode: "GD07", publishedAt, captures: [capture] }] },
-      cardModel: { findMany: async () => [{ id: "m1", pilotName: null, ...extracted, color: "Red" }] },
+      cardModel: { findMany: async () => [{ id: "m1", pilotName: null, ...extracted, ...model }] },
       post: { findUnique: async () => post, update: vi.fn(({ data }) => Object.assign(post, data)) },
       spoilerCapture: { update: vi.fn(({ data }) => Object.assign(capture, data)) },
       $transaction: async (ops: unknown[]) => ops,
@@ -99,6 +99,18 @@ describe("conferência das prévias no ar", () => {
     expect(capture.extracted).toMatchObject({ color: "Red", provider: "gemini" });
     expect(capture.extracted).not.toHaveProperty("isCard");
     expect(await syncSpoilerArticles(prisma, deps)).toEqual([]);
+  });
+
+  it("só o número mudou: não chama a IA e mantém a abertura e a leitura que já estavam", async () => {
+    const contentMd = "Abertura antiga.\n\n## Noble Gundam (GD07-038)\n\n- **Tipo:** Unidade · **Cor:** Roxo\n\n### Primeira leitura\n\nLeitura antiga.\nSegunda linha.\n\n### Arquétipos em que pode entrar\n\n- x\n\n---\n\nfim";
+    const { prisma, post } = articleDb({ updatedAt: publishedAt, contentMd }, { hp: 5 });
+    const ai = vi.fn();
+    expect(await syncSpoilerArticles(prisma, { ...deps, writeTakes: ai as never })).toEqual(["spoiler-gd07-038"]);
+    expect(ai).not.toHaveBeenCalled();
+    expect(post.contentMd).toContain("Abertura antiga.");
+    expect(post.contentMd).toContain("### Primeira leitura\n\nLeitura antiga.\nSegunda linha.");
+    expect(post.contentMd).toContain("**AP / HP:** 4 / 5");
+    expect(previousTexts("## Outra\n\ntexto", "Noble Gundam (GD07-038)")).toEqual({ intro: null, take: null });
   });
 
   it("artigo editado pela equipe: muda só a cor daquela carta", async () => {
