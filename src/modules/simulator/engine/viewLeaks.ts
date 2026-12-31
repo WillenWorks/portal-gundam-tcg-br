@@ -128,7 +128,9 @@ export function decisionVisibilityGaps(state: GameState, view: ViewGameState): s
       }
     }
     const deckSize = state.players[viewer].deck.length;
-    if (LOOK_AT_TOP.test(q.label) && deckSize > 0 && shown.size === 0 && !q.combatTrigger) {
+    // item da fila que não pergunta nada (EB01-023): as cartas vêm na continuação que faz a escolha
+    const asks = q.optional || q.needsTarget || offered.some(([, ids]) => ids.length > 0) || !!(q.enumChoice || q.deckReorder || q.deckTopReveal || q.handDiscard);
+    if (asks && LOOK_AT_TOP.test(q.label) && deckSize > 0 && shown.size === 0 && !q.combatTrigger) {
       gaps.push(`${q.specId}: o texto manda olhar o topo do deck e a decisão não traz as cartas`);
     }
   }
