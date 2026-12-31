@@ -1,6 +1,7 @@
 import type { Express, Response } from "express";
 import { PrismaClient, FriendshipStatus, NotificationType, UserRole, ReportStatus } from "@prisma/client";
 import { emitSocialEventToUser, isUserOnline } from "../socialSocket.ts";
+import { sendServerError } from "../httpErrors.ts";
 
 interface RequestWithUser {
   user?: {
@@ -65,7 +66,7 @@ export function registerSocialRoutes(
         followingCount,
       });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao consultar seguidores." });
+      sendServerError(res, err, "Erro ao consultar seguidores.");
     }
   });
 
@@ -121,7 +122,7 @@ export function registerSocialRoutes(
       const followerCount = await prisma.userFollow.count({ where: { followingId: targetUser.id } });
       res.json({ following: true, followerCount });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao seguir piloto." });
+      sendServerError(res, err, "Erro ao seguir piloto.");
     }
   });
 
@@ -145,7 +146,7 @@ export function registerSocialRoutes(
       const followerCount = await prisma.userFollow.count({ where: { followingId: targetUser.id } });
       res.json({ following: false, followerCount });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao deixar de seguir piloto." });
+      sendServerError(res, err, "Erro ao deixar de seguir piloto.");
     }
   });
 
@@ -188,7 +189,7 @@ export function registerSocialRoutes(
         return res.json({ status: "PENDING_RECEIVED", friendshipId: friendship.id, online });
       }
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao consultar amizade." });
+      sendServerError(res, err, "Erro ao consultar amizade.");
     }
   });
 
@@ -265,7 +266,7 @@ export function registerSocialRoutes(
 
       res.status(201).json({ status: "PENDING_SENT", friendshipId: created.id });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao solicitar amizade." });
+      sendServerError(res, err, "Erro ao solicitar amizade.");
     }
   });
 
@@ -299,7 +300,7 @@ export function registerSocialRoutes(
 
       res.json({ ok: true, status: "ACCEPTED" });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao aceitar amizade." });
+      sendServerError(res, err, "Erro ao aceitar amizade.");
     }
   });
 
@@ -324,7 +325,7 @@ export function registerSocialRoutes(
 
       res.json({ ok: true, status: "NONE" });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao remover amizade." });
+      sendServerError(res, err, "Erro ao remover amizade.");
     }
   });
 
@@ -365,7 +366,7 @@ export function registerSocialRoutes(
 
       res.json({ friends, pendingReceived, pendingSent });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao listar amigos." });
+      sendServerError(res, err, "Erro ao listar amigos.");
     }
   });
 
@@ -386,7 +387,7 @@ export function registerSocialRoutes(
       });
       res.json(messages);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao consultar caixa de entrada." });
+      sendServerError(res, err, "Erro ao consultar caixa de entrada.");
     }
   });
 
@@ -403,7 +404,7 @@ export function registerSocialRoutes(
       });
       res.json(messages);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao consultar mensagens enviadas." });
+      sendServerError(res, err, "Erro ao consultar mensagens enviadas.");
     }
   });
 
@@ -416,7 +417,7 @@ export function registerSocialRoutes(
       });
       res.json({ unreadCount });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao consultar mensagens não lidas." });
+      sendServerError(res, err, "Erro ao consultar mensagens não lidas.");
     }
   });
 
@@ -448,7 +449,7 @@ export function registerSocialRoutes(
 
       res.json(message);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao carregar transmissão." });
+      sendServerError(res, err, "Erro ao carregar transmissão.");
     }
   });
 
@@ -525,7 +526,7 @@ export function registerSocialRoutes(
 
       res.status(201).json(created);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao transmitir mensagem." });
+      sendServerError(res, err, "Erro ao transmitir mensagem.");
     }
   });
 
@@ -554,7 +555,7 @@ export function registerSocialRoutes(
       }
       res.json({ ok: true, deleted: true });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao excluir mensagem." });
+      sendServerError(res, err, "Erro ao excluir mensagem.");
     }
   });
 
@@ -634,7 +635,7 @@ export function registerSocialRoutes(
         message: "Denúncia registrada com sucesso. A administração foi notificada para as medidas legais cabíveis.",
       });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao registrar denúncia." });
+      sendServerError(res, err, "Erro ao registrar denúncia.");
     }
   });
 
@@ -655,7 +656,7 @@ export function registerSocialRoutes(
       });
       res.json(reports);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao buscar denúncias." });
+      sendServerError(res, err, "Erro ao buscar denúncias.");
     }
   });
 
@@ -681,7 +682,7 @@ export function registerSocialRoutes(
 
       res.json({ ok: true, report: updated });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao resolver denúncia." });
+      sendServerError(res, err, "Erro ao resolver denúncia.");
     }
   });
 
@@ -708,7 +709,7 @@ export function registerSocialRoutes(
 
       res.json({ notifications, unreadCount });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao buscar notificações." });
+      sendServerError(res, err, "Erro ao buscar notificações.");
     }
   });
 
@@ -720,7 +721,7 @@ export function registerSocialRoutes(
       });
       res.json({ ok: true });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao marcar notificação como lida." });
+      sendServerError(res, err, "Erro ao marcar notificação como lida.");
     }
   });
 
@@ -732,7 +733,7 @@ export function registerSocialRoutes(
       });
       res.json({ ok: true });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao limpar notificações." });
+      sendServerError(res, err, "Erro ao limpar notificações.");
     }
   });
 }

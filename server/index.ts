@@ -166,6 +166,7 @@ import { createHtmlBodyLoader, createHtmlDetailLoaders, registerHtmlPages } from
 import { registerInstagramLinkRoutes } from "./routes/instagramLinkRoutes.ts";
 import { createSitemapRefresher, renderSitemap, sitemapEntries } from "./sitemap.ts";
 import { articlePaths, onPublicContentChanged, publicContentChanged } from "./seoRefresh.ts";
+import { sendServerError } from "./httpErrors.ts";
 
 // A extensão só observa os argumentos (não muda o formato do cliente), por isso o cast mantém o tipo PrismaClient
 // que as rotas e os serviços recebem.
@@ -2078,9 +2079,12 @@ app.get("/api/posts/slug/:slug", authOptional, async (req: RequestWithUser, res)
   res.json(post);
 });
 
+/** carta que o público vê: prévia ainda não aprovada e spoiler sem a revelação completa ficam inativas */
+const PUBLIC_CARD_WHERE = { isActive: true } satisfies Prisma.CardWhereInput;
+
 app.get("/api/sets", async (_req, res) => {
   setPublicCache(res, 60, 300);
-  const sets = await prisma.cardSet.findMany({ where: { isActive: true }, include: { _count: { select: { cards: true } } }, orderBy: { code: "asc" } });
+  const sets = await prisma.cardSet.findMany({ where: { isActive: true }, include: { _count: { select: { cards: { where: PUBLIC_CARD_WHERE } } } }, orderBy: { code: "asc" } });
   res.json(sets);
 });
 
@@ -2101,10 +2105,11 @@ app.get("/api/sets/:code", async (req, res) => {
     where: { code, isActive: true },
     include: {
       cards: {
+        where: PUBLIC_CARD_WHERE,
         include: { rulings: true },
         orderBy: [{ code: "asc" }],
       },
-      _count: { select: { cards: true } },
+      _count: { select: { cards: { where: PUBLIC_CARD_WHERE } } },
     },
   });
   if (!set) return res.status(404).json({ error: "Coleção não encontrada." });
@@ -5890,7 +5895,8 @@ app.post("/api/simulator/zero-terminal/analyze", authRequired, async (req: Reque
   await loadMatch(String(matchId));
   const match = getMatch(String(matchId));
   if (!match) return res.status(404).json({ error: "Partida não encontrada." });
-  const seat = seatFor(match, req.user!.userId) ?? "A";
+  const seat = seatFor(match, req.user!.userId);
+  if (!seat) return res.status(403).json({ error: "Você não é jogador desta partida." });
   const analysis = await getTacticalTelemetry(match.id, seat, { persona, forceDeterministic });
   res.json(analysis);
 });
@@ -5904,32 +5910,35 @@ app.post("/api/simulator/zero/deck/analyze", authRequired, async (req: RequestWi
     const analysis = analyzeDeckConsistency(cards);
     return res.json(analysis);
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || "Falha ao analisar consistência do deck no Zero Copilot." });
+    return sendServerError(res, err, "Falha ao analisar consistência do deck no Zero Copilot.");
   }
 });
 
-app.post("/api/simulator/zero/chat", authRequired, async (req: RequestWithUser, res) => {
-  const { message, persona, matchId, forceDeterministic } = req.body ?? {};
+// cada pergunta pode virar uma chamada paga de IA: teto por conta, não por IP
+const zeroChatRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 12,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => (req as RequestWithUser).user?.userId ?? "sem-conta",
+  message: { error: "Muitas perguntas seguidas. Espere um minuto e tente de novo." },
+});
+const ZERO_CHAT_MAX_CHARS = 600;
+
+app.post("/api/simulator/zero/chat", authRequired, zeroChatRateLimit, async (req: RequestWithUser, res) => {
+  const { message, persona, forceDeterministic } = req.body ?? {};
   if (!message || typeof message !== "string" || !message.trim()) {
     return res.status(400).json({ error: "O campo 'message' (string) é obrigatório." });
   }
-  let state: GameState | undefined;
-  if (matchId) {
-    await loadMatch(String(matchId));
-    const match = getMatch(String(matchId));
-    if (match) state = match.state;
-  }
   try {
     const response = await consultZeroTerminalRAG({
-      message: message.trim(),
+      message: message.trim().slice(0, ZERO_CHAT_MAX_CHARS),
       persona,
-      matchId: matchId ? String(matchId) : undefined,
-      state,
       forceDeterministic,
     });
     return res.json(response);
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || "Falha ao processar consulta no Zero Terminal." });
+    return sendServerError(res, err, "Falha ao processar consulta no Zero Terminal.");
   }
 });
 
@@ -5953,7 +5962,7 @@ app.post("/api/simulator/zero/foresight/simulate", authRequired, async (req: Req
     });
     return res.json({ season: resolved.season, ...report });
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || "Falha ao rodar a simulação Zero Foresight." });
+    return sendServerError(res, err, "Falha ao rodar a simulação Zero Foresight.");
   }
 });
 

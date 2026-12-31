@@ -2078,7 +2078,16 @@ export const api = {
 
     try {
       const res = await request<any>("/simulator/zero/chat", { method: "POST", body: JSON.stringify(payload) });
-      if (res && res.reply) return res;
+      const reply = res?.reply ?? res?.answer;
+      if (reply) {
+        return {
+          reply,
+          persona: res.persona ?? persona,
+          provider: res.provider ?? "deterministic",
+          timestamp: res.timestamp ?? new Date().toISOString(),
+          references: res.references ?? (res.matchedRules ?? []).map((rule: { keyword: string }) => rule.keyword),
+        };
+      }
     } catch {
       /* fallback determinístico caso o endpoint do chatbot esteja em atualização */
     }
