@@ -135,7 +135,7 @@ export const UNITS_GREEN: Record<string, CardDef> = {
     "link": {
       "kind": "pilotName",
       "values": [
-        "Aina Sahalin"
+        "Aina Sakhalin"
       ]
     },
     "triggerKeywords": [

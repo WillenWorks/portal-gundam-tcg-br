@@ -109,6 +109,36 @@ export const UNITS_WHITE: Record<string, CardDef> = {
       "Destroyed"
     ]
   },
+  "GD07-087": {
+    "code": "GD07-087",
+    "nameEn": "Hurricane Gundam",
+    "cardType": "UNIT",
+    "color": "white",
+    "level": 2,
+    "cost": 1,
+    "ap": 2,
+    "hp": 3,
+    "traits": [
+      "MF"
+    ],
+    "triggerKeywords": [
+      "Attack"
+    ],
+    "staticAbilities": [
+      {
+        "condition": "always",
+        "scope": "self",
+        "keyword": "Blocker",
+        "boardCondition": {
+          "kind": "trashTraitCountAtLeast",
+          "trait": "MF",
+          "cardType": "UNIT",
+          "n": 1
+        },
+        "sourceText": "While there is an (MF) Unit card in your trash, this Unit gains <Blocker>."
+      }
+    ]
+  },
   "GD07-089": {
     "code": "GD07-089",
     "nameEn": "Graham's Union Flag",
@@ -127,6 +157,22 @@ export const UNITS_WHITE: Record<string, CardDef> = {
         "Superpower Bloc"
       ]
     },
+    "effectKeywords": [
+      "Blocker"
+    ]
+  },
+  "GD07-091": {
+    "code": "GD07-091",
+    "nameEn": "G-Exes Jackedge",
+    "cardType": "UNIT",
+    "color": "white",
+    "level": 3,
+    "cost": 2,
+    "ap": 2,
+    "hp": 4,
+    "traits": [
+      "Space Pirates"
+    ],
     "effectKeywords": [
       "Blocker"
     ]

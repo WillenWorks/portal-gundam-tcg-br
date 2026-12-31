@@ -3526,11 +3526,11 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
             // GD05-124 (Base no lugar de Unit) e GD03-079 (descansa no lugar da Base)
             const myBase = view.players[seat].baseSection.find((c) => !isHidden(c) && c.instanceId === instanceId);
             if (myBase && !isHidden(myBase)) {
-              return `${myBase.def.nameEn} (Base Aliada)`;
+              return `${myBase.def.nameEn} (${tr("Base aliada", "Friendly Base")})`;
             }
             const oppBase = view.players[opponentSeat].baseSection.find((c) => !isHidden(c) && c.instanceId === instanceId);
             if (oppBase && !isHidden(oppBase)) {
-              return `${oppBase.def.nameEn} (Base Inimiga)`;
+              return `${oppBase.def.nameEn} (${tr("Base inimiga", "Enemy Base")})`;
             }
             const myTrashCard = view.players[seat].trash.find((c) => !isHidden(c) && c.instanceId === instanceId);
             if (myTrashCard && !isHidden(myTrashCard)) return myTrashCard.def.nameEn;
@@ -3540,11 +3540,14 @@ export default function SimulatorMatchPage({ matchId }: { matchId: string }) {
               (r) => r.rested,
             );
             const resourceIndex = myRestedResources.findIndex((r) => r.instanceId === instanceId);
-            if (resourceIndex >= 0) return `Recurso ${resourceIndex + 1} (gasto)`;
+            if (resourceIndex >= 0) return tr(`Recurso ${resourceIndex + 1} (gasto)`, `Resource ${resourceIndex + 1} (rested)`);
             const allMyResources = view.players[seat].resourceArea.filter((c) => !isHidden(c)) as CardInstance[];
             const activeResIndex = allMyResources.findIndex((r) => r.instanceId === instanceId);
-            if (activeResIndex >= 0) return `Recurso ${activeResIndex + 1}`;
-            return "Carta";
+            if (activeResIndex >= 0) return tr(`Recurso ${activeResIndex + 1}`, `Resource ${activeResIndex + 1}`);
+            // GD02-011 — o escudo que a Unit está batalhando fica virado para baixo
+            const shieldIndex = view.players[opponentSeat].shields.findIndex((c) => c.instanceId === instanceId);
+            if (shieldIndex >= 0) return tr(`${shieldIndex + 1}º escudo do oponente (virado para baixo)`, `Opponent's shield #${shieldIndex + 1} (face down)`);
+            return tr("Carta", "Card");
           }}
           // ST03-010 Full Frontal 【When Paired】 / ST04-002 Strike Gundam 【Deploy】
           // — resolve a carta da mão ou a recém-comprada do deck informada em `handDiscard.cards`.

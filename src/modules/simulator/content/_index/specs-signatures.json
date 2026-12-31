@@ -12610,6 +12610,18 @@
     "sourceText": "【Burst】Add this card to your hand."
   },
   {
+    "id": "GD07-096-WhenLinked",
+    "cardCode": "GD07-096",
+    "trigger": "When Linked",
+    "ops": [
+      "modifyStat"
+    ],
+    "targetScope": null,
+    "targetFilter": null,
+    "predicate": null,
+    "sourceText": "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for every 4 of your Lv."
+  },
+  {
     "id": "GD07-097-Burst",
     "cardCode": "GD07-097",
     "trigger": "Burst",

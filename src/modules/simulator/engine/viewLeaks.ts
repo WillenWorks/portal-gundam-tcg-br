@@ -120,6 +120,8 @@ export function decisionVisibilityGaps(state: GameState, view: ViewGameState): s
       ["trashSearch", q.trashSearch?.legalTrashIds ?? []],
       ["trashExile", q.trashExile?.legalTrashIds ?? []],
     ];
+    // GD02-011 — o alvo é o escudo que a Unit batalha: a carta fica virada para baixo e o jogador sabe qual é (o do topo)
+    if (q.targetScope === "battlingBaseOrShield") for (const c of state.players[otherPlayer(viewer)].shields) shown.add(c.instanceId);
     for (const [field, ids] of offered) {
       for (const id of ids) {
         if (!visible.has(id) && !shown.has(id)) gaps.push(`${q.specId} ${field}: ${id} oferecido sem a carta à vista`);
