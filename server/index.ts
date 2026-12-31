@@ -54,7 +54,7 @@ import {
 } from "./services/swissTournamentEngine.ts";
 import type { DeckList } from "../src/modules/simulator/engine/setup.ts";
 import type { PlayerAction } from "../src/modules/simulator/engine/actions.ts";
-import type { GameState, PlayerId } from "../src/modules/simulator/engine/types.ts";
+import type { PlayerId } from "../src/modules/simulator/engine/types.ts";
 import {
   applyAction,
   claimAbandonWin,
