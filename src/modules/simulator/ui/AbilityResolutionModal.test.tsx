@@ -354,6 +354,19 @@ describe("AbilityResolutionModal", () => {
     expect(onResolve).toHaveBeenCalledWith([{ specId: "ST03-006-Destroyed", activate: true, targetIds: ["t1"] }]);
   });
 
+  it("deckTopReveal com máximo 2 (Gundam AGE-FX): escolhe as duas; clicar de novo tira", () => {
+    const onResolve = vi.fn();
+    const q = deckRevealDecision.queue[0];
+    render(<Harness decision={{ ...deckRevealDecision, queue: [{ ...q, deckTopReveal: { ...q.deckTopReveal!, max: 2 } }] }} onResolve={onResolve} />);
+    expect(screen.getByText(/até 2 cartas destacadas/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zaku I" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dra-C" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zaku I" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zaku I" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(onResolve).toHaveBeenCalledWith([{ specId: "ST03-006-Destroyed", activate: true, targetIds: ["t3", "t1"] }]);
+  });
+
   it("deckTopReveal (Char's Zaku Ⅱ): 'Não revelar' → targetIds vazio, activate true", () => {
     const onResolve = vi.fn();
     render(<Harness decision={deckRevealDecision} onResolve={onResolve} />);

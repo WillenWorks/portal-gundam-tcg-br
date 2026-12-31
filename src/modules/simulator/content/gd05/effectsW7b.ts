@@ -22,7 +22,7 @@ export const GD05_W7B_EFFECT_SPECS: EffectSpec[] = [
     id: "GD05-034-Reaction",
     cardCode: "GD05-034",
     trigger: "Reaction:destroyedShieldInBattle",
-    reaction: { event: "destroyedShieldInBattle", subject: "self" },
+    reaction: { event: "destroyedShieldInBattle", subject: "self", battleDamageOnly: true },
     duringPair: true,
     oncePerTurn: true,
     actions: [{ op: "thenTrigger", trigger: "Then:1", decidedBy: "opponent" }],

@@ -520,7 +520,7 @@ export function AbilityResolutionModal({
                 {q.deckTopReveal ? (
                   <div className={cn(isSingle ? "mt-1.5 space-y-1" : "mt-2 space-y-1.5")}>
                     <p className="text-[11px] font-medium text-amber-200/90">
-                      {strings.deckTopRevealPrompt(q.deckTopReveal.count)}
+                      {strings.deckTopRevealPrompt(q.deckTopReveal.count, q.deckTopReveal.max)}
                     </p>
                     <div className="scrollbar-ghost flex items-stretch gap-2 overflow-x-auto pb-1">
                       {q.deckTopReveal.topCards.map((card) => {
@@ -533,7 +533,11 @@ export function AbilityResolutionModal({
                             disabled={!revealable}
                             aria-label={revealable ? card.def.nameEn : `${card.def.nameEn} ${strings.notRevealable}`}
                             aria-pressed={isSelected}
-                            onClick={() => pickSingle(specId, card.instanceId)}
+                            onClick={() => {
+                              const max = q.deckTopReveal!.max ?? 1;
+                              if (max > 1) toggleMulti(specId, card.instanceId, max);
+                              else pickSingle(specId, card.instanceId);
+                            }}
                             className={cn(
                               "group relative flex w-24 shrink-0 flex-col items-center rounded-arena border p-1 text-center transition-all",
                               isSelected

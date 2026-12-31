@@ -33,6 +33,30 @@ export const UNITS_BLUE: Record<string, CardDef> = {
       "Deploy"
     ]
   },
+  "GD07-004": {
+    "code": "GD07-004",
+    "nameEn": "Gundam Ground Type",
+    "cardType": "UNIT",
+    "color": "blue",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 2,
+    "traits": [
+      "Earth Federation",
+      "The 08th MS Team",
+      "Southeast Asian Battlefront"
+    ],
+    "link": {
+      "kind": "trait",
+      "values": [
+        "The 08th MS Team"
+      ]
+    },
+    "triggerKeywords": [
+      "Attack"
+    ]
+  },
   "GD07-005": {
     "code": "GD07-005",
     "nameEn": "Kshatriya Repaired",
@@ -169,6 +193,28 @@ export const UNITS_BLUE: Record<string, CardDef> = {
       "Blocker"
     ]
   },
+  "GD07-011": {
+    "code": "GD07-011",
+    "nameEn": "Ahead",
+    "cardType": "UNIT",
+    "color": "blue",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 4,
+    "traits": [
+      "A-Laws"
+    ],
+    "link": {
+      "kind": "trait",
+      "values": [
+        "A-Laws"
+      ]
+    },
+    "triggerKeywords": [
+      "Attack"
+    ]
+  },
   "GD07-015": {
     "code": "GD07-015",
     "nameEn": "GM Ground Type",
@@ -187,6 +233,22 @@ export const UNITS_BLUE: Record<string, CardDef> = {
     ],
     "keywordTags": [
       "Repair 2"
+    ]
+  },
+  "GD07-018": {
+    "code": "GD07-018",
+    "nameEn": "GN-X III (A-Laws Type)",
+    "cardType": "UNIT",
+    "color": "blue",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 3,
+    "traits": [
+      "A-Laws"
+    ],
+    "triggerKeywords": [
+      "Attack"
     ]
   },
 };

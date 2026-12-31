@@ -47,7 +47,7 @@ export const GD05_W8B_EFFECT_SPECS: EffectSpec[] = [
     id: "GD05-006-DestroyedShield",
     cardCode: "GD05-006",
     trigger: "Reaction:destroyedShieldInBattle",
-    reaction: { event: "destroyedShieldInBattle", subject: "self", turn: "yours" },
+    reaction: { event: "destroyedShieldInBattle", subject: "self", turn: "yours", battleDamageOnly: true },
     oncePerTurn: true,
     actions: [{ op: "spawnToken", def: TOKEN_PLUMA, player: "controller", zone: "battleArea" }],
     sourceText: DESTROYS_ENEMY_CARD,

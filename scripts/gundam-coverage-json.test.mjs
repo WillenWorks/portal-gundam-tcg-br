@@ -33,7 +33,7 @@ const EXPECTED_SET_LENGTHS = {
   ST14: 16,
   GD06: 130,
   // prévia: só as cartas já reveladas (data/gcg-official-cards.json com `preview: true`)
-  GD07: 52,
+  GD07: 74,
 };
 
 function generate() {

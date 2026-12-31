@@ -525,7 +525,9 @@ export type StaticBoardCondition =
   /** W11 — EB01-063 "If there are 2 or more other rested Units in play" (os 2 lados; exclui a fonte e, num Piloto, a Unit pareada) */
   | { kind: "otherRestedUnitCountAtLeast"; n: number }
   /** W11 — EB01-049 "While a friendly (G Generation) Unit with <Blocker> is in play" (a própria fonte conta) */
-  | { kind: "friendlyUnitWithTraitAndKeyword"; trait: string; keyword: string };
+  | { kind: "friendlyUnitWithTraitAndKeyword"; trait: string; keyword: string }
+  /** W14b — GD07-105 Nigel Garrett "While this Unit's AP is increased by an effect" (num Piloto, a Unit pareada) */
+  | { kind: "selfUnitApIncreasedByEffect" };
 
 /**
  * Gate adicional de condição sobre a carta RECEPTORA do bônus (o alvo de
@@ -844,6 +846,8 @@ export interface DamageReduction {
 
 export interface DamageModifier {
   amount?: number;
+  /** W14b — GD07-102 "increase the next damage it receives by 1" (soma ao dano antes das reduções) */
+  increase?: number;
   immune?: boolean;
   kind?: "battle" | "effect";
   /** "from an enemy" (sem isso, qualquer dano — GD04-093 "the next damage it receives") */
@@ -1172,6 +1176,11 @@ export function isBoardConditionMet(
     const pilot = source?.pairedPilotId ? ownerState.battleArea.find((c) => c.instanceId === source.pairedPilotId) : undefined;
     return !!pilot && effectivePilotDef(pilot).color === cond.color;
   }
+  if (cond.kind === "selfUnitApIncreasedByEffect") {
+    const unitId = source && source.def.cardType !== "UNIT" ? source.pairedUnitId : source?.instanceId;
+    const unit = unitId ? ownerState.battleArea.find((c) => c.instanceId === unitId) : undefined;
+    return !!unit && isApIncreasedByEffect(unit, state);
+  }
   if (cond.kind === "pairedPilotHasTrait") {
     const pilot = source?.pairedPilotId ? ownerState.battleArea.find((c) => c.instanceId === source.pairedPilotId) : undefined;
     return !!pilot && (effectivePilotDef(pilot).traits ?? []).includes(cond.trait);
@@ -1260,7 +1269,26 @@ function staticSourcesFor(target: CardInstance, state: GameState): CardInstance[
   return sources;
 }
 
-function computeStaticStatBonus(target: CardInstance, state: GameState, stat: StatKey): number {
+const apIncreaseInProgress = new Set<string>();
+
+/**
+ * W14b — GD07-105: algum efeito está aumentando o AP desta Unit agora ("AP+N" do turno/batalha ou contínuo). O AP do
+ * Piloto pareado não conta: é o valor dele somado ao da Unit (CR 3-3-5), não um efeito. A trava corta o laço de um
+ * bônus de AP que dependa da própria keyword concedida ("Units with <Blocker> get AP+1") — sem ela já valendo, não vale.
+ */
+function isApIncreasedByEffect(unit: CardInstance, state: GameState): boolean {
+  if (unit.statModifiers.some((m) => m.stat === "ap" && m.amount > 0)) return true;
+  if (apIncreaseInProgress.has(unit.instanceId)) return false;
+  apIncreaseInProgress.add(unit.instanceId);
+  try {
+    return computeStaticStatBonus(unit, state, "ap", true) > 0;
+  } finally {
+    apIncreaseInProgress.delete(unit.instanceId);
+  }
+}
+
+/** `increasesOnly`: soma só os bônus positivos (existe algum aumento?), sem abater as reduções */
+function computeStaticStatBonus(target: CardInstance, state: GameState, stat: StatKey, increasesOnly = false): number {
   let bonus = 0;
   for (const source of staticSourcesFor(target, state)) {
     for (const ability of source.def.staticAbilities ?? []) {
@@ -1273,7 +1301,9 @@ function computeStaticStatBonus(target: CardInstance, state: GameState, stat: St
       if (ability.excludePairedUnit && source.pairedUnitId === target.instanceId) continue;
       const includesTarget = matchesStaticScope(source, target, ability.scope);
       if (includesTarget && ability.targetCondition && !isTargetConditionMet(target, state, ability.targetCondition)) continue;
-      if (includesTarget) bonus += ability.amountFrom ? ability.amount * staticAmountCount(state, source.owner, ability.amountFrom, source) : ability.amount;
+      if (!includesTarget) continue;
+      const value = ability.amountFrom ? ability.amount * staticAmountCount(state, source.owner, ability.amountFrom, source) : ability.amount;
+      if (!increasesOnly || value > 0) bonus += value;
     }
   }
   return bonus;
@@ -1641,7 +1671,14 @@ export type PendingDecision =
          * viaja em `resolution.targetIds` (0 ou 1 id) e vira `ctx.targets.reveal`.
          * "Não revelar" ainda dispara o efeito (as N cartas vão pro fundo).
          */
-        deckTopReveal?: { topCards: CardInstance[]; revealableIds: string[]; count: number; label: string };
+        deckTopReveal?: {
+          topCards: CardInstance[];
+          revealableIds: string[];
+          count: number;
+          label: string;
+          /** W14b — GD07-024 "reveal 1 to 2": quantas dá pra revelar (ausente = 1) */
+          max?: number;
+        };
         /**
          * ST04-002 Strike Gundam 【Deploy】 "Draw 1. Then, discard 1." — o jogador
          * escolhe `n` cartas da mão pra descartar. `legalHandIds` inclui as
@@ -1804,6 +1841,8 @@ export interface PendingCombatReaction {
   victimId?: string;
   /** W12 — Piloto pareado com a Unit do evento no momento (ela pode ter sido destruída na mesma troca, Q436) */
   subjectPairedPilotId?: string;
+  /** W14b — o dano foi de EFEITO (<Breach>), não de batalha: `ReactionSpec.battleDamageOnly` não reage */
+  effectDamage?: boolean;
 }
 
 export interface CombatState {

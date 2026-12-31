@@ -39,6 +39,25 @@ export const PILOTS: Record<string, CardDef> = {
     ],
     "hasBurst": true
   },
+  "GD07-095": {
+    "code": "GD07-095",
+    "nameEn": "Aina Sakhalin",
+    "cardType": "PILOT",
+    "color": "green",
+    "level": 4,
+    "cost": 1,
+    "ap": 1,
+    "hp": 2,
+    "traits": [
+      "Zeon",
+      "Southeast Asian Battlefront"
+    ],
+    "triggerKeywords": [
+      "Burst",
+      "Attack"
+    ],
+    "hasBurst": true
+  },
   "GD07-096": {
     "code": "GD07-096",
     "nameEn": "Kio Asuno",
@@ -84,6 +103,24 @@ export const PILOTS: Record<string, CardDef> = {
     "structuredSourceText": {
       "innateDamageProtection": "During your turn, while this Unit is (Southeast Asian Battlefront), it can't receive battle damage from enemy Units that are Lv.3 or lower."
     }
+  },
+  "GD07-098": {
+    "code": "GD07-098",
+    "nameEn": "Setsuna F. Seiei",
+    "cardType": "PILOT",
+    "color": "red",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "traits": [
+      "CB"
+    ],
+    "triggerKeywords": [
+      "Burst",
+      "When Paired"
+    ],
+    "hasBurst": true
   },
   "GD07-099": {
     "code": "GD07-099",
@@ -134,6 +171,24 @@ export const PILOTS: Record<string, CardDef> = {
     ],
     "hasBurst": true
   },
+  "GD07-102": {
+    "code": "GD07-102",
+    "nameEn": "Lockon Stratos (Lyle)",
+    "cardType": "PILOT",
+    "color": "purple",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "traits": [
+      "CB"
+    ],
+    "triggerKeywords": [
+      "Burst",
+      "When Paired"
+    ],
+    "hasBurst": true
+  },
   "GD07-103": {
     "code": "GD07-103",
     "nameEn": "Cima Garahau",
@@ -153,5 +208,59 @@ export const PILOTS: Record<string, CardDef> = {
       "When Paired"
     ],
     "hasBurst": true
+  },
+  "GD07-104": {
+    "code": "GD07-104",
+    "nameEn": "Captain Ash",
+    "cardType": "PILOT",
+    "color": "white",
+    "level": 4,
+    "cost": 1,
+    "ap": 1,
+    "hp": 2,
+    "traits": [
+      "Space Pirates",
+      "Asuno Family"
+    ],
+    "triggerKeywords": [
+      "Burst",
+      "When Linked"
+    ],
+    "hasBurst": true,
+    "nameAliases": [
+      "Asemu Asuno"
+    ],
+    "structuredSourceText": {
+      "nameAliases": "This card's name is also treated as [Asemu Asuno]."
+    }
+  },
+  "GD07-105": {
+    "code": "GD07-105",
+    "nameEn": "Nigel Garrett",
+    "cardType": "PILOT",
+    "color": "white",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "traits": [
+      "Earth Federation",
+      "Londo Bell"
+    ],
+    "triggerKeywords": [
+      "Burst"
+    ],
+    "hasBurst": true,
+    "staticAbilities": [
+      {
+        "condition": "duringPair",
+        "scope": "pairedUnit",
+        "keyword": "Blocker",
+        "boardCondition": {
+          "kind": "selfUnitApIncreasedByEffect"
+        },
+        "sourceText": "While this Unit's AP is increased by an effect, it gains <Blocker>."
+      }
+    ]
   },
 };

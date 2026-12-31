@@ -87,6 +87,8 @@ const SEM_RASTRO_NO_TABULEIRO: string[] = [
   "GD06-070",
   // W14a — "You may choose 1 (Vagan) card from your trash" sem a carta no trash
   "GD07-061",
+  // W14b — "recovers 1 HP" sem dano; "enemy Units with <Blocker>" sem nenhuma na mesa
+  "GD07-018", "GD07-036", "GD07-095",
 ];
 
 describe(`【Attack】 gerado — ${ATTACK_CARDS.length} cartas, caminho do jogador`, () => {

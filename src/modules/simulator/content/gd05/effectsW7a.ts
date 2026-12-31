@@ -64,7 +64,7 @@ export const GD05_W7A_EFFECT_SPECS: EffectSpec[] = [
     id: "GD05-002-DestroyedShield",
     cardCode: "GD05-002",
     trigger: "Delayed:destroyedShieldInBattle",
-    reaction: { event: "destroyedShieldInBattle", subject: "friendly" },
+    reaction: { event: "destroyedShieldInBattle", subject: "friendly", battleDamageOnly: true },
     actions: [{ op: "draw", player: "controller", n: 1 }],
     sourceText: STRIKE_FREEDOM_DEPLOY,
   },

@@ -51,7 +51,7 @@ export const GD03_W2B_EFFECT_SPECS: EffectSpec[] = [
     id: "GD03-049-DestroyedShield",
     cardCode: "GD03-049",
     trigger: "Reaction:destroyedShieldInBattle",
-    reaction: { event: "destroyedShieldInBattle", subject: "self" },
+    reaction: { event: "destroyedShieldInBattle", subject: "self", battleDamageOnly: true },
     condition: { predicate: "controllerTrashCardCountWithTraitAtLeast:CB:10", then: [{ op: "destroy", target }] },
     actions: [],
     targetScope: "enemyUnit",

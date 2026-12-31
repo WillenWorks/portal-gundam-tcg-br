@@ -50,6 +50,65 @@ export const UNITS_GREEN: Record<string, CardDef> = {
       "Activate·Main"
     ]
   },
+  "GD07-021": {
+    "code": "GD07-021",
+    "nameEn": "Apsaras II",
+    "cardType": "UNIT",
+    "color": "green",
+    "level": 4,
+    "cost": 2,
+    "ap": 4,
+    "hp": 3,
+    "traits": [
+      "Zeon",
+      "Southeast Asian Battlefront"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Aina Sakhalin"
+      ]
+    },
+    "triggerKeywords": [
+      "Destroyed"
+    ]
+  },
+  "GD07-022": {
+    "code": "GD07-022",
+    "nameEn": "Gundam AGE-3 Fortress",
+    "cardType": "UNIT",
+    "color": "green",
+    "level": 7,
+    "cost": 5,
+    "ap": 5,
+    "hp": 5,
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Kio Asuno"
+      ]
+    },
+    "triggerKeywords": [
+      "Deploy"
+    ],
+    "staticAbilities": [
+      {
+        "condition": "duringPair",
+        "scope": "self",
+        "keyword": "Repair",
+        "keywordValue": 2,
+        "boardCondition": {
+          "kind": "pairedPilotHasTrait",
+          "trait": "Asuno Family"
+        },
+        "sourceText": "【During Pair･(Asuno Family) Pilot】This Unit gains <Repair 2>."
+      }
+    ]
+  },
   "GD07-023": {
     "code": "GD07-023",
     "nameEn": "Gundam AGE-1 Glansa",
@@ -69,6 +128,35 @@ export const UNITS_GREEN: Record<string, CardDef> = {
         "Flit Asuno"
       ]
     }
+  },
+  "GD07-024": {
+    "code": "GD07-024",
+    "nameEn": "Gundam AGE-FX",
+    "cardType": "UNIT",
+    "color": "green",
+    "level": 8,
+    "cost": 7,
+    "ap": 5,
+    "hp": 6,
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Kio Asuno"
+      ]
+    },
+    "effectKeywords": [
+      "Breach"
+    ],
+    "keywordTags": [
+      "Breach 3"
+    ],
+    "triggerKeywords": [
+      "When Linked"
+    ]
   },
   "GD07-026": {
     "code": "GD07-026",
@@ -183,5 +271,28 @@ export const UNITS_GREEN: Record<string, CardDef> = {
     "structuredSourceText": {
       "innateDamageProtection": "During your turn, this Unit can't receive battle damage from enemy Units with <Blocker> that are Lv.4 or lower."
     }
+  },
+  "GD07-036": {
+    "code": "GD07-036",
+    "nameEn": "Gundam AGE-3 Orbital",
+    "cardType": "UNIT",
+    "color": "green",
+    "level": 7,
+    "cost": 5,
+    "ap": 6,
+    "hp": 4,
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Kio Asuno"
+      ]
+    },
+    "triggerKeywords": [
+      "Attack"
+    ]
   },
 };

@@ -72,6 +72,8 @@ function callsOf(spec: EffectSpec): Call[] {
 /** família de uma op dentro de um spec, ou null quando a op é estrutural (pagar custo, encadear) */
 export function familyOf(op: string, spec: EffectSpec, call?: Call): CardVocabDim | null {
   if (op === "moveZone") return moveZoneFamily(spec, call);
+  // GD07-102 "increase the next damage it receives by 1": numa inimiga é prejuízo pra ela, não proteção
+  if (op === "grantDamageModifier" && ((spec as unknown as { targetScope?: string | null }).targetScope ?? "").startsWith("enemy")) return "debuffInimigo";
   const fam = op in OP_FAMILY ? OP_FAMILY[op] : "outroEfeito";
   if (fam !== "porAlvo") return fam as CardVocabDim | null;
   const scope = (spec as unknown as { targetScope?: string | null }).targetScope ?? "";
