@@ -1,0 +1,38 @@
+# Rodada longa do motor do simulador com decks aleatórios de todas as coleções, com partidas novas a cada semana (a semente
+# muda com o número da execução). O CI roda uma amostra fixa e curta; a partida que travava no fim do turno (31/12/2026)
+# aparecia em 1 de cada ~1.700, então só uma rodada longa acha esse tipo de defeito. Não bloqueia PR nem deploy.
+name: Fuzz semanal do simulador
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 7 * * 1" # segunda, 04:20 de Brasília
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-semanal
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        politica: [random, heuristic]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - name: 3000 partidas com decks aleatórios, conferindo menu e informação oculta
+        env:
+          SEMENTE: ${{ github.run_number }}
+        run: node scripts/gundam-fuzz.mjs --random=3000 --seed=$((SEMENTE * 100000)) --policy=${{ matrix.politica }} --menu --leaks
