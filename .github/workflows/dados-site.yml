@@ -269,6 +269,16 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # mesmo nome do passo de SSH: se esta máquina do GitHub não alcança a VPS, "VPS - tenta de outra máquina" repete
+      # só este job noutra (29/12/2026: 5 tentativas sem conexão, com o site no ar). Os torneios já estão gravados.
+      - name: Espera a VPS responder
+        run: |
+          for i in $(seq 1 8); do
+            if curl -fsS --connect-timeout 10 --max-time 20 -o /dev/null https://anaheimhub.com/api/health; then echo "site respondeu na tentativa $i"; exit 0; fi
+            echo "sem resposta (tentativa $i de 8)"; sleep 15
+          done
+          echo "::error::esta máquina do GitHub não alcançou o site; a tarefa vai ser repetida de outra"
+          exit 1
       - uses: actions/checkout@v7
         with:
           ref: dev
