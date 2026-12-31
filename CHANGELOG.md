@@ -21,7 +21,7 @@ _Nada ainda._
 
 ### Simulador
 - **A partida não trava mais no fim do turno.** Quando um efeito de "no fim do seu turno" gerava outro efeito com escolha (parear um Piloto que tem 【When Linked】, por exemplo), o jogo parava e ninguém conseguia agir.
-- **GD07 conferida com as cartas oficiais**: nove cartas vermelhas e duas brancas estavam como roxas; Apsaras I agora faz Link com a Aina Sakhalin; Mandala-Enjin Gokurakuojo e Marie's Memories podem ser jogadas como Piloto.
+- **GD07 conferida com as cartas oficiais**: oito cartas vermelhas e duas brancas estavam como roxas; Apsaras I agora faz Link com a Aina Sakhalin; Mandala-Enjin Gokurakuojo e Marie's Memories podem ser jogadas como Piloto.
 - **Kio Asuno (GD07-096)** funciona: AP+1 a cada 4 do seu Lv.
 - **Moebius (GD02-011)**: o alvo é a carta que a Unit está batalhando (a Base ou o primeiro escudo), não qualquer escudo.
 
