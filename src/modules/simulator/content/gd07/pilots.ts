@@ -89,7 +89,7 @@ export const PILOTS: Record<string, CardDef> = {
     "code": "GD07-099",
     "nameEn": "Allenby Beardsley",
     "cardType": "PILOT",
-    "color": "purple",
+    "color": "red",
     "level": 4,
     "cost": 1,
     "ap": 2,

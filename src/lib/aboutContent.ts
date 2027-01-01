@@ -3,7 +3,7 @@
  * robô do Google e do AdSense leem. Mudou aqui, muda nos dois. */
 
 export const ABOUT_UPDATED = "10 de novembro de 2026";
-export const ABOUT_CONTACT = "admin@anaheimhub.com";
+export const ABOUT_CONTACT = "anaheimhub.lab@gmail.com";
 
 export type AboutSection = {
   title: string;

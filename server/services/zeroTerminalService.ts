@@ -6,6 +6,7 @@ import { getMatch } from "../../src/modules/simulator/server/matchStore";
 import { getCardDefByCode } from "../../src/modules/simulator/content/allCardDefs";
 import { isNonStatsCard, isNonStatsCardType } from "../../src/lib/deck-legality";
 import { ratingCurveAdvice } from "../../src/lib/deck-rating-advice";
+import { RULES_CLAUDE_MODEL } from "../rulesAssistant/ask.ts";
 
 export type PilotPersonaId = "amuro" | "char" | "heero" | "analyst" | "adaptive";
 export type ZeroPersonaId = "amuro" | "char" | "heero" | "oz_analyst" | "analyst" | "adaptive";
@@ -72,8 +73,6 @@ export interface DeckConsistencyAnalysis {
 export interface ZeroRAGQueryOptions {
   message: string;
   persona?: ZeroPersonaId;
-  matchId?: string;
-  state?: GameState;
   forceDeterministic?: boolean;
   apiKeyGemini?: string;
   apiKeyClaude?: string;
@@ -709,14 +708,14 @@ Escudos: Aliado ${board.friendly.shieldCount} vs Oponente ${board.enemy.shieldCo
 Dê um comando tático conciso (1 a 2 frases) na voz e tom do piloto ${persona.toUpperCase()}.`;
 
     const response = await anthropic.messages.create({
-      model: "claude-3-5-sonnet-20241022",
+      model: RULES_CLAUDE_MODEL,
       max_tokens: 200,
       messages: [{ role: "user", content: prompt }],
     });
 
     const block = response.content[0];
     if (block && block.type === "text" && block.text.trim()) {
-      return { tacticalAdvice: block.text.trim(), strategicInsight: `Avaliação do Claude 3.5 Sonnet para ${persona}` };
+      return { tacticalAdvice: block.text.trim(), strategicInsight: `Avaliação da IA para ${persona}` };
     }
   } catch {
     // Claude falhou — fallback determinístico
@@ -1245,7 +1244,7 @@ Responda de forma direta e objetiva (2 a 4 frases), explicando o funcionamento m
         try {
           const anthropic = new Anthropic({ apiKey: claudeKey });
           const response = await anthropic.messages.create({
-            model: "claude-3-5-sonnet-20241022",
+            model: RULES_CLAUDE_MODEL,
             max_tokens: 300,
             messages: [
               {

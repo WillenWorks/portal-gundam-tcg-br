@@ -23498,8 +23498,8 @@
     "GD07": {
       "counts": {
         "vanilla": 11,
-        "full": 37,
-        "partial": 4,
+        "full": 38,
+        "partial": 3,
         "missing": 0,
         "withErrors": 0
       },
@@ -24256,7 +24256,7 @@
         },
         {
           "code": "GD07-096",
-          "status": "partial",
+          "status": "full",
           "errors": [],
           "clauses": [
             {
@@ -24275,11 +24275,11 @@
               "triggers": [
                 "When Linked"
               ],
-              "by": "deferred",
+              "by": "spec",
               "refs": [
-                "engine:aguarda-texto-oficial-em-ingles"
+                "GD07-096-WhenLinked"
               ],
-              "text": "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units."
+              "text": "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for every 4 of your Lv."
             }
           ]
         },
@@ -24468,6 +24468,15 @@
                 "GD07-117-Action"
               ],
               "text": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash."
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "pilotMode",
+              "refs": [
+                "Kyral Mekirel"
+              ],
+              "text": "【Pilot】[Kyral Mekirel]"
             }
           ]
         },
@@ -24505,6 +24514,15 @@
                 "GD07-121-Action"
               ],
               "text": "【Action】Choose 1 friendly Unit. During this battle, reduce damage it receives by 2. If it is a (CB) Link Unit, reduce it by 3 instead."
+            },
+            {
+              "i": 1,
+              "triggers": [],
+              "by": "pilotMode",
+              "refs": [
+                "Soma Peries"
+              ],
+              "text": "【Pilot】[Soma Peries]"
             }
           ]
         },

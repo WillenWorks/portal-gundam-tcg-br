@@ -65,7 +65,7 @@ describe("cardStatus — lógica de playability", () => {
   it("as 5 cartas de deferred.ts do GD07 têm ressalva; as demais do set não", () => {
     const gd07 = Object.values(getAllCardStatuses().cards).filter((c) => c.set === "GD07");
     const comRessalva = gd07.filter((c) => c.ressalvas?.length).map((c) => c.code).sort();
-    expect(comRessalva).toEqual(["GD07-020", "GD07-073", "GD07-074", "GD07-096", "GD07-125"]);
+    expect(comRessalva).toEqual(["GD07-020", "GD07-073", "GD07-074", "GD07-125"]);
   });
 
   it("uma carta de EB01 implementada é apta (EB01-001)", () => {

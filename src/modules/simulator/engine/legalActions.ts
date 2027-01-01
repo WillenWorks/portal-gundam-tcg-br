@@ -2,7 +2,7 @@ import type { AttackTarget, CardInstance, GameState, PlayerId } from "./types";
 import { effectiveCost, effectiveDeployCost, effectivePilotDef, hasKeyword, satisfiesLinkCondition, specPairGateOpen } from "./types";
 import type { EffectSpec, PredicateResolver, TargetFilterResolver } from "./effectSpec";
 import { commandCostUnpayable,
-  commandMissingRequiredTarget, commandHasNoAvailableMode, computeLegalTargets, costRestsSecondaryTarget, costTargetShortfall, exileCostShortfall, resolveTargetCount, specNeedsNamedTarget, trashExileChoice } from "./effectSpec";
+  commandMissingRequiredTarget, commandHasNoAvailableMode, computeLegalTargets, costRestsSecondaryTarget, costTargetShortfall, exileCostChoiceFirst, exileCostShortfall, resolveTargetCount, specNeedsNamedTarget, trashExileChoice } from "./effectSpec";
 import { findTriggerSpecs, specOncePerTurnMarker } from "./dispatcher";
 import { findCard } from "./events";
 import { attackIneligibilityReason, attackTargetError, canActivateBlocker, damagedBlockerBarred } from "./combat";
@@ -144,6 +144,10 @@ function commandPlayCandidates(
   if (commandHasNoAvailableMode(state, seat, def.code, card.instanceId, trigger, specs, opts.targetFilterResolver)) return [];
   if (commandCostUnpayable(state, seat, def.code, trigger, specs)) return [];
   if (commandMissingRequiredTarget(state, seat, def.code, trigger, specs, opts.targetFilterResolver, card.instanceId)) return [];
+  // ST13-015 — custo de exilar do trash com escolha: as cartas primeiro, o alvo depois de pagar (mesma regra do menu)
+  if (findTriggerSpecs(specs, def.code, trigger).some((s) => exileCostChoiceFirst(state, s, seat))) {
+    return [{ kind: "playCommand", cardInstanceId: card.instanceId, trigger }];
+  }
   const specWithSecondary = findTriggerSpecs(specs, def.code, trigger).find((s) => s.secondaryTarget);
   if (specWithSecondary?.secondaryTarget) {
     const primaryIds = computeLegalTargets(state, specWithSecondary, seat, opts.targetFilterResolver, card.instanceId);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame, TOKEN_EX_RESOURCE_CODE } from "./setup";
 import type { CardDef, GameState, PlayerId } from "./types";
-import { effectiveAp, hasKeyword, keywordValue } from "./types";
+import { effectiveAp, hasKeyword, keywordValue, satisfiesLinkCondition } from "./types";
 import { advanceToMainPhase } from "./phases";
 import { applyPlayerAction, type PlayerAction } from "./actions";
 import { findCard } from "./events";
@@ -118,9 +118,44 @@ describe("GD07 — dados da prévia", () => {
     expect([card("GD07-094").ap, card("GD07-094").hp]).toEqual([2, 1]);
     expect([card("GD07-096").ap, card("GD07-096").hp]).toEqual([0, 3]);
     expect(card("GD07-108").pilotMode).toEqual({ pilotName: "Karen Joshua", ap: 2, hp: 0 });
+    expect(card("GD07-117").pilotMode).toEqual({ pilotName: "Kyral Mekirel", ap: 2, hp: 0 });
+    expect(card("GD07-121").pilotMode).toEqual({ pilotName: "Soma Peries", ap: 1, hp: 1 });
     // "Earth" no spoiler do Gouf Custom era a zona, não um trait
     expect(card("GD07-019").traits).toEqual(["Zeon", SEA]);
     expect(keywordValue).toBeTypeOf("function");
+  });
+});
+
+describe("GD07 — conferência com a imagem oficial (31/12/2026)", () => {
+  it("cores lidas da moldura: a leitura automática tinha trocado vermelho e branco por roxo", () => {
+    const color = (n: string) => card(`GD07-${n}`).color;
+    for (const n of ["038", "039", "042", "046", "048", "051", "052", "099", "117"]) expect([n, color(n)]).toEqual([n, "red"]);
+    for (const n of ["087", "091", "122", "130"]) expect([n, color(n)]).toEqual([n, "white"]);
+    for (const n of ["058", "061", "062", "063", "064", "066", "072", "101", "103", "119", "121"]) expect([n, color(n)]).toEqual([n, "purple"]);
+  });
+
+  it("GD07-031 Apsaras I faz Link com a Aina Sakhalin; GD07-052 e GD07-007 com os Pilotos impressos nas Commands", () => {
+    expect(satisfiesLinkCondition(PILOT({ code: "TEST-AINA", nameEn: "Aina Sakhalin" }), card("GD07-031"))).toBe(true);
+    const asPilot = (code: string) => PILOT({ code: `TEST-${code}`, nameEn: card(code).pilotMode!.pilotName, traits: card(code).traits });
+    expect(satisfiesLinkCondition(asPilot("GD07-117"), card("GD07-052"))).toBe(true);
+    expect(satisfiesLinkCondition(asPilot("GD07-121"), card("GD07-007"))).toBe(true);
+  });
+
+  it("GD07-096 Kio Asuno 【When Linked】: AP+1 a cada 4 do seu Lv. nas suas (Earth Federation)/(AGE System)", () => {
+    let s = game();
+    const level = s.players.A.resourceArea.length;
+    const age3 = placeCard(s, "A", card("GD07-020"), "battleArea");
+    const ally = placeCard(s, "A", UNIT({ code: "TEST-EF", traits: ["Earth Federation"] }), "battleArea");
+    const other = placeCard(s, "A", UNIT({ code: "TEST-ZEON", traits: ["Zeon"] }), "battleArea");
+    const before = [ally, other].map((id) => effectiveAp(findCard(s, id), s));
+    s = deploy(s, "GD07-096", age3);
+    s = resolveIf(s, "A", { specId: "GD07-020-WhenPaired" });
+    const now = s.players.A.resourceArea.length;
+    expect(now).toBeGreaterThanOrEqual(level);
+    const gain = effectiveAp(findCard(s, ally), s) - before[0];
+    expect([Math.floor(level / 4), Math.floor(now / 4)]).toContain(gain);
+    expect(gain).toBeGreaterThan(0);
+    expect(effectiveAp(findCard(s, other), s)).toBe(before[1]);
   });
 });
 

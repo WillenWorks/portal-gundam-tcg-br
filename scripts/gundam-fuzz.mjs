@@ -19,6 +19,7 @@
  *   node scripts/gundam-fuzz.mjs --policyA=mcts --rollouts=8 # MCTS (rollouts baixos p/ não demorar)
  *   node scripts/gundam-fuzz.mjs --pool=GD01,ST08 --totalGames=5000  # pairwise só nesse subconjunto, ~5000 partidas no total
  *   node scripts/gundam-fuzz.mjs --menu                # também confere, a cada jogada, o menu da tela contra o motor (checkLegalMenu)
+ *   node scripts/gundam-fuzz.mjs --random=2000 --menu --leaks   # 2000 partidas com decks aleatórios de todas as coleções (um par novo por seed)
  *   node scripts/gundam-fuzz.mjs --leaks               # e a visão dos dois jogadores: nada oculto identificado, decisão com o que o texto manda ver
  *
  * Reprodução de um achado: o log imprime `par + seed + ação` — rode
@@ -55,6 +56,8 @@ const { EB01_TEST_DECKS } = await import(sim("fixtures/eb01Decks.ts"));
 const { ST11_TO_14_DECKS } = await import(sim("fixtures/st11to14Decks.ts"));
 const { GD06_TEST_DECKS } = await import(sim("fixtures/gd06Decks.ts"));
 const { TEST_VER_DECKS } = await import(sim("fixtures/testVerDecks.ts"));
+const { buildRandomDeck } = await import(sim("engine/__testkit__/randomDeck.ts"));
+const { createRng } = await import(sim("engine/rng.ts"));
 const { ALL_EFFECT_SPECS, defaultPredicateResolver, defaultTargetFilterResolver } = await import(sim("content/index.ts"));
 const { heuristicPolicy } = await import(sim("engine/bot/heuristicPolicy.ts"));
 const { mctsPolicy } = await import(sim("engine/bot/mctsPolicy.ts"));
@@ -139,6 +142,11 @@ const DECKS = {
   ...Object.fromEntries(Object.values(TEST_VER_DECKS).map((d) => [d.id, d.build])),
 };
 
+/** `--random`: deck novo a cada seed e lado, puxando para uma coleção por vez */
+const RANDOM_DECK = "ALEATORIO";
+const RANDOM_FOCUS = ["GD07", "GD06", "ST14", "GD05", "EB01", "GD04", "ST13", "GD03", "GD02", "GD01", "ST10"];
+DECKS[RANDOM_DECK] = (seed, side) => buildRandomDeck(createRng(seed * 2 + side), RANDOM_FOCUS[(seed + side) % RANDOM_FOCUS.length]);
+
 function parseArgs(argv) {
   const args = {
     games: 200,
@@ -161,6 +169,7 @@ function parseArgs(argv) {
     const [, k, v] = m;
     if (k === "games") args.games = Number(v);
     else if (k === "totalGames") args.totalGames = Number(v);
+    else if (k === "random") Object.assign(args, { games: Number(v), decks: [RANDOM_DECK, RANDOM_DECK] });
     else if (k === "seed") args.seed = Number(v);
     else if (k === "rollouts") args.rollouts = Number(v);
     else if (k === "maxTurns") args.maxTurns = Number(v);
@@ -182,7 +191,7 @@ function allPairs(keys) {
 }
 
 const args = parseArgs(process.argv.slice(2));
-const deckKeys = Object.keys(DECKS);
+const deckKeys = Object.keys(DECKS).filter((k) => k !== RANDOM_DECK);
 
 let pairs;
 if (args.decks) {
@@ -230,8 +239,8 @@ for (const [a, b] of pairs) {
     let result;
     try {
       result = runSelfPlay({
-        deckA: DECKS[a](),
-        deckB: DECKS[b](),
+        deckA: DECKS[a](seed, 0),
+        deckB: DECKS[b](seed, 1),
         seed,
         maxTurns: args.maxTurns,
         specs: ALL_EFFECT_SPECS,
