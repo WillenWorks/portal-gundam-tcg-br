@@ -44,6 +44,9 @@ import { createSocketAuthMiddleware, UserSocketRegistry, type SocketAuthUser } f
 const SOCKET_PATH = "/api/simulator/socket";
 const LOBBY_ROOM = "lobby:global";
 
+/** Só mensagem grande vale a CPU (ping e status da fila vão como estão). Nível 3 e memória menor: a VPS é dividida com outro site. */
+const MATCH_DEFLATE = { threshold: 1024, zlibDeflateOptions: { level: 3, memLevel: 7 } };
+
 export type SimulatorDeckResolution = { ok: true; key: string; build: () => DeckList } | { ok: false; message: string };
 
 export interface SimulatorSocketDeps {
@@ -87,6 +90,8 @@ export function attachSimulatorSocket(httpServer: HttpServer, deps: SimulatorSoc
     serveClient: false,
     // as mensagens do simulador são pequenas (jogada, ping, desafio); o padrão de 1 MB só serviria para abuso
     maxHttpBufferSize: 256 * 1024,
+    // a mesa inteira vai a cada jogada (~28 KB por mensagem): comprimida, uma partida gasta uma fração dos dados no celular
+    perMessageDeflate: MATCH_DEFLATE,
     cors: deps.allowedOrigins.length ? { origin: deps.allowedOrigins } : { origin: true },
   });
 

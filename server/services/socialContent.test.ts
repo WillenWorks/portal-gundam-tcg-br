@@ -150,12 +150,12 @@ describe("segunda: torneios do Brasil da semana", () => {
       [4, "Lukas", "3-1"],
     ]);
     expect(first.top[2].archetype).toBeNull();
-    expect(report.champions).toEqual([{ archetype: expect.objectContaining({ name: "Blue / Green Nu Gundam" }), wins: 2 }]);
+    expect(report.champions).toEqual([{ archetype: expect.objectContaining({ name: "Nu Gundam" }), wins: 2 }]);
     // 5 inscrições com arquétipo: Nu Gundam 2, MF 2, Strike Freedom 1 (a sem arquétipo não conta)
     expect(report.mostPlayed.map((p) => [p.archetype.name, p.lists, p.share])).toEqual([
-      ["Blue / Green Nu Gundam", 2, 0.4],
-      ["Red / White MF", 2, 0.4],
-      ["Blue / White Strike Freedom Blockers", 1, 0.2],
+      ["Nu Gundam", 2, 0.4],
+      ["Shining Gundam", 2, 0.4],
+      ["Strike Freedom Gundam", 1, 0.2],
     ]);
   });
 
@@ -218,7 +218,7 @@ describe("sexta: deck em destaque", () => {
       { arch: "Purple Banshee", n: 5, placement: 1 }, // 100%, mas poucas listas
     ]);
     const deck = pickFeaturedDeck(ix, now);
-    expect(deck?.archetype.name).toBe("Red / White MF");
+    expect(deck?.archetype.name).toBe("Shining Gundam");
     expect(deck?.topRate).toBe(1);
     expect(deck?.lists).toBe(16);
   });
@@ -238,12 +238,12 @@ describe("sexta: deck em destaque", () => {
       { arch: "Blue / White Blockers", n: 16, placement: 4 },
     ]);
     const first = pickFeaturedDeck(ix, now);
-    expect(first?.archetype.name).toBe("Red / White MF");
+    expect(first?.archetype.name).toBe("Shining Gundam");
     expect(pickFeaturedDeck(ix, now, [first!.archetype.slug])?.archetype.name).toBe("Blue / White Blockers");
   });
 
   it("sem arquétipo com 15 listas, baixa para 8; sem nenhum, devolve null", () => {
-    expect(pickFeaturedDeck(build([{ arch: "Red / White MF", n: 9, placement: 1 }]), now)?.archetype.name).toBe("Red / White MF");
+    expect(pickFeaturedDeck(build([{ arch: "Red / White MF", n: 9, placement: 1 }]), now)?.archetype.name).toBe("Shining Gundam");
     expect(pickFeaturedDeck(build([{ arch: "Red / White MF", n: 5, placement: 1 }]), now)).toBeNull();
   });
 
@@ -275,7 +275,7 @@ describe("sexta: deck em destaque", () => {
     ]);
     const ranked = rankTournamentCards(ix, now);
     expect(ranked[0]).toMatchObject({ code: "A", decks: 12, wins: 8, topDecks: 12 });
-    expect(ranked[0].archetypes).toEqual(["Red / White MF", "Blue / White Blockers"]);
+    expect(ranked[0].archetypes).toEqual(["Shining Gundam", "Blue / White Blockers"]);
 
     const tags = buildCardHashtags({ code: "GD01-010", name: "Gundam Exia (Trans-Am)" }, ["GundamCardGame"]);
     expect(tags).toContain("GD01010");

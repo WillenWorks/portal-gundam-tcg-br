@@ -54,6 +54,7 @@ import {
   type ReelCardInput,
 } from "./socialSlides";
 import type { VedaIndex } from "../vedaCore";
+import { movedArchetypeSlug } from "../../src/lib/veda/archetypeNames.ts";
 import { postBotMessage, readDiscordBotConfig, socialButtons, type DiscordBotConfig } from "./discordBot";
 import {
   countHashtags,
@@ -1444,7 +1445,7 @@ async function recentFeaturedSlugs(prisma: PrismaClient, now: Date): Promise<str
   return posts.flatMap((p) => {
     try {
       const slug = (JSON.parse(p.metadata || "{}") as { archetypeSlug?: unknown }).archetypeSlug;
-      return typeof slug === "string" ? [slug] : [];
+      return typeof slug === "string" ? [movedArchetypeSlug(slug) ?? slug] : [];
     } catch {
       return [];
     }

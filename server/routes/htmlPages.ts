@@ -19,6 +19,8 @@ import {
 } from "../htmlContent.ts";
 import { ALL_KEYWORDS } from "../../src/i18n/keywords.ts";
 import { movedSeriesSlug } from "../../src/lib/seriesNames.ts";
+import { movedArchetypeSlug } from "../../src/lib/veda/archetypeNames.ts";
+import { archetypeLabelName } from "../vedaCore.ts";
 import { ABOUT_CONTACT, ABOUT_LEAD, ABOUT_SECTIONS, ABOUT_TITLE, ABOUT_UPDATED } from "../../src/lib/aboutContent.ts";
 import { SUPPORT_LEAD, SUPPORT_TIER_PERKS, SUPPORT_TITLE, SUPPORT_WHY, SUPPORTERS_LEAD, SUPPORTERS_TITLE, groupSupportersByTier, supportChannels } from "../../src/lib/supportContent.ts";
 import { GAME_COLOR_LABEL_PT } from "../../src/lib/gundam-catalog.ts";
@@ -229,7 +231,7 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
         body: tournamentBody({
           id: t.id, name: t.name, date: dayPt(t.dateStart) || undefined, place: placeOf(t), organizer: t.organizer, format: t.format,
           participantCount: t.participantCount, roundCount: t.roundCount,
-          entries: t.entries.map((e) => ({ id: e.id, placement: e.placement, playerName: e.playerName, wins: e.wins, losses: e.losses, draws: e.draws, archetype: e.archetype, hasList: Boolean(e.deckSnapshotId || e.deckId) })),
+          entries: t.entries.map((e) => ({ id: e.id, placement: e.placement, playerName: e.playerName, wins: e.wins, losses: e.losses, draws: e.draws, archetype: archetypeLabelName(e.archetype), hasList: Boolean(e.deckSnapshotId || e.deckId) })),
         }),
       };
     },
@@ -287,6 +289,9 @@ async function metaBodyFrom(prisma: PrismaClient, path: string): Promise<string 
   let slug = path.split("/")[2] ?? "";
   try { slug = decodeURIComponent(slug); } catch { return { notFound: true }; }
   if (path.startsWith("/arquetipos/")) {
+    // deck que aparecia com dois nomes: o endereço antigo leva para o que ficou
+    const moved = movedArchetypeSlug(slug);
+    if (moved) return { redirect: `/arquetipos/${moved}` };
     const d = veda.archetypeDetail(ix, slug, {});
     if (!d) return { notFound: true };
     const name = d.row.archetype.name;
@@ -294,7 +299,7 @@ async function metaBodyFrom(prisma: PrismaClient, path: string): Promise<string 
       title: `${name} — arquétipo`,
       description: `${name}: ${Math.round(d.row.share * 100)}% do metagame em ${d.row.lists} listas, ${d.row.wins} títulos, cartas mais usadas e resultados recentes em torneios de Gundam Card Game.`,
       body: archetypeBody({
-        name, colors: d.row.archetype.colors, lists: d.row.lists, share: d.row.share, wins: d.row.wins, top8Share: d.row.top8Share,
+        name, otherNames: d.row.otherNames, colors: d.row.archetype.colors, lists: d.row.lists, share: d.row.share, wins: d.row.wins, top8Share: d.row.top8Share,
         sample: { tournaments: d.sample.tournaments, from: d.sample.from, to: d.sample.to },
         cards: d.cards.map((c) => ({ cardModelId: c.card.cardModelId, code: c.card.code, name: c.card.namePt || c.card.name, inclusion: c.inclusion, avgCopies: c.avgCopies, tier: c.tier })),
         results: d.recentResults.map((r) => ({ tournamentId: r.tournamentId, tournamentName: r.tournamentName, date: r.date, placementLabel: r.placementLabel, player: r.player })),
@@ -341,16 +346,17 @@ async function decklistPage(prisma: PrismaClient, tournamentId: string, entryId:
     .map((i) => ({ quantity: i.quantity, section: i.section, card: { id: i.card.cardModelId || i.card.id, code: i.card.code, name: cardName(i.card), typeLabel: typePt(i.card.cardType) } }))
     .sort((a, b) => a.card.code.localeCompare(b.card.code));
   const t = entry.tournament;
+  const archetype = archetypeLabelName(entry.archetype);
   const date = dayPt(t.dateStart) || undefined;
   const tournamentIndexable = await tournamentCitedByArticle(prisma, t.id);
   return {
     title: `Lista de ${entry.playerName} — ${t.name}`,
-    description: `Deck${entry.archetype ? ` ${entry.archetype}` : ""} usado por ${entry.playerName} em ${t.name}${entry.placement ? ` (${entry.placement}º lugar)` : ""}: lista completa de cartas.`,
+    description: `Deck${archetype ? ` ${archetype}` : ""} usado por ${entry.playerName} em ${t.name}${entry.placement ? ` (${entry.placement}º lugar)` : ""}: lista completa de cartas.`,
     // só a lista do top 8 de torneio indexável; sem lista cadastrada, a página só repetiria a linha da classificação
     noindex: !decklistIsIndexable({ placement: entry.placement, cardCount: items.length, tournamentIndexable }),
     body: decklistBody({
       tournament: { id: t.id, name: t.name, date }, playerName: entry.playerName, placement: entry.placement,
-      wins: entry.wins, losses: entry.losses, draws: entry.draws, archetype: entry.archetype,
+      wins: entry.wins, losses: entry.losses, draws: entry.draws, archetype,
       totalPlayers: t.participantCount ?? t._count.entries, items,
     }),
   };
@@ -468,7 +474,7 @@ export function createHtmlBodyLoader(prisma: PrismaClient): BodyLoader {
           take: 100,
           select: { id: true, name: true, city: true, country: true, dateStart: true, participantCount: true, _count: { select: { entries: true } }, entries: { where: { placement: 1 }, take: 1, select: { playerName: true, archetype: true } } },
         });
-        return tournamentsIndexBody(list.map((t) => ({ id: t.id, name: t.name, date: dayPt(t.dateStart) || undefined, place: placeOf(t), players: t.participantCount ?? t._count.entries, winner: t.entries[0]?.playerName, winnerArchetype: t.entries[0]?.archetype })));
+        return tournamentsIndexBody(list.map((t) => ({ id: t.id, name: t.name, date: dayPt(t.dateStart) || undefined, place: placeOf(t), players: t.participantCount ?? t._count.entries, winner: t.entries[0]?.playerName, winnerArchetype: archetypeLabelName(t.entries[0]?.archetype) })));
       }
       case "/decks": {
         const decks = await prisma.deck.findMany({ where: { visibility: "PUBLIC" }, orderBy: { updatedAt: "desc" }, take: 60, select: { shareId: true, name: true, user: { select: { displayName: true, username: true } } } });

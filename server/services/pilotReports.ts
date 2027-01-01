@@ -18,6 +18,7 @@ import {
   type PilotItemType,
   type PilotReportMode,
 } from "../../src/lib/pilotReportQuestions.ts";
+import { archetypeSlugs } from "../../src/lib/veda/archetypeNames.ts";
 import type { PredictionSummary } from "./socialSeries.ts";
 
 export class PilotReportError extends Error {
@@ -44,7 +45,8 @@ export async function pilotModeFor(prisma: PrismaClient, itemType: PilotItemType
 
 async function reportsFor(prisma: PrismaClient, itemType: PilotItemType, itemKey: string, mode: PilotReportMode, season: string | null) {
   return prisma.pilotReport.findMany({
-    where: { itemType, itemKey, mode, ...(season ? { season } : {}) },
+    // deck que já teve outro nome: os relatos do endereço antigo continuam contando
+    where: { itemType, itemKey: itemType === "archetype" ? { in: archetypeSlugs(itemKey) } : itemKey, mode, ...(season ? { season } : {}) },
     select: { answers: true, weight: true },
     take: 5000,
   });

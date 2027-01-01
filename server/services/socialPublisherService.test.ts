@@ -596,7 +596,7 @@ describe("socialPublisherService", () => {
       expect(draft.metadata).toMatchObject({ weekStart: "2026-10-19", weekEnd: "2026-10-25", tournamentIds: ["a", "b"] });
       expect(draft.content.fullCaption).toContain("Taverna Game House (@tavernagamehouse)");
       expect(draft.content.fullCaption).toContain("Meruru (@merurutcg)");
-      expect(draft.content.fullCaption).toContain("Johannjfs com Blue / Green Nu Gundam");
+      expect(draft.content.fullCaption).toContain("Johannjfs com Nu Gundam");
       expect(captionProblems(draft.content.fullCaption)).toEqual([]);
     });
 
@@ -650,9 +650,9 @@ describe("socialPublisherService", () => {
       const draft = await draftDeckFeature(prisma, { apiKeyGemini: "" }, { index: deckIndex("Red / White MF", 16), now });
       expect(draft.type).toBe("DECK_FEATURE");
       expect(draft.slides).toHaveLength(3);
-      expect(draft.slides[0]).toContain("Red / White MF");
+      expect(draft.slides[0]).toContain("Shining Gundam");
       expect(draft.slides[1]).toContain("https://cdn/A.jpg");
-      expect(draft.metadata).toMatchObject({ archetypeSlug: "red-white-mf" });
+      expect(draft.metadata).toMatchObject({ archetypeSlug: "red-white-shining-gundam" });
       expect(draft.content.fullCaption).toContain("16 listas");
       expect(captionProblems(draft.content.fullCaption)).toEqual([]);
       expect(prisma.socialMediaPost.findMany.mock.calls[0][0].where).toMatchObject({ type: "DECK_FEATURE", status: { not: "REJECTED" } });
