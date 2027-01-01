@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createHtmlDetailLoaders, createIndexHtmlReader, homeHeroPreload, registerHtmlPages, tournamentEventJsonLd } from "./htmlPages.ts";
+import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createHtmlBodyLoader, createHtmlDetailLoaders, createIndexHtmlReader, homeHeroPreload, registerHtmlPages, tournamentEventJsonLd } from "./htmlPages.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
 import type { DetailLoaders } from "../htmlMeta.ts";
 
@@ -41,6 +41,14 @@ describe("série que tinha o nome repetido", () => {
   it("o endereço antigo leva para o atual; desconhecido segue 404", async () => {
     expect(await loaders(null).series("mobile-suit-z-gundam")).toMatchObject({ redirect: "/series/mobile-suit-zeta-gundam" });
     expect(await loaders(null).series("nao-existe")).toBeNull();
+  });
+});
+
+describe("arquétipo que aparecia com dois nomes", () => {
+  it("o endereço antigo leva para o que ficou", async () => {
+    const empty = { findMany: async () => [] };
+    const prisma = new Proxy({}, { get: (_t, key) => (key === "$transaction" ? (run: unknown) => (typeof run === "function" ? run(prisma) : Promise.all(run as Promise<unknown>[])) : empty) });
+    expect(await createHtmlBodyLoader(prisma as never)("/arquetipos/red-white-mf")).toEqual({ redirect: "/arquetipos/red-white-shining-gundam" });
   });
 });
 

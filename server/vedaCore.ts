@@ -2,6 +2,7 @@
 // respostas do contrato (src/lib/veda/types.ts). O carregamento e o cache ficam em vedaService.ts.
 import { isHiddenPlayerSlug } from "../src/lib/hiddenPlayer.ts";
 import { seasonAlias } from "../src/lib/seasons.ts";
+import { canonicalArchetype, movedArchetypeSlug } from "../src/lib/veda/archetypeNames.ts";
 import type {
   GameColor,
   Paginated,
@@ -157,6 +158,8 @@ export function playerRef(name: string): VedaPlayerRef {
   return { name, slug: slugify(name) || "sem-nome" };
 }
 
+const COLOR_PREFIX = /^\s*(?:blue|green|red|white|purple)(?:\s*\/\s*(?:blue|green|red|white|purple))*\b\s*/i;
+
 /** Cores pelo rótulo ("Purple / Red Banshee") ou, se não houver, pelas cores significativas (>=15%) na lista */
 export function archetypeColors(label: string | null, deck: Array<{ card: RawCard; quantity: number }> | null): GameColor[] {
   const lead = String(label ?? "").match(/^\s*((?:blue|green|red|white|purple)(?:\s*\/\s*(?:blue|green|red|white|purple))*)\b/i);
@@ -185,7 +188,12 @@ export function archetypeRef(label: string | null, colors: GameColor[]): VedaArc
   const name = label.trim();
   const hasColorsInName = colors.length > 0 && colors.every((c) => name.toLowerCase().includes(c.toLowerCase()));
   const slug = slugify(hasColorsInName ? name : `${[...colors].sort().join(" ")} ${name}`);
-  return { name, slug, colors };
+  return { ...canonicalArchetype(slug, name), colors };
+}
+
+/** Nome do deck quando só se tem o rótulo (sem a lista para tirar as cores). */
+export function archetypeLabelName(label: string | null | undefined): string | null {
+  return archetypeRef(label ?? null, archetypeColors(label ?? null, null))?.name ?? null;
 }
 
 function sampleOf(entries: RawEntry[], byId: Map<string, RawTournament>): VedaSample {
@@ -396,7 +404,7 @@ export function similarEntries(ix: VedaIndex, input: { codes: string[]; deckName
       if (shared < 3 && !(nameMatches && (shared >= 1 || deck.length === 0))) continue;
       found.push({
         id: e.id,
-        name: e.deck?.name || (e.archetype ? `${e.archetype} (${t.name})` : t.name),
+        name: e.deck?.name || (e.archetype ? `${ix.archetypeOf(e)?.name ?? e.archetype} (${t.name})` : t.name),
         shareId: e.deck?.shareId,
         author: e.playerName,
         tournament: t.name,
@@ -504,6 +512,7 @@ export function archetypeRows(ix: VedaIndex, f: TournamentFilter): VedaArchetype
   const withArch = entries.map((e) => ({ e, a: ix.archetypeOf(e) })).filter((x): x is { e: RawEntry; a: VedaArchetypeRef } => !!x.a);
   const totalWins = withArch.filter((x) => x.e.placement === 1).length;
   const rows = new Map<string, VedaArchetypeRow & { top8: number }>();
+  const otherNames = new Map<string, Set<string>>();
   for (const { e, a } of withArch) {
     const r = rows.get(a.slug) ?? { archetype: a, lists: 0, share: 0, top8Share: 0, wins: 0, winShare: 0, bestPlacement: null, top8: 0 };
     r.lists += 1;
@@ -511,9 +520,12 @@ export function archetypeRows(ix: VedaIndex, f: TournamentFilter): VedaArchetype
     if (e.placement != null && e.placement <= 8) r.top8 += 1;
     if (e.placement != null && (r.bestPlacement == null || e.placement < r.bestPlacement)) r.bestPlacement = e.placement;
     rows.set(a.slug, r);
+    const label = e.archetype!.trim();
+    // "Blue / Green Nu Gundam" é só o nome com as cores na frente, não outro nome
+    if (![label, label.replace(COLOR_PREFIX, "")].some((n) => n.toLowerCase() === a.name.toLowerCase())) otherNames.set(a.slug, (otherNames.get(a.slug) ?? new Set()).add(label));
   }
   return [...rows.values()]
-    .map(({ top8, ...r }) => ({ ...r, share: withArch.length ? r.lists / withArch.length : 0, top8Share: r.lists ? top8 / r.lists : 0, winShare: totalWins ? r.wins / totalWins : 0 }))
+    .map(({ top8, ...r }) => ({ ...r, ...(otherNames.has(r.archetype.slug) ? { otherNames: [...otherNames.get(r.archetype.slug)!].sort() } : {}), share: withArch.length ? r.lists / withArch.length : 0, top8Share: r.lists ? top8 / r.lists : 0, winShare: totalWins ? r.wins / totalWins : 0 }))
     .sort((a, b) => b.lists - a.lists || b.wins - a.wins);
 }
 
@@ -546,7 +558,8 @@ export function cardInclusion(ix: VedaIndex, entries: RawEntry[]): VedaCardInclu
     .sort((a, b) => b.inclusion - a.inclusion || b.avgCopies - a.avgCopies);
 }
 
-export function archetypeDetail(ix: VedaIndex, slug: string, f: TournamentFilter): VedaArchetypeDetail | null {
+export function archetypeDetail(ix: VedaIndex, requested: string, f: TournamentFilter): VedaArchetypeDetail | null {
+  const slug = movedArchetypeSlug(requested) ?? requested;
   const row = archetypeRows(ix, f).find((r) => r.archetype.slug === slug);
   if (!row) return null;
   const entries = ix.entriesFor(filterTournaments(ix, f)).filter((e) => ix.archetypeOf(e)?.slug === slug);

@@ -176,4 +176,29 @@ describe("tournamentIntelligenceService - Power Rankings & Provenance", () => {
     // 1 lista < 3 => isSmallSample true
     expect(zeon?.isSmallSample).toBe(true);
   });
+
+  it("um nome por deck: junta os nomes das fontes e separa cores diferentes com o mesmo nome", async () => {
+    const lista = (id: string, archetype: string, colors: string[]) => ({
+      ...FAKE_ENTRIES[0],
+      id,
+      archetype,
+      deckSnapshot: { items: colors.map((color) => ({ quantity: 4, card: { ...FAKE_ENTRIES[0].deckSnapshot!.items[0].card, color } })) },
+    });
+    const entries = [
+      lista("1", "Shining Gundam", ["Red", "White"]),
+      lista("2", "Red / White MF", ["Red", "White"]),
+      lista("3", "Strike Freedom Gundam", ["Blue", "White"]),
+      lista("4", "Strike Freedom Gundam", ["Blue", "White"]),
+      lista("5", "Strike Freedom Gundam", ["Blue", "Red"]),
+    ];
+    const fakePrisma = { tournamentEntry: { findMany: async () => entries } } as any;
+    const { rankings } = await getPowerRankingsWithProvenance(fakePrisma, {});
+    expect(Object.fromEntries(rankings.map((r) => [r.archetype, r.deckCount]))).toEqual({
+      "Shining Gundam": 2,
+      "Strike Freedom Gundam": 2,
+      "Strike Freedom Gundam (Blue / Red)": 1,
+    });
+    const weekly = await getWeeklyTrends(fakePrisma, {});
+    expect(weekly.weeks[0].archetypes.map((a) => a.name).sort()).toEqual(["Shining Gundam", "Strike Freedom Gundam", "Strike Freedom Gundam (Blue / Red)"]);
+  });
 });

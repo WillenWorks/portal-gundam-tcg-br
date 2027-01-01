@@ -1,0 +1,8 @@
+[
+  { "slug": "red-white-shining-gundam", "name": "Shining Gundam", "aliases": ["red-white-mf"] },
+  { "slug": "blue-white-strike-freedom-gundam", "name": "Strike Freedom Gundam", "aliases": ["blue-white-strike-freedom-blockers"] },
+  { "slug": "purple-white-destiny", "name": "Destiny Gundam", "aliases": ["purple-white-destiny-gundam"] },
+  { "slug": "blue-green-nu-gundam", "name": "Nu Gundam", "aliases": [] },
+  { "slug": "green-purple-sazabi", "name": "Sazabi", "aliases": [] },
+  { "slug": "blue-green-league-militaire-qubeley", "name": "Blue / Green League Militaire / Qubeley", "aliases": ["blue-green-league-militaire-quebley"] }
+]

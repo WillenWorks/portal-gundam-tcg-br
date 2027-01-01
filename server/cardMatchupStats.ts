@@ -6,6 +6,7 @@
  * arquétipo dele. Torneio reportado (TournamentEntry) traz só o placar total, sem saber contra quem.
  * BYE não conta (não houve adversário). Partida sem arquétipo do adversário cai em "Sem arquétipo".
  */
+import { archetypeLabelName } from "./vedaCore.ts";
 
 /** resultado de uma partida, do ponto de vista do deck com a carta */
 export type MatchOutcome = "win" | "loss" | "draw";
@@ -78,15 +79,15 @@ export function opponentMatchesOf(participant: {
   const out: OpponentMatch[] = [];
   for (const m of participant.matchesAsA) {
     if (!m.participantB) continue; // BYE / sem adversário
-    if (m.result === "PLAYER_A_WIN") out.push({ outcome: "win", opponentArchetype: m.participantB.archetype });
-    else if (m.result === "PLAYER_B_WIN") out.push({ outcome: "loss", opponentArchetype: m.participantB.archetype });
-    else if (m.result === "DRAW") out.push({ outcome: "draw", opponentArchetype: m.participantB.archetype });
+    if (m.result === "PLAYER_A_WIN") out.push({ outcome: "win", opponentArchetype: archetypeLabelName(m.participantB.archetype) });
+    else if (m.result === "PLAYER_B_WIN") out.push({ outcome: "loss", opponentArchetype: archetypeLabelName(m.participantB.archetype) });
+    else if (m.result === "DRAW") out.push({ outcome: "draw", opponentArchetype: archetypeLabelName(m.participantB.archetype) });
   }
   for (const m of participant.matchesAsB) {
     if (!m.participantA) continue;
-    if (m.result === "PLAYER_B_WIN") out.push({ outcome: "win", opponentArchetype: m.participantA.archetype });
-    else if (m.result === "PLAYER_A_WIN") out.push({ outcome: "loss", opponentArchetype: m.participantA.archetype });
-    else if (m.result === "DRAW") out.push({ outcome: "draw", opponentArchetype: m.participantA.archetype });
+    if (m.result === "PLAYER_B_WIN") out.push({ outcome: "win", opponentArchetype: archetypeLabelName(m.participantA.archetype) });
+    else if (m.result === "PLAYER_A_WIN") out.push({ outcome: "loss", opponentArchetype: archetypeLabelName(m.participantA.archetype) });
+    else if (m.result === "DRAW") out.push({ outcome: "draw", opponentArchetype: archetypeLabelName(m.participantA.archetype) });
   }
   return out;
 }

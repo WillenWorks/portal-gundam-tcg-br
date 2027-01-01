@@ -23,6 +23,11 @@ _Nada ainda._
 - **Recarregar a página no meio da partida** não trava mais as suas jogadas. Antes, os primeiros cliques depois de recarregar eram ignorados sem aviso.
 - **Ranqueada interrompida por uma atualização do site** continua ranqueada e conta no rating. Antes, ela voltava como casual.
 - **Zero Coach** aberto não cobre mais o botão "Passar turno" em telas de notebook.
+- **Partida online gasta bem menos dados:** cerca de 90% a menos, o que ajuda quem joga pelo celular.
+
+### Veda e Stats
+- **Um nome só por deck.** O mesmo deck aparecia com dois nomes porque cada site de torneio usa o seu, e os resultados ficavam divididos. Agora "Red / White MF" conta como Shining Gundam, "Strike Freedom Blockers" como Strike Freedom Gundam e "Purple / White Destiny" como Destiny Gundam. A página do deck mostra os outros nomes, e os endereços antigos levam para a página certa.
+- **Stats:** decks de cores diferentes com o mesmo nome não são mais somados. O Strike Freedom azul e branco, por exemplo, fica separado do azul e vermelho.
 
 ### Estatísticas do simulador
 - **"Vitória de quem começa"** agora conta quem começou de verdade. Antes, contava quem entrou primeiro na fila.

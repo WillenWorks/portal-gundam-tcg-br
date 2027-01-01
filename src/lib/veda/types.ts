@@ -148,6 +148,8 @@ export interface VedaPlayer {
 
 export interface VedaArchetypeRow {
   archetype: VedaArchetypeRef;
+  /** outros nomes que as fontes dão a este deck ("Red / White MF"); ausente quando não há */
+  otherNames?: string[];
   lists: number;
   share: number; // presença no período (0..1)
   top8Share: number; // fração das listas que ficaram no top 8
