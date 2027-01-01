@@ -46,6 +46,7 @@ import { api, type ApiPost, type ApiComment, type PostType } from "@/lib/api";
 import { usePageMeta } from "@/lib/pageMeta";
 import { articleIsIndexable, isNotFoundError } from "@/lib/seoRules";
 import { uploadImageProps } from "@/lib/resizedImage";
+import { toYoutubeEmbed } from "@/lib/youtube";
 
 const POST_TYPE_LABEL: Record<PostType, string> = {
   NEWS: "Notícia",
@@ -53,11 +54,6 @@ const POST_TYPE_LABEL: Record<PostType, string> = {
   REVIEW: "Análise",
   GUIDE: "Guia",
 };
-
-function toYoutubeEmbed(url: string) {
-  const match = url.match(/(?:youtu\.be\/|v=)([\w-]{11})/);
-  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
-}
 
 function formatCommentDate(dateStr: string) {
   try {

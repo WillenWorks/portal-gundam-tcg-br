@@ -15,6 +15,13 @@ _Nada ainda._
 
 ---
 
+## [2.5.2] — 2027-01-01
+
+### Portal
+- **Vídeo do YouTube nos artigos** volta a abrir: a política de segurança do site bloqueava o player. Ele agora usa o modo do YouTube que não grava cookies antes do play.
+
+---
+
 ## [2.5.1] — 2026-12-31
 
 **Filtros do catálogo** trazendo todas as cartas.
