@@ -59,6 +59,55 @@ export const UNITS_WHITE: Record<string, CardDef> = {
       }
     ]
   },
+  "GD07-076": {
+    "code": "GD07-076",
+    "nameEn": "Gundam Rose",
+    "cardType": "UNIT",
+    "color": "white",
+    "level": 5,
+    "cost": 3,
+    "ap": 4,
+    "hp": 4,
+    "traits": [
+      "MF",
+      "Shuffle Alliance"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "George de Sand"
+      ]
+    },
+    "triggerKeywords": [
+      "Deploy"
+    ]
+  },
+  "GD07-078": {
+    "code": "GD07-078",
+    "nameEn": "Gundam AGE-2 Dark Hound",
+    "cardType": "UNIT",
+    "color": "white",
+    "level": 6,
+    "cost": 4,
+    "ap": 4,
+    "hp": 5,
+    "traits": [
+      "Space Pirates",
+      "AGE System"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Asemu Asuno"
+      ],
+      "orTraits": [
+        "Space Pirates"
+      ]
+    },
+    "effectKeywords": [
+      "Blocker"
+    ]
+  },
   "GD07-079": {
     "code": "GD07-079",
     "nameEn": "Jesta Cannon",
@@ -83,6 +132,60 @@ export const UNITS_WHITE: Record<string, CardDef> = {
           "n": 4
         },
         "sourceText": "While there are 4 or more Command cards in your trash, this Unit gains <Blocker>."
+      }
+    ]
+  },
+  "GD07-081": {
+    "code": "GD07-081",
+    "nameEn": "Burning Gundam",
+    "cardType": "UNIT",
+    "color": "white",
+    "level": 5,
+    "cost": 3,
+    "ap": 5,
+    "hp": 4,
+    "traits": [
+      "MF",
+      "Shuffle Alliance"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Domon Kasshu"
+      ]
+    }
+  },
+  "GD07-083": {
+    "code": "GD07-083",
+    "nameEn": "Jesta",
+    "cardType": "UNIT",
+    "color": "white",
+    "level": 5,
+    "cost": 3,
+    "ap": 3,
+    "hp": 5,
+    "traits": [
+      "Earth Federation",
+      "Londo Bell"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Nigel Garrett"
+      ]
+    },
+    "staticAbilities": [
+      {
+        "condition": "always",
+        "scope": "self",
+        "stat": "ap",
+        "amount": 2,
+        "boardCondition": {
+          "kind": "trashCardTypeCountAtLeast",
+          "cardType": "COMMAND",
+          "n": 4
+        },
+        "sourceText": "While there are 4 or more Command cards in your trash, this Unit gets AP+2."
       }
     ]
   },

@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "1311 specs",
+  "generatedFrom": "1341 specs",
   "sets": {
     "ST01": {
       "cards": [
@@ -6759,6 +6759,12 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-004",
+          "name": "Gundam Ground Type",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-005",
           "name": "Kshatriya Repaired",
           "status": "implementada",
@@ -6789,9 +6795,21 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-011",
+          "name": "Ahead",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-015",
           "name": "GM Ground Type",
           "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-018",
+          "name": "GN-X III (A-Laws Type)",
+          "status": "implementada",
           "deferredClauses": []
         },
         {
@@ -6809,8 +6827,26 @@
           ]
         },
         {
+          "code": "GD07-021",
+          "name": "Apsaras II",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-022",
+          "name": "Gundam AGE-3 Fortress",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-023",
           "name": "Gundam AGE-1 Glansa",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-024",
+          "name": "Gundam AGE-FX",
           "status": "implementada",
           "deferredClauses": []
         },
@@ -6845,6 +6881,12 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-036",
+          "name": "Gundam AGE-3 Orbital",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-038",
           "name": "Noble Gundam (Berserker Mode)",
           "status": "implementada",
@@ -6863,9 +6905,21 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-043",
+          "name": "Seravee Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-046",
           "name": "Gundam Exia",
           "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-047",
+          "name": "00 Gundam",
+          "status": "implementada",
           "deferredClauses": []
         },
         {
@@ -6887,8 +6941,26 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-054",
+          "name": "Seraphim Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-055",
+          "name": "Cherudim Gundam",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-058",
           "name": "Gerbera Tetra",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-060",
+          "name": "Ghirarga",
           "status": "implementada",
           "deferredClauses": []
         },
@@ -6945,8 +7017,32 @@
           ]
         },
         {
+          "code": "GD07-076",
+          "name": "Gundam Rose",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-078",
+          "name": "Gundam AGE-2 Dark Hound",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-079",
           "name": "Jesta Cannon",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-081",
+          "name": "Burning Gundam",
+          "status": "vanilla",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-083",
+          "name": "Jesta",
           "status": "implementada",
           "deferredClauses": []
         },
@@ -6987,6 +7083,12 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-095",
+          "name": "Aina Sakhalin",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-096",
           "name": "Kio Asuno",
           "status": "implementada",
@@ -6995,6 +7097,12 @@
         {
           "code": "GD07-097",
           "name": "Norris Packard",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-098",
+          "name": "Setsuna F. Seiei",
           "status": "implementada",
           "deferredClauses": []
         },
@@ -7011,8 +7119,26 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-102",
+          "name": "Lockon Stratos (Lyle)",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-103",
           "name": "Cima Garahau",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-104",
+          "name": "Captain Ash",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
+          "code": "GD07-105",
+          "name": "Nigel Garrett",
           "status": "implementada",
           "deferredClauses": []
         },
@@ -7067,6 +7193,12 @@
           "deferredClauses": []
         },
         {
+          "code": "GD07-128",
+          "name": "Ptolemaios 2",
+          "status": "implementada",
+          "deferredClauses": []
+        },
+        {
           "code": "GD07-130",
           "name": "13th Gundam Fight Tournament Finals Arena",
           "status": "implementada",
@@ -7074,9 +7206,9 @@
         }
       ],
       "counts": {
-        "impl": 37,
+        "impl": 58,
         "implStar": 4,
-        "vanilla": 11,
+        "vanilla": 12,
         "deferida": 0,
         "faltando": 0
       }

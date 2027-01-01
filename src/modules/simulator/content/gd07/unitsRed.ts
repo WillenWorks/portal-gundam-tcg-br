@@ -77,6 +77,30 @@ export const UNITS_RED: Record<string, CardDef> = {
       "When Paired"
     ]
   },
+  "GD07-043": {
+    "code": "GD07-043",
+    "nameEn": "Seravee Gundam",
+    "cardType": "UNIT",
+    "color": "red",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 3,
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Tieria Erde"
+      ]
+    },
+    "triggerKeywords": [
+      "Deploy",
+      "Destroyed"
+    ]
+  },
   "GD07-046": {
     "code": "GD07-046",
     "nameEn": "Gundam Exia",
@@ -104,6 +128,29 @@ export const UNITS_RED: Record<string, CardDef> = {
     ],
     "triggerKeywords": [
       "Activate·Main"
+    ]
+  },
+  "GD07-047": {
+    "code": "GD07-047",
+    "nameEn": "00 Gundam",
+    "cardType": "UNIT",
+    "color": "red",
+    "level": 5,
+    "cost": 3,
+    "ap": 4,
+    "hp": 4,
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Setsuna F. Seiei"
+      ]
+    },
+    "triggerKeywords": [
+      "Deploy"
     ]
   },
   "GD07-048": {
@@ -164,6 +211,29 @@ export const UNITS_RED: Record<string, CardDef> = {
     },
     "effectKeywords": [
       "First Strike"
+    ]
+  },
+  "GD07-054": {
+    "code": "GD07-054",
+    "nameEn": "Seraphim Gundam",
+    "cardType": "UNIT",
+    "color": "red",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 2,
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Tieria Erde"
+      ]
+    },
+    "triggerKeywords": [
+      "Attack"
     ]
   },
 };

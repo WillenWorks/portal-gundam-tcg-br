@@ -20,6 +20,7 @@
  *   node scripts/gundam-fuzz.mjs --pool=GD01,ST08 --totalGames=5000  # pairwise só nesse subconjunto, ~5000 partidas no total
  *   node scripts/gundam-fuzz.mjs --menu                # também confere, a cada jogada, o menu da tela contra o motor (checkLegalMenu)
  *   node scripts/gundam-fuzz.mjs --random=2000 --menu --leaks   # 2000 partidas com decks aleatórios de todas as coleções (um par novo por seed)
+ *   node scripts/gundam-fuzz.mjs --random=300 --focus=GD07       # idem, só com decks puxados para GD07 (use o mesmo --focus pra reproduzir a seed)
  *   node scripts/gundam-fuzz.mjs --leaks               # e a visão dos dois jogadores: nada oculto identificado, decisão com o que o texto manda ver
  *
  * Reprodução de um achado: o log imprime `par + seed + ação` — rode
@@ -144,7 +145,7 @@ const DECKS = {
 
 /** `--random`: deck novo a cada seed e lado, puxando para uma coleção por vez */
 const RANDOM_DECK = "ALEATORIO";
-const RANDOM_FOCUS = ["GD07", "GD06", "ST14", "GD05", "EB01", "GD04", "ST13", "GD03", "GD02", "GD01", "ST10"];
+let RANDOM_FOCUS = ["GD07", "GD06", "ST14", "GD05", "EB01", "GD04", "ST13", "GD03", "GD02", "GD01", "ST10"];
 DECKS[RANDOM_DECK] = (seed, side) => buildRandomDeck(createRng(seed * 2 + side), RANDOM_FOCUS[(seed + side) % RANDOM_FOCUS.length]);
 
 function parseArgs(argv) {
@@ -170,6 +171,7 @@ function parseArgs(argv) {
     if (k === "games") args.games = Number(v);
     else if (k === "totalGames") args.totalGames = Number(v);
     else if (k === "random") Object.assign(args, { games: Number(v), decks: [RANDOM_DECK, RANDOM_DECK] });
+    else if (k === "focus") RANDOM_FOCUS = v.split(",").map((s) => s.trim().toUpperCase());
     else if (k === "seed") args.seed = Number(v);
     else if (k === "rollouts") args.rollouts = Number(v);
     else if (k === "maxTurns") args.maxTurns = Number(v);

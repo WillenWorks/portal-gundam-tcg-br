@@ -398,7 +398,12 @@ function pendingDecisionCandidates(state: GameState, seat: PlayerId, specs: Effe
         const idChoices: string[][] = [];
         if (q.deckTopReveal) {
           idChoices.push([]); // não revelar
-          for (const id of q.deckTopReveal.revealableIds) idChoices.push([id]);
+          const revealable = q.deckTopReveal.revealableIds;
+          for (const id of revealable) idChoices.push([id]);
+          // W14b — "reveal 1 to 2" (GD07-024): também os pares
+          if ((q.deckTopReveal.max ?? 1) >= 2) {
+            for (let i = 0; i < revealable.length; i++) for (let j = i + 1; j < revealable.length; j++) idChoices.push([revealable[i], revealable[j]]);
+          }
         } else if (q.handChoice) {
           idChoices.push([]);
           for (const id of q.handChoice.legalHandIds) idChoices.push([id]);

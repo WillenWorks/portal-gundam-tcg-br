@@ -9,6 +9,7 @@ import { PILOTS } from "./pilots";
 import { COMMANDS } from "./commands";
 import { BASES } from "./bases";
 import { GD07_W14A_EFFECT_SPECS } from "./effectsW14a";
+import { GD07_W14B_EFFECT_SPECS } from "./effectsW14b";
 
 /**
  * Booster GD07 (Blazing Fist, lançamento 29/01/2027) — PRÉVIA: só as cartas já reveladas nos spoilers oficiais
@@ -26,5 +27,5 @@ export const GD07_CARD_DEFS: Record<string, CardDef> = {
   ...BASES,
 };
 
-/** Booster GD07 — EffectSpecs (W14a, prévia). */
-export const GD07_EFFECT_SPECS: EffectSpec[] = [...GD07_W14A_EFFECT_SPECS];
+/** Booster GD07 — EffectSpecs (W14a até 20/12/2026, W14b até 31/12/2026; prévia). */
+export const GD07_EFFECT_SPECS: EffectSpec[] = [...GD07_W14A_EFFECT_SPECS, ...GD07_W14B_EFFECT_SPECS];
