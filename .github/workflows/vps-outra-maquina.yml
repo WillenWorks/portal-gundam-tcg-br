@@ -4,8 +4,8 @@
 # (23/12/2026: 12 tentativas em 5 min sem resposta, com a VPS no ar e sem carga). Insistir da mesma máquina não resolve;
 # rodar de novo resolve, porque a tarefa cai em outra máquina, com outro IP.
 #
-# Só age quando o passo que falhou foi "Espera a VPS responder", que vem antes de qualquer comando ou envio: nada
-# chegou a rodar na VPS, então repetir é seguro. Falha em qualquer outro passo não é repetida. Até 2 trocas.
+# Só age quando o passo que falhou foi "Espera a VPS responder", que vem antes de qualquer comando ou envio do job: nada
+# dele chegou a rodar na VPS, então repetir é seguro (só os jobs que falharam são repetidos). Falha em qualquer outro passo não é repetida. Até 2 trocas.
 name: VPS - tenta de outra máquina
 
 on:
@@ -27,10 +27,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
         run: |
-          # resultado do passo de espera na tentativa mais recente: success, failure ou vazio (ainda não chegou lá)
+          # resultado do passo de espera na tentativa mais recente: success, failure ou vazio (ainda não chegou lá).
+          # DESDE descarta os passos de jobs que já tinham dado certo e não são repetidos (a API os lista de novo).
+          export DESDE=""
           espera() {
             gh api "$RUN/jobs?filter=latest&per_page=100" \
-              --jq '[.jobs[].steps[]? | select(.name == "Espera a VPS responder") | .conclusion // empty] | if index("failure") then "failure" else (.[0] // "") end'
+              --jq '[.jobs[].steps[]? | select(.name == "Espera a VPS responder" and (.started_at // "") >= env.DESDE) | .conclusion // empty] | if index("failure") then "failure" else (.[0] // "") end'
           }
           if [ "$(espera)" != "failure" ]; then
             echo "a falha não foi na conexão com a VPS: nada a repetir"
@@ -38,6 +40,7 @@ jobs:
           fi
           for troca in 1 2; do
             echo "troca de máquina $troca de 2"
+            DESDE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             gh api -X POST "$RUN/rerun-failed-jobs" >/dev/null
             sleep 30 # a nova tentativa leva alguns segundos para aparecer na API
             R=""

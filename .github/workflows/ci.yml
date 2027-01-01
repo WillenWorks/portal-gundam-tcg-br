@@ -185,9 +185,11 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"; echo "nenhum arquivo do motor mudou: fuzz pulado"
           fi
 
-      - name: Fuzz (regressão do motor — ~4500 partidas repartidas entre ST01-08, GD01 e os decks meta GD02)
+      - name: Fuzz (regressão do motor — ~4000 partidas entre os decks de teste e 500 com decks aleatórios de todas as coleções)
         if: steps.fuzz.outputs.run == 'true'
-        run: corepack pnpm run gundam:fuzz -- --totalGames=4500
+        run: |
+          corepack pnpm run gundam:fuzz -- --totalGames=4000
+          corepack pnpm run gundam:fuzz -- --random=500
 
       - name: Golden-master (docs/44 §4.3 — hash do estado final por par; PR que muda regra sem --update falha aqui)
         run: corepack pnpm run gundam:golden

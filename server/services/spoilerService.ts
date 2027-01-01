@@ -35,6 +35,7 @@ import { sniffImageType, IMAGE_EXTENSION_BY_TYPE } from "../imageSniff.ts";
 import { articlePaths, publicContentChanged } from "../seoRefresh.ts";
 import { parseCardEffects } from "../../src/lib/gundam-card-effects.ts";
 import { extractSpoilerCard, isFullyRevealed, normalizeSpoilerCard, type SpoilerCardData } from "./spoilerExtract.ts";
+import { catalogImageUrl, readSpoilerCardImage, saveCardCrop } from "./spoilerCardImage.ts";
 import { analyzeSpoiler, loadSpoilerAnalysisContext, type SpoilerAnalysis, type SpoilerAnalysisContext } from "./spoilerAnalysis.ts";
 
 const DISCORD_API = "https://discord.com/api/v10";
@@ -51,7 +52,7 @@ const DISCORD_EXT_PROXY = /^images-ext-\d+\.discordapp\.net$/;
 
 const CARD_TYPE_PT: Record<string, string> = { UNIT: "Unidade", PILOT: "Piloto", COMMAND: "Comando", BASE: "Base", RESOURCE: "Recurso" };
 const COLOR_PT: Record<string, string> = { blue: "Azul", green: "Verde", red: "Vermelho", white: "Branco", purple: "Roxo", yellow: "Amarelo" };
-const colorPt = (c: string | null | undefined) => (c ? COLOR_PT[c.toLowerCase()] ?? c : "—");
+export const colorPt = (c: string | null | undefined) => (c ? COLOR_PT[c.toLowerCase()] ?? c : "—");
 
 // ---------------------------------------------------------------------------------------------------------
 // Configuração
@@ -178,7 +179,7 @@ export async function fetchMessagesAfter(config: SpoilerConfig, afterId: string 
   return all;
 }
 
-const uploadRoot = () => path.resolve(process.cwd(), process.env.LOCAL_UPLOAD_DIR || "public/uploads");
+export const uploadRoot = () => path.resolve(process.cwd(), process.env.LOCAL_UPLOAD_DIR || "public/uploads");
 
 /** Baixa a imagem do CDN do Discord e grava em /uploads/spoilers. */
 export async function saveSpoilerImage(url: string, stem: string, fetchFn: FetchFn = fetch): Promise<{ buffer: Buffer; mimeType: string; localUrl: string }> {
@@ -227,6 +228,7 @@ export async function upsertPreviewCard(
     cost: card.cost,
     ap: card.ap,
     hp: card.hp,
+    pilotName: card.pilotName,
     traits: card.traits,
     trait: card.traits.join(" | ") || null,
     linkText: card.linkText,
@@ -309,6 +311,13 @@ export async function captureNewSpoilers(prisma: PrismaClient, config: SpoilerCo
             continue;
           }
           const language = result.card.language;
+          // a carta sozinha vai para o catálogo (o banner inteiro segue no artigo e no post) e a cor vem da moldura
+          const seen = await readSpoilerCardImage(image.buffer, result.cardBox).catch((err) => {
+            console.warn("[spoilers] recorte da carta falhou, fica a imagem inteira:", err instanceof Error ? err.message : err);
+            return { crop: null, color: null };
+          });
+          if (seen.color) result.card.color = seen.color;
+          const cardImageUrl = seen.crop ? await saveCardCrop(uploadRoot(), image.localUrl, seen.crop) : image.localUrl;
           // mesma carta no mesmo idioma de uma proposta que não foi descartada: é repostagem, não gera proposta nova
           const previous = result.card.code
             ? await prisma.spoilerCapture.findMany({
@@ -319,7 +328,7 @@ export async function captureNewSpoilers(prisma: PrismaClient, config: SpoilerCo
           // antes só havia a revelação parcial e agora veio a completa: não é repostagem, atualiza a proposta ou o artigo
           const completesPartial = isFullyRevealed(result.card) && !previous.some((c) => capturedFully(c.extracted));
           const repeated = previous.length > 0 && !completesPartial;
-          const linked = repeated ? null : await upsertPreviewCard(prisma, result.card, image.localUrl);
+          const linked = repeated ? null : await upsertPreviewCard(prisma, result.card, cardImageUrl);
           await prisma.spoilerCapture.create({
             data: {
               ...base,
@@ -383,16 +392,18 @@ export function buildDigestMarkdown(opts: { cards: DigestCard[]; setCode: string
     const title = d.code ? `${d.nameEn} (${d.code})` : d.nameEn;
     lines.push(`## ${title}`, "");
     if (c.imageUrl) lines.push(`![${d.nameEn}](${c.imageUrl})`, "");
+    const bonus = d.cardType === "PILOT" || d.pilotName ? "+" : "";
     const stats = [
       `**Tipo:** ${CARD_TYPE_PT[d.cardType] ?? d.cardType}`,
       `**Cor:** ${colorPt(d.color)}`,
       d.level != null || d.cost != null ? `**Nível / custo:** ${d.level ?? "—"} / ${d.cost ?? "—"}` : null,
-      d.ap != null || d.hp != null ? `**AP / HP:** ${d.ap ?? "—"} / ${d.hp ?? "—"}` : null,
+      d.ap != null || d.hp != null ? `**AP / HP${bonus ? " do Piloto" : ""}:** ${bonus}${d.ap ?? "—"} / ${bonus}${d.hp ?? "—"}` : null,
       d.rarity ? `**Raridade:** ${d.rarity}` : null,
     ].filter(Boolean);
     lines.push(`- ${stats.join(" · ")}`);
     if (d.traits.length) lines.push(`- **Traits:** ${d.traits.join(", ")}`);
     if (d.linkText) lines.push(`- **Link:** ${d.linkText}`);
+    if (d.pilotName) lines.push(`- **Também é Piloto:** ${d.pilotName}`);
     lines.push("");
     if (d.effectPt || d.effectEn) {
       lines.push(`**Efeito:** ${(d.effectPt || d.effectEn || "").replace(/\n+/g, " ")}`, "");
@@ -460,7 +471,7 @@ async function uniqueSlug(prisma: PrismaClient, base: string): Promise<string> {
 }
 
 /** "Primeira leitura" de cada carta e a abertura do artigo, pela IA, presa aos dados. `null` se nenhuma IA responder. */
-async function writeTakes(cards: DigestCard[], setCode: string | null): Promise<{ intro: string | null; takes: Map<string, string> } | null> {
+export async function writeTakes(cards: DigestCard[], setCode: string | null): Promise<{ intro: string | null; takes: Map<string, string> } | null> {
   const facts = cards.map((c) => ({
     ref: c.data.code || c.data.nameEn,
     nome: c.data.nameEn,
@@ -612,7 +623,7 @@ export async function publishSpoilerDigestSite(prisma: PrismaClient, post: Pick<
   for (const capture of digest.captures) {
     if (capture.status !== "DIGESTED") continue;
     const data = normalizeSpoilerCard({ isCard: true, ...(capture.extracted as Record<string, unknown>) });
-    const result = data ? await upsertPreviewCard(prisma, data, capture.imageUrl, { applyToPublished: true }) : null;
+    const result = data ? await upsertPreviewCard(prisma, data, catalogImageUrl(uploadRoot(), capture.imageUrl), { applyToPublished: true }) : null;
     if (result && !result.official) linked.push(result.cardModelId);
   }
   // proposta antiga, de antes desta regra, pode apontar para uma carta parcial: ela não é ativada
@@ -705,9 +716,13 @@ export function startSpoilerWatcher(prisma: PrismaClient): boolean {
   const config = readSpoilerConfig();
   if (!config || watching) return false;
   watching = true;
-  const tick = () => void runSpoilerTick(prisma, config).catch((err) => console.error("[spoilers] ciclo falhou:", err instanceof Error ? err.message : err));
-  tick();
-  setInterval(tick, POLL_MS).unref();
+  const tick = () => runSpoilerTick(prisma, config).catch((err) => console.error("[spoilers] ciclo falhou:", err instanceof Error ? err.message : err));
+  // depois do 1º ciclo, uma vez por inicialização: imagem, cor e artigo das prévias que já estão no ar
+  void tick()
+    .then(() => import("./spoilerRepair.ts"))
+    .then((repair) => repair.repairSpoilers(prisma))
+    .catch((err) => console.error("[spoilers] conferência das prévias falhou:", err instanceof Error ? err.message : err));
+  setInterval(() => void tick(), POLL_MS).unref();
   console.log(`[spoilers] vigiando o canal ${config.channelId} a cada ${POLL_MS / 60_000} min`);
   return true;
 }

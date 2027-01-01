@@ -19054,9 +19054,9 @@
 "Zeon",
 "Southeast Asian Battlefront"
 ],
-"link": "[Aina Sahalin]",
+"link": "[Aina Sakhalin]",
 "linkRefs": [
-"Aina Sahalin"
+"Aina Sakhalin"
 ],
 "effect": "【Deploy】Look at the top 2 cards of your deck and return 1 to the top and 1 to the bottom.",
 "detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-031",
@@ -19499,7 +19499,7 @@
 ],
 "link": "-",
 "linkRefs": [],
-"effect": "【Burst】Add this card to your hand.\n【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units.",
+"effect": "【Burst】Add this card to your hand.\n【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for every 4 of your Lv.",
 "detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-096",
 "preview": true
 },
@@ -19609,7 +19609,7 @@
 ],
 "link": "-",
 "linkRefs": [],
-"effect": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash.",
+"effect": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it for every 4 (MF) Unit cards in your trash.\n【Pilot】[Kyral Mekirel]",
 "detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-117",
 "preview": true
 },
@@ -19638,7 +19638,7 @@
 ],
 "link": "-",
 "linkRefs": [],
-"effect": "【Action】Choose 1 friendly Unit. During this battle, reduce damage it receives by 2. If it is a (CB) Link Unit, reduce it by 3 instead.",
+"effect": "【Action】Choose 1 friendly Unit. During this battle, reduce damage it receives by 2. If it is a (CB) Link Unit, reduce it by 3 instead.\n【Pilot】[Soma Peries]",
 "detailUrl": "https://www.gundam-gcg.com/en/cards/detail.php?detailSearch=GD07-121",
 "preview": true
 },

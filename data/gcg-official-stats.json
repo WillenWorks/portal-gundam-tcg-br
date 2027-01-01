@@ -1988,7 +1988,7 @@
   "GD07-038": {
     "Level": "6",
     "Cost": "4",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "4",
     "Hit Points": "4",
     "Zone": "",
@@ -2008,7 +2008,7 @@
   "GD07-042": {
     "Level": "7",
     "Cost": "5",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "5",
     "Hit Points": "5",
     "Zone": "",
@@ -2018,7 +2018,7 @@
   "GD07-046": {
     "Level": "3",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "2",
     "Hit Points": "4",
     "Zone": "",
@@ -2028,7 +2028,7 @@
   "GD07-048": {
     "Level": "4",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "3",
     "Hit Points": "4",
     "Zone": "",
@@ -2038,7 +2038,7 @@
   "GD07-051": {
     "Level": "4",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "3",
     "Hit Points": "4",
     "Zone": "",
@@ -2048,7 +2048,7 @@
   "GD07-052": {
     "Level": "4",
     "Cost": "3",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "3",
     "Hit Points": "3",
     "Zone": "",
@@ -2168,7 +2168,7 @@
   "GD07-087": {
     "Level": "2",
     "Cost": "1",
-    "Color": "Purple",
+    "Color": "White",
     "Attack Points": "2",
     "Hit Points": "3",
     "Zone": "",
@@ -2188,7 +2188,7 @@
   "GD07-091": {
     "Level": "3",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "White",
     "Attack Points": "2",
     "Hit Points": "4",
     "Zone": "",
@@ -2238,7 +2238,7 @@
   "GD07-099": {
     "Level": "4",
     "Cost": "1",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "+2",
     "Hit Points": "+1",
     "Zone": "",
@@ -2288,9 +2288,9 @@
   "GD07-117": {
     "Level": "4",
     "Cost": "1",
-    "Color": "Purple",
-    "Attack Points": "-",
-    "Hit Points": "-",
+    "Color": "Red",
+    "Attack Points": "+2",
+    "Hit Points": "+0",
     "Zone": "",
     "Rarity": "C",
     "preview": true
@@ -2309,8 +2309,8 @@
     "Level": "4",
     "Cost": "1",
     "Color": "Purple",
-    "Attack Points": "-",
-    "Hit Points": "-",
+    "Attack Points": "+1",
+    "Hit Points": "+1",
     "Zone": "",
     "Rarity": "C",
     "preview": true

@@ -176,7 +176,9 @@ export type AmountFrom =
   /** W13a — GD06-130 "by an amount equal to the number of friendly (Dianna Counter)/(Militia) Units" */
   | { kind: "friendlyUnitWithAnyTraitCount"; traits: string[] }
   /** W13b — GD06-118 "the number of white Units with <Blocker> you have in play" */
-  | { kind: "friendlyUnitCount"; color?: string; keyword?: string };
+  | { kind: "friendlyUnitCount"; color?: string; keyword?: string }
+  /** GD07-096 — "for every 4 of your Lv.": o Lv. do jogador (Resources em jogo) / div, arredondado pra baixo */
+  | { kind: "controllerLevelDiv"; div: number };
 
 function resolveAmount(call: { amount: number; amountFrom?: AmountFrom }, ctx: EffectContext): number {
   const from = call.amountFrom;
@@ -189,6 +191,7 @@ function resolveAmount(call: { amount: number; amountFrom?: AmountFrom }, ctx: E
     const count = ctx.state.players[ctx.controller].trash.filter((c) => matchesCardDefFilter(trashCardDef(ctx.state, c), from.filter)).length;
     return call.amount * (from.div ? Math.floor(count / from.div) : count);
   }
+  if (from.kind === "controllerLevelDiv") return call.amount * Math.floor(ctx.state.players[ctx.controller].resourceArea.length / from.div);
   if (from.kind === "reactionAmount") return call.amount * Number(ctx.targets.reactionAmount?.[0] ?? 0);
   if (from.kind === "enemyRestedUnitCount") {
     return call.amount * ctx.state.players[otherPlayer(ctx.controller)].battleArea.filter((c) => c.def.cardType === "UNIT" && c.rested).length;
@@ -1791,16 +1794,15 @@ export function computeLegalTargets(
                   ]
               : scope === "battlingBaseOrShield"
                 ? (() => {
-                    // GD02-011 Moebius — "Choose 1 enemy Base/enemy Shield this Unit is
-                    // battling." Só existe pool quando `sourceInstanceId` é o ATACANTE de um
-                    // combate em andamento contra o JOGADOR (não uma Unit rested) — nesse
-                    // caso a Base (se houver) e TODOS os Shields do defensor são elegíveis
-                    // (mesmo par de zonas que `resolveDamageStep` intercepta automaticamente
-                    // no dano de batalha comum: Base absorve antes, senão Shield).
+                    // GD02-011 Moebius — "Choose 1 enemy Base/enemy Shield this Unit is battling." Só existe
+                    // pool quando `sourceInstanceId` é o ATACANTE de um combate contra o JOGADOR. A Unit
+                    // batalha a 1ª carta da área de escudo, a mesma que levaria o dano no `resolveDamageStep`:
+                    // a Base, se houver; senão o escudo do topo (os 2 primeiros com <Suppression>).
                     const combat = state.combat;
                     if (!combat || !sourceInstanceId || combat.attackerId !== sourceInstanceId || combat.currentTarget !== "player") return [];
                     const defender = state.players[combat.defendingPlayer];
-                    return [...defender.baseSection, ...defender.shields];
+                    if (defender.baseSection.length > 0) return defender.baseSection.slice(0, 1);
+                    return defender.shields.slice(0, hasKeyword(findCard(state, sourceInstanceId), "Suppression", state) ? 2 : 1);
                   })()
                 : state.players[controller].resourceArea;
 

@@ -1,6 +1,7 @@
 import type { Express, Response } from "express";
 import { PrismaClient, UserRole, NotificationType, PostStatus } from "@prisma/client";
 import { emitSocialEventToUser } from "../socialSocket.ts";
+import { sendServerError } from "../httpErrors.ts";
 
 interface RequestWithUser {
   user?: {
@@ -68,7 +69,7 @@ export function registerArticleSocialRoutes(
 
       res.json({ liked, likeCount: post.likeCount });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao consultar curtidas do artigo." });
+      sendServerError(res, err, "Erro ao consultar curtidas do artigo.");
     }
   });
 
@@ -129,7 +130,7 @@ export function registerArticleSocialRoutes(
         return res.json({ liked: true, likeCount: updated.likeCount });
       }
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao curtir artigo." });
+      sendServerError(res, err, "Erro ao curtir artigo.");
     }
   });
 
@@ -205,7 +206,7 @@ export function registerArticleSocialRoutes(
         totalCount,
       });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao buscar comentários." });
+      sendServerError(res, err, "Erro ao buscar comentários.");
     }
   });
 
@@ -285,7 +286,7 @@ export function registerArticleSocialRoutes(
         replies: [],
       });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao publicar comentário." });
+      sendServerError(res, err, "Erro ao publicar comentário.");
     }
   });
 
@@ -328,7 +329,7 @@ export function registerArticleSocialRoutes(
 
       res.json({ ok: true, deleted: true, isStaffModerated: isStaff });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao excluir comentário." });
+      sendServerError(res, err, "Erro ao excluir comentário.");
     }
   });
 
@@ -365,7 +366,7 @@ export function registerArticleSocialRoutes(
         return res.json({ liked: true, likeCount });
       }
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Erro ao curtir comentário." });
+      sendServerError(res, err, "Erro ao curtir comentário.");
     }
   });
 }

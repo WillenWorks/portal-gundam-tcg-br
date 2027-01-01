@@ -1224,15 +1224,15 @@ describe("GD02 — Sprint 2 (docs/debates 2026-09-19), 11º lote — fecha os 3 
     expect(computeLegalTargets(state, MOEBIUS_SPEC, "A", defaultTargetFilterResolver, moebiusId)).toEqual([]);
   });
 
-  it("GD02-011: batalhando o jogador, a pool inclui a Base (se houver) E todos os Shields — texto oficial é 'Base/Shield' (OR), não 'o que intercepta primeiro'", () => {
+  // Q&A oficial (rule-qa_en.pdf): "If a Base is present, the Base is attacked. Otherwise, the first Shield is attacked."
+  it("GD02-011: a carta batalhada é a Base, se houver; senão o 1º Shield (os 2 primeiros com <Suppression>)", () => {
     let withBase = stripBase(freshGame(), "B");
     const baseId = placeCard(withBase, "B", GD02_CARD_DEFS["GD02-121"], "baseSection");
     const moebiusId = placeCard(withBase, "A", GD02_CARD_DEFS["GD02-011"], "battleArea");
     withBase = { ...withBase, phase: "main" };
     withBase = declareAttack(withBase, moebiusId, "player");
     const poolWithBase = computeLegalTargets(withBase, MOEBIUS_SPEC, "A", defaultTargetFilterResolver, moebiusId);
-    expect(poolWithBase[0]).toBe(baseId);
-    expect(poolWithBase.slice(1)).toEqual(withBase.players.B.shields.map((c) => c.instanceId));
+    expect(poolWithBase).toEqual([baseId]);
 
     let noBase = stripBase(freshGame(), "B");
     const moebiusId2 = placeCard(noBase, "A", GD02_CARD_DEFS["GD02-011"], "battleArea");
@@ -1240,7 +1240,11 @@ describe("GD02 — Sprint 2 (docs/debates 2026-09-19), 11º lote — fecha os 3 
     expect(shieldIds.length).toBeGreaterThan(0);
     noBase = { ...noBase, phase: "main" };
     noBase = declareAttack(noBase, moebiusId2, "player");
-    expect(computeLegalTargets(noBase, MOEBIUS_SPEC, "A", defaultTargetFilterResolver, moebiusId2)).toEqual(shieldIds);
+    expect(computeLegalTargets(noBase, MOEBIUS_SPEC, "A", defaultTargetFilterResolver, moebiusId2)).toEqual(shieldIds.slice(0, 1));
+
+    const attacker = noBase.players.A.battleArea.find((c) => c.instanceId === moebiusId2)!;
+    attacker.def = { ...attacker.def, effectKeywords: ["Suppression"], keywordTags: ["Suppression"] };
+    expect(computeLegalTargets(noBase, MOEBIUS_SPEC, "A", defaultTargetFilterResolver, moebiusId2)).toEqual(shieldIds.slice(0, 2));
   });
 
   it("GD02-011: caminho real via applyPlayerAction(activateAbility) — destrói a própria Unit (custo) e causa 6 de dano na Base escolhida (destrói, HP efetivo 5)", () => {

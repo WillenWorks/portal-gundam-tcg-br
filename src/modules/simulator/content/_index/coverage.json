@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "1310 specs",
+  "generatedFrom": "1311 specs",
   "sets": {
     "ST01": {
       "cards": [
@@ -6989,10 +6989,8 @@
         {
           "code": "GD07-096",
           "name": "Kio Asuno",
-          "status": "implementada*",
-          "deferredClauses": [
-            "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units."
-          ]
+          "status": "implementada",
+          "deferredClauses": []
         },
         {
           "code": "GD07-097",
@@ -7076,8 +7074,8 @@
         }
       ],
       "counts": {
-        "impl": 36,
-        "implStar": 5,
+        "impl": 37,
+        "implStar": 4,
         "vanilla": 11,
         "deferida": 0,
         "faltando": 0

@@ -75,7 +75,6 @@ export default function SeriesDetailPage() {
                     <img loading="lazy" decoding="async" {...uploadImageProps(entry.coverImage, "(min-width: 1024px) 36vw, 100vw", [320, 480, 640, 960])} alt={entry.name} className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-3 text-center px-4">
-                      <span className="text-[10px] uppercase tracking-[0.28em] text-slate-500">Sem capa local</span>
                       <span className="font-heading text-3xl uppercase text-slate-300 dark:text-slate-300 light:text-slate-700">{entry.name}</span>
                     </div>
                   )}

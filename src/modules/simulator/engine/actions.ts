@@ -171,7 +171,28 @@ export function applyPlayerAction(
   if (result.combat?.damageOnly && result.combat.step === "damage" && !result.pendingDecision.A && !result.pendingDecision.B && !result.gameOver) {
     result = runDamageStep(result, result.combat.attackingPlayer, specs, predicateResolver, targetFilterResolver);
   }
-  return enforceDeckOut(enforceZoneLimits(enforceLethalDamage(result, specs, predicateResolver, targetFilterResolver)));
+  const settle = (s: GameState) => enforceDeckOut(enforceZoneLimits(enforceLethalDamage(s, specs, predicateResolver, targetFilterResolver)));
+  result = settle(result);
+  // teto só de segurança: na prática uma retomada chega a um passo em que alguém age
+  for (let i = 0; i < 4 && isStalled(result); i++) result = settle(resumeStalledStep(result, specs, predicateResolver, targetFilterResolver));
+  return result;
+}
+
+/**
+ * Ninguém pode agir e o jogo não acabou: um passo ficou no meio porque a última decisão veio de um efeito EM CADEIA, que
+ * o fluxo de `resolveAbility` não reconhece pela origem. Ex. (fuzz de 31/12/2026): "at the end of your turn" pareia um
+ * Piloto → 【When Linked】 com escolha; ou destrói a Unit → 【Destroyed】 com escolha; ou põe tokens → excesso de Units.
+ */
+function isStalled(state: GameState): boolean {
+  if (state.gameOver || state.pendingDecision.A || state.pendingDecision.B) return false;
+  return state.combat?.step === "attack" || state.combat?.step === "damage" || pausedInEndStep(state);
+}
+
+/** Continua o passo parado: Attack Step → Block Step; Damage Step → fila/Battle End; End Step → próximo turno. */
+function resumeStalledStep(state: GameState, specs: EffectSpec[], predicateResolver?: PredicateResolver, targetFilterResolver?: TargetFilterResolver): GameState {
+  if (state.combat?.step === "attack") return proceedToBlockStep(state);
+  if (state.combat?.step === "damage") return finishDamageStep(state, state.combat.attackingPlayer, specs, predicateResolver, targetFilterResolver);
+  return finishEndPhaseAndAdvance(state);
 }
 
 /**
