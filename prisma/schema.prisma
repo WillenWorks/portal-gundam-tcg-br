@@ -910,6 +910,9 @@ model SimulatorMatch {
   turnDeadlineAt BigInt?
   lastSeenAt     Json      @default("{}")
   gameOver       Json?
+  /// fixo desde a criação (modo, quem começa, decks…) e o que muda no caminho (jogadas, placar da Bo3) — server/simulatorMatchRow.ts
+  setup          Json?
+  progress       Json?
   /// set quando o `GameState` fica com `gameOver` != null — usado pelo índice
   /// pra separar partidas vivas das terminadas (limpeza / futura hidratação em lote).
   finishedAt     DateTime?
@@ -984,6 +987,13 @@ model SimulatorMatchLog {
   deckB         Json?
   playerAId     String?
   playerBId     String?
+  /// "A" | "B" — quem jogou primeiro (o assento A é só o 1º da fila)
+  firstPlayer   String?
+  /// arquétipo de torneio mais parecido com cada lista (meta/deckArchetype.ts); null = lista própria
+  archetypeA    String?
+  archetypeB    String?
+  /// { A: códigos, B: códigos } das cartas jogadas
+  cardsPlayed   Json?
   winner        String
   winReason     String
   turns         Int

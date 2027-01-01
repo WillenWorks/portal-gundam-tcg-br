@@ -314,8 +314,9 @@ export function ZeroCoachHud({
             </span>
           </div>
         ) : (
-          /* Modo Expandido Completo */
-          <div className="p-3 space-y-3 max-h-[80vh] overflow-y-auto custom-scrollbar">
+          /* Modo Expandido Completo. Em telas lg+ o painel de turno fica no canto inferior direito: a altura para antes dele,
+             senão num notebook de 768px o "Passar turno" ficava coberto */
+          <div className="p-3 space-y-3 max-h-[80vh] lg:max-h-[min(80vh,calc(100dvh-21rem))] overflow-y-auto custom-scrollbar">
             {/* Seletor de Personas Táticas */}
             <div>
               <div className="flex items-center justify-between mb-1.5">

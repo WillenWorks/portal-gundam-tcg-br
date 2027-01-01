@@ -15,6 +15,22 @@ _Nada ainda._
 
 ---
 
+## [2.5.3] — 2027-01-01
+
+**Simulador testado de ponta a ponta:** dois pilotos, dez decks campeões de torneio e mais de 100 partidas, casuais e ranqueadas.
+
+### Simulador
+- **Recarregar a página no meio da partida** não trava mais as suas jogadas. Antes, os primeiros cliques depois de recarregar eram ignorados sem aviso.
+- **Ranqueada interrompida por uma atualização do site** continua ranqueada e conta no rating. Antes, ela voltava como casual.
+- **Zero Coach** aberto não cobre mais o botão "Passar turno" em telas de notebook.
+
+### Estatísticas do simulador
+- **"Vitória de quem começa"** agora conta quem começou de verdade. Antes, contava quem entrou primeiro na fila.
+- **Decks pelo arquétipo** dos torneios (Strike Freedom, Shining, Nu…). O nome que você dá ao seu deck não aparece mais nas estatísticas públicas.
+- **Cartas pelo código**, com Pilotos e Commands. As partidas antigas não têm essa informação, então a lista recomeça a partir desta versão.
+
+---
+
 ## [2.5.2] — 2027-01-01
 
 ### Portal

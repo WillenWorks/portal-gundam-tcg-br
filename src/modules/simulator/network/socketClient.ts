@@ -115,7 +115,12 @@ class SimulatorSocketClient {
   private socket: Socket | null = null;
   private status: SimulatorSocketStatus = "idle";
   private activeMatchId: string | null = null;
-  private actionSeq = 0;
+  /**
+   * Número da última jogada enviada. O servidor descarta número repetido (reenvio de rede), então uma tela nova não pode
+   * recomeçar do 1 numa partida já começada: as jogadas seriam ignoradas sem aviso. Parte do relógio (sempre à frente do
+   * que a tela anterior usou) e acompanha o `lastActionSeq` do servidor (outra aba ou aparelho).
+   */
+  private actionSeq = Date.now();
   private readonly pendingActions: QueuedAction[] = [];
   private lastPingMs: number | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -218,7 +223,13 @@ class SimulatorSocketClient {
       "challenge:created",
     ];
     for (const event of forward) {
-      socket.on(event, (payload: unknown) => this.emitLocal(event, payload as never));
+      socket.on(event, (payload: unknown) => {
+        if (event === "match:view_update") {
+          const last = (payload as MatchViewUpdate | undefined)?.lastActionSeq ?? 0;
+          if (last > this.actionSeq) this.actionSeq = last;
+        }
+        this.emitLocal(event, payload as never);
+      });
     }
   }
 
