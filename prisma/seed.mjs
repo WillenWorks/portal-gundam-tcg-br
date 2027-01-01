@@ -146,7 +146,7 @@ async function upsertTaxonomies() {
       "Earth Federation", "White Base Team", "Zeon", "Zeon Remnants", "Operation Meteor", "OZ", "Preventer", "Civilian", "Earth Alliance", "ZAFT", "Triple Ship Alliance", "Academy", "Benerit Group", "Peil Technologies", "Jeturk Heavy Machinery", "Shin Sei Development Corporation", "Celestial Being", "AEUG", "Titans", "Militia", "Warship"
     ].map((name) => ({ kind: "TRAIT", name })),
     ...[
-      "Mobile Suit Gundam", "Mobile Suit Gundam Wing", "Mobile Suit Gundam UC", "Mobile Suit Gundam SEED", "Mobile Suit Gundam: The Witch from Mercury", "∀ Gundam", "Mobile Suit Gundam 00", "Mobile Suit Zeta Gundam"
+      "Mobile Suit Gundam", "Mobile Suit Gundam Wing", "Mobile Suit Gundam Unicorn", "Mobile Suit Gundam SEED", "Mobile Suit Gundam the Witch from Mercury", "Turn A Gundam", "Mobile Suit Gundam 00", "Mobile Suit Zeta Gundam"
     ].map((name) => ({ kind: "SOURCE_TITLE", name })),
   ];
   for (const item of items) {

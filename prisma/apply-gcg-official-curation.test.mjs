@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPlan, nameAliases, normalizeSourceTitle } from "./apply-gcg-official-curation.mjs";
+import { buildPlan, nameAliases } from "./apply-gcg-official-curation.mjs";
+import { normalizeSourceTitle } from "./series-names.mjs";
 
 describe("normalizeSourceTitle", () => {
   it("retorna null pra valores vazios ou marcador de ausência ('-')", () => {
