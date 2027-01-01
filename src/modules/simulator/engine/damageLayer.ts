@@ -103,7 +103,9 @@ export function incomingDamage(state: GameState, target: CardInstance, amount: n
   if (amount <= 0) return { amount: 0 };
   const fromEnemy = src.controller !== target.owner;
 
-  let remaining = amount + damageBoost(state, target, src);
+  // W14b — GD07-102 "increase the next damage it receives by 1": qualquer dano deste turno, somado antes das reduções
+  const increases = (target.damageModifiers ?? []).filter((m) => m.increase && m.turn === state.turnNumber);
+  let remaining = amount + damageBoost(state, target, src) + increases.reduce((sum, m) => sum + (m.increase ?? 0), 0);
   const markers: Array<{ instanceId: string; marker: string }> = [];
   // os textos estáticos de redução falam todos de dano "from an enemy"
   const holders: CardInstance[] = fromEnemy ? [target] : [];
@@ -144,7 +146,7 @@ export function incomingDamage(state: GameState, target: CardInstance, amount: n
   let dropNext = false;
   for (const m of target.damageModifiers ?? []) {
     if (remaining <= 0) break;
-    if (m.turn !== state.turnNumber) continue;
+    if (m.turn !== state.turnNumber || m.increase) continue;
     if (m.kind && m.kind !== src.kind) continue;
     if (m.enemyOnly && !fromEnemy) continue;
     if (m.sourceUnitOnly && !sourceUnit(state, src)) continue;
@@ -161,6 +163,8 @@ export function incomingDamage(state: GameState, target: CardInstance, amount: n
     if (m.scope === "next") dropNext = true;
   }
   if (remaining > 0 && atMostChecks.some((n) => remaining <= n)) remaining = 0;
+  // dano que não chegou (reduzido a 0) não foi "recebido": o aumento segue valendo pro próximo
+  if (remaining > 0 && increases.some((m) => m.scope === "next")) dropNext = true;
 
   const consume: DamageConsumption | undefined = markers.length || dropNext ? { markers: markers.length ? markers : undefined, dropNext: dropNext || undefined } : undefined;
   return { amount: remaining, consume };

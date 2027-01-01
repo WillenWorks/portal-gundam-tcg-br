@@ -166,6 +166,8 @@ export const defaultPredicateResolver: PredicateResolver = (predicate, ctx: Effe
     const opponent = ctx.state.players[ctx.controller === "A" ? "B" : "A"];
     return opponent.battleArea.filter((c) => c.def.cardType === "UNIT").length <= Number(enemyUnitCountAtMost[1]);
   }
+  // GD07-055 【Destroyed】 — "If this is a Link Unit" (era Link Unit quando foi destruída)
+  if (predicate === "destroyedWasLinkUnit") return (ctx.targets.destroyedLinkUnit ?? []).length > 0;
   if (predicate === "battleVictimInPlay") {
     const id = ctx.targets.battleVictim?.[0];
     return !!id && findCard(ctx.state, id).zone === "battleArea";
@@ -841,6 +843,9 @@ export const defaultTargetFilterResolver: TargetFilterResolver = (filter, candid
   if (orFilter) return defaultTargetFilterResolver(orFilter[1], candidate, ctx) || defaultTargetFilterResolver(orFilter[2], candidate, ctx);
   // W4 — GD04-091 "1 undamaged enemy Unit"
   if (filter === "undamaged") return candidate.damage === 0;
+  // GD07-055 — "1 enemy Unit with 2 or more damage" (contadores de dano, não o HP que sobra)
+  const damageAtLeast = filter.match(/^damage>=(\d+)$/);
+  if (damageAtLeast) return candidate.damage >= Number(damageAtLeast[1]);
   // W7 (C10) — GD05-049 "each choose 1 of their non-battling Units" (fora do combate atual)
   if (filter === "notBattling") {
     const combat = ctx.state.combat;

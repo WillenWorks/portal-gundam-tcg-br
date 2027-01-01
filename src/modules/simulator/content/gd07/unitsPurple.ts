@@ -2,6 +2,30 @@ import type { CardDef } from "../../engine/types";
 
 // Gerado por scripts/gundam-gen-carddefs.mjs --set=GD07 (texto oficial + stats do apitcg); autoria de efeito à mão por cima.
 export const UNITS_PURPLE: Record<string, CardDef> = {
+  "GD07-055": {
+    "code": "GD07-055",
+    "nameEn": "Cherudim Gundam",
+    "cardType": "UNIT",
+    "color": "purple",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "link": {
+      "kind": "pilotName",
+      "values": [
+        "Lockon Stratos"
+      ]
+    },
+    "triggerKeywords": [
+      "Destroyed",
+      "When Linked"
+    ]
+  },
   "GD07-058": {
     "code": "GD07-058",
     "nameEn": "Gerbera Tetra",
@@ -34,6 +58,31 @@ export const UNITS_PURPLE: Record<string, CardDef> = {
         },
         "sourceText": "While your opponent has an EX Resource, this Unit gains <First Strike>."
       }
+    ]
+  },
+  "GD07-060": {
+    "code": "GD07-060",
+    "nameEn": "Ghirarga",
+    "cardType": "UNIT",
+    "color": "purple",
+    "level": 7,
+    "cost": 5,
+    "ap": 5,
+    "hp": 5,
+    "traits": [
+      "Vagan"
+    ],
+    "link": {
+      "kind": "trait",
+      "values": [
+        "X-Rounder"
+      ]
+    },
+    "effectKeywords": [
+      "High-Maneuver"
+    ],
+    "triggerKeywords": [
+      "When Paired"
     ]
   },
   "GD07-061": {

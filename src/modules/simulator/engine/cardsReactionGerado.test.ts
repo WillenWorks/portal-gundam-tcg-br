@@ -217,6 +217,8 @@ const SEM_CENARIO_ESPERADO: string[] = [
   "GD04-100", "GD04-124", "GD04-126", "GD04-129", "GD05-018", "GD05-054", "GD05-101", "ST08-011", "ST13-012",
   // W13b — provocados pelo oponente: "is attacked", "activates <Blocker>", "this Base receives battle damage"
   "GD06-001", "GD06-097", "GD06-125",
+  // W14b — "receives enemy battle damage" (teste próprio em cardsW14b)
+  "GD07-078",
 ];
 const NAO_PROVOCADAS: string[] = [];
 const SEM_RASTRO_NO_TABULEIRO: string[] = [

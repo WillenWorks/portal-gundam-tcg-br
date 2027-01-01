@@ -37,7 +37,7 @@ export const ST10_EFFECT_SPECS: EffectSpec[] = [
     id: "ST10-001-DestroyedShieldInBattle",
     cardCode: "ST10-001",
     trigger: "Reaction:destroyedShieldInBattle",
-    reaction: { event: "destroyedShieldInBattle", subject: "self" },
+    reaction: { event: "destroyedShieldInBattle", subject: "self", battleDamageOnly: true },
     actions: [
       { op: "setActive", target: { kind: "self" } },
       { op: "grantKeyword", target: { kind: "self" }, keyword: "CannotTargetPlayer", duration: "endOfTurn" },

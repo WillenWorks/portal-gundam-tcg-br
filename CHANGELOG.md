@@ -15,6 +15,17 @@ _Nada ainda._
 
 ---
 
+## [2.5.0] — 2026-12-31
+
+**GD07: mais 22 cartas jogáveis.** Todas as cartas da Blazing Fist reveladas por completo até 31/12 já estão no simulador (74).
+
+### Simulador
+- **Cartas novas**: Gundam Ground Type, Ahead, GN-X III (A-Laws), Apsaras II, AGE-3 Fortress, AGE-FX, AGE-3 Orbital, Seravee, 00 Gundam, Seraphim, Cherudim, Ghirarga, Gundam Rose, AGE-2 Dark Hound, Burning Gundam (GD07-081), Jesta, Aina Sakhalin, Setsuna F. Seiei, Lockon Stratos (Lyle), Captain Ash, Nigel Garrett e Ptolemaios 2.
+- **<Breach> não é dano de batalha.** Cartas que dizem "destroys an enemy shield area card with battle damage" (ST10-001, Strike Freedom, GD05-006, GD05-034, GD03-049, GD06-002, GD06-073 e GD06-089) não ativam mais quando quem destruiu o escudo foi o <Breach>. As que dizem só "with damage" seguem ativando.
+- Ao olhar o topo do deck, a tela dizia "revele 1 Unidade (Zeon)/(Neo Zeon)" para qualquer carta. Agora a instrução vale para a carta em jogo, e dá para escolher duas quando o texto permite.
+
+---
+
 ## [2.4.7] — 2026-12-31
 
 **Revisão geral**: partida que travava, cartas da GD07 conferidas uma a uma e segurança em dia.
