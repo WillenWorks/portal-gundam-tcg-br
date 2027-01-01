@@ -3,6 +3,7 @@ import { PrismaClient, UserRole } from "@prisma/client";
 import { getSiteConfig, updateSiteConfig, type SiteConfig } from "../services/siteConfigService.ts";
 import { STALE_AFTER_MS, sourceHealth, summarizeRuns, type DataHealthResponse } from "../services/dataHealthService.ts";
 import { registerSocialRoutes } from "./socialAdminRoutes.ts";
+import { sendServerError } from "../httpErrors.ts";
 
 const RUNS_CACHE_MS = 5 * 60 * 1000;
 let runsCache: { at: number; value: DataHealthResponse["workflow"] } | null = null;
@@ -402,7 +403,7 @@ export function registerAdminDashboardRoutes(
       };
       res.json(body);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || "Falha ao calcular a saúde da coleta." });
+      sendServerError(res, err, "Falha ao calcular a saúde da coleta.");
     }
   });
 

@@ -85,6 +85,8 @@ export function attachSimulatorSocket(httpServer: HttpServer, deps: SimulatorSoc
   const io = new Server(httpServer, {
     path: SOCKET_PATH,
     serveClient: false,
+    // as mensagens do simulador são pequenas (jogada, ping, desafio); o padrão de 1 MB só serviria para abuso
+    maxHttpBufferSize: 256 * 1024,
     cors: deps.allowedOrigins.length ? { origin: deps.allowedOrigins } : { origin: true },
   });
 

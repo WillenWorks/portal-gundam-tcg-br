@@ -68,6 +68,9 @@ const ROUTE_META: Array<[RegExp, { title: string; description?: string }]> = [
   [/^\/recuperar-senha$/, { title: "Recuperar senha" }],
   [/^\/redefinir-senha$/, { title: "Criar nova senha" }],
   [/^\/confirmar-email$/, { title: "Confirmar e-mail" }],
+  [/^\/ranking$/, { title: "Ranking das ranqueadas", description: "Classificação das partidas ranqueadas do simulador de Gundam Card Game do Anaheim Hub, por temporada." }],
+  [/^\/zero$/, { title: "Zero System" }],
+  [/^\/organizador$/, { title: "Central do organizador" }],
   [/^\/simulador/, { title: "Simulador" }],
   [/^\/deckbuilder/, { title: "Deckbuilder" }],
 ];

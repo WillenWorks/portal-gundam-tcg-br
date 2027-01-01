@@ -22,6 +22,25 @@ export const BASES: Record<string, CardDef> = {
     ],
     "hasBurst": true
   },
+  "GD07-128": {
+    "code": "GD07-128",
+    "nameEn": "Ptolemaios 2",
+    "cardType": "BASE",
+    "color": "red",
+    "level": 4,
+    "cost": 1,
+    "ap": 0,
+    "hp": 5,
+    "traits": [
+      "CB",
+      "Warship"
+    ],
+    "triggerKeywords": [
+      "Burst",
+      "Deploy"
+    ],
+    "hasBurst": true
+  },
   "GD07-130": {
     "code": "GD07-130",
     "nameEn": "13th Gundam Fight Tournament Finals Arena",

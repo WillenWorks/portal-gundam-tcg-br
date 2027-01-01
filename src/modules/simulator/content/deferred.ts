@@ -189,12 +189,6 @@ export const DEFERRED_CLAUSES: readonly DeferredClause[] = [
     blockedBy: "engine:activate-command-from-trash",
   },
   {
-    cardCode: "GD07-096",
-    clause: "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for each of your Lv.4 Units.",
-    reason: "carta revelada só em japonês; o texto em inglês veio da tradução automática e a contagem (\"for each of your Lv.4 Units\") precisa ser confirmada no card oficial",
-    blockedBy: "engine:aguarda-texto-oficial-em-ingles",
-  },
-  {
     cardCode: "GD07-125",
     clause: "【Main】/【Action】Choose 1 Unit card from your opponent's trash. Return it to the bottom of its owner's deck.",
     reason: "o motor devolve a carta de Unit mais antiga do trash do oponente; a escolha no trash do oponente ainda não tem tela",

@@ -147,38 +147,6 @@ const GREEN: EffectSpec[] = [
 
 // ───────────────────────────── Units roxas ─────────────────────────────
 const PURPLE: EffectSpec[] = [
-  // GD07-038 Noble Gundam (Berserker Mode) — "(MF)/(Special Move) card": qualquer tipo com um dos traits (mesmo molde do GD01-048)
-  {
-    id: "GD07-038-Deploy",
-    cardCode: "GD07-038",
-    trigger: "Deploy",
-    optional: true,
-    actions: [{ op: "lookAtTopFilterReveal", player: "controller", count: 1, filter: { anyTrait: ["MF", "Special Move"] } }],
-    sourceText:
-      "【Deploy】Look at the top card of your deck. If it is an (MF)/(Special Move) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck.",
-  },
-  {
-    id: "GD07-038-ActivateMain",
-    cardCode: "GD07-038",
-    trigger: "Activate·Main",
-    oncePerTurn: true,
-    cost: [{ op: "moveZone", target: { kind: "group", group: { kind: "firstNInTrash", count: 1, filter: { cardType: "UNIT", anyTrait: ["MF"] } } }, toZone: "exile" }],
-    actions: [{ op: "grantAttackTargetRelax", target: self, maxLevel: 4 }],
-    sourceText:
-      "【Activate･Main】【Once per Turn】Exile 1 (MF) Unit card in your trash from the game：During this turn, this Unit may choose an active enemy Unit that is Lv.4 or lower as its attack target.",
-  },
-  // GD07-042 Gundam Virsago Chest Break — "an enemy player with 3 or less Shields" (1×1: o oponente)
-  {
-    id: "GD07-042-WhenPaired",
-    cardCode: "GD07-042",
-    trigger: "When Paired",
-    condition: { predicate: "enemyShieldCountAtMost:3", then: [{ op: "damageUnit", target: { kind: "namedGroup", name: "target" }, amount: 2 }] },
-    actions: [],
-    targetScope: "enemyUnit",
-    targetFilter: "ap<=5",
-    targetCount: { min: 1, max: 2 },
-    sourceText: "【When Paired】If there is an enemy player with 3 or less Shields, choose 1 to 2 enemy Units with 5 or less AP. Deal 2 damage to them.",
-  },
   // GD07-058 Gerbera Tetra — "choose 1 enemy player. That player places 1 EX Resource." (1×1: o oponente ganha o EX Resource)
   {
     id: "GD07-058-WhenPaired",
@@ -255,17 +223,42 @@ const PURPLE: EffectSpec[] = [
     actions: [],
     sourceText: "【Deploy】If you have an (X-Rounder) Pilot in play, draw 1. If you do, discard 1.",
   },
-  {
-    id: "GD07-087-Attack",
-    cardCode: "GD07-087",
-    trigger: "Attack",
-    actions: [{ op: "modifyStat", target: self, stat: "ap", amount: -4, duration: "endOfTurn" }],
-    sourceText: "【Attack】This Unit gets AP-4 during this turn.",
-  },
 ];
 
 // ───────────────────────────── Units vermelhas ─────────────────────────────
 const RED: EffectSpec[] = [
+  // GD07-038 Noble Gundam (Berserker Mode) — "(MF)/(Special Move) card": qualquer tipo com um dos traits (mesmo molde do GD01-048)
+  {
+    id: "GD07-038-Deploy",
+    cardCode: "GD07-038",
+    trigger: "Deploy",
+    optional: true,
+    actions: [{ op: "lookAtTopFilterReveal", player: "controller", count: 1, filter: { anyTrait: ["MF", "Special Move"] } }],
+    sourceText:
+      "【Deploy】Look at the top card of your deck. If it is an (MF)/(Special Move) card, you may reveal it and add it to your hand. Return any remaining card to the bottom of your deck.",
+  },
+  {
+    id: "GD07-038-ActivateMain",
+    cardCode: "GD07-038",
+    trigger: "Activate·Main",
+    oncePerTurn: true,
+    cost: [{ op: "moveZone", target: { kind: "group", group: { kind: "firstNInTrash", count: 1, filter: { cardType: "UNIT", anyTrait: ["MF"] } } }, toZone: "exile" }],
+    actions: [{ op: "grantAttackTargetRelax", target: self, maxLevel: 4 }],
+    sourceText:
+      "【Activate･Main】【Once per Turn】Exile 1 (MF) Unit card in your trash from the game：During this turn, this Unit may choose an active enemy Unit that is Lv.4 or lower as its attack target.",
+  },
+  // GD07-042 Gundam Virsago Chest Break — "an enemy player with 3 or less Shields" (1×1: o oponente)
+  {
+    id: "GD07-042-WhenPaired",
+    cardCode: "GD07-042",
+    trigger: "When Paired",
+    condition: { predicate: "enemyShieldCountAtMost:3", then: [{ op: "damageUnit", target: { kind: "namedGroup", name: "target" }, amount: 2 }] },
+    actions: [],
+    targetScope: "enemyUnit",
+    targetFilter: "ap<=5",
+    targetCount: { min: 1, max: 2 },
+    sourceText: "【When Paired】If there is an enemy player with 3 or less Shields, choose 1 to 2 enemy Units with 5 or less AP. Deal 2 damage to them.",
+  },
   {
     id: "GD07-039-Attack",
     cardCode: "GD07-039",
@@ -304,6 +297,13 @@ const WHITE: EffectSpec[] = [
     ],
     sourceText: "【Destroyed】Draw 1. Then, discard 1.",
   },
+  {
+    id: "GD07-087-Attack",
+    cardCode: "GD07-087",
+    trigger: "Attack",
+    actions: [{ op: "modifyStat", target: self, stat: "ap", amount: -4, duration: "endOfTurn" }],
+    sourceText: "【Attack】This Unit gets AP-4 during this turn.",
+  },
 ];
 
 // ───────────────────────────── Pilotos ─────────────────────────────
@@ -332,6 +332,23 @@ const PILOTS: EffectSpec[] = [
     sourceText: "【When Paired】If you have 2 or more other (Southeast Asian Battlefront) Units in play, draw 1.",
   },
   pilotBurst("GD07-096"),
+  // GD07-096 Kio Asuno — carta revelada em japonês ("自分のLv.4につきAP+1"): AP+1 a cada 4 do Lv. do jogador
+  {
+    id: "GD07-096-WhenLinked",
+    cardCode: "GD07-096",
+    trigger: "When Linked",
+    actions: [
+      {
+        op: "modifyStat",
+        target: { kind: "group", group: { kind: "allFriendlyUnits", anyTraits: ["Earth Federation", "AGE System"] } },
+        stat: "ap",
+        amount: 1,
+        amountFrom: { kind: "controllerLevelDiv", div: 4 },
+        duration: "endOfTurn",
+      },
+    ],
+    sourceText: "【When Linked】During this turn, all of your (Earth Federation)/(AGE System) Units get AP+1 for every 4 of your Lv.",
+  },
   pilotBurst("GD07-097"),
   pilotBurst("GD07-099"),
   pilotBurst("GD07-101"),

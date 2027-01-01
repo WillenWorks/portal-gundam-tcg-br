@@ -82,6 +82,8 @@ export type TargetGroup =
       maxAp?: number;
       maxLevel?: number;
       excludeLinkUnits?: boolean;
+      /** W14b — GD07-036 "all enemy Units with <Blocker>" (própria ou concedida) */
+      hasKeyword?: string;
       /** W7 — GD05-036 "all enemy Units whose Lv. is equal to or lower than that Unit": Lv. do alvo nomeado `ctx.targets[maxLevelOf]` */
       maxLevelOf?: string;
     }
@@ -176,7 +178,9 @@ export type AmountFrom =
   /** W13a — GD06-130 "by an amount equal to the number of friendly (Dianna Counter)/(Militia) Units" */
   | { kind: "friendlyUnitWithAnyTraitCount"; traits: string[] }
   /** W13b — GD06-118 "the number of white Units with <Blocker> you have in play" */
-  | { kind: "friendlyUnitCount"; color?: string; keyword?: string };
+  | { kind: "friendlyUnitCount"; color?: string; keyword?: string }
+  /** GD07-096 — "for every 4 of your Lv.": o Lv. do jogador (Resources em jogo) / div, arredondado pra baixo */
+  | { kind: "controllerLevelDiv"; div: number };
 
 function resolveAmount(call: { amount: number; amountFrom?: AmountFrom }, ctx: EffectContext): number {
   const from = call.amountFrom;
@@ -189,6 +193,7 @@ function resolveAmount(call: { amount: number; amountFrom?: AmountFrom }, ctx: E
     const count = ctx.state.players[ctx.controller].trash.filter((c) => matchesCardDefFilter(trashCardDef(ctx.state, c), from.filter)).length;
     return call.amount * (from.div ? Math.floor(count / from.div) : count);
   }
+  if (from.kind === "controllerLevelDiv") return call.amount * Math.floor(ctx.state.players[ctx.controller].resourceArea.length / from.div);
   if (from.kind === "reactionAmount") return call.amount * Number(ctx.targets.reactionAmount?.[0] ?? 0);
   if (from.kind === "enemyRestedUnitCount") {
     return call.amount * ctx.state.players[otherPlayer(ctx.controller)].battleArea.filter((c) => c.def.cardType === "UNIT" && c.rested).length;
@@ -277,6 +282,7 @@ function resolveTargetGroup(group: TargetGroup, ctx: EffectContext): string[] {
   return opponent.battleArea
     .filter((u) => u.def.cardType === "UNIT" && (maxLevel === undefined || (u.def.level ?? 0) <= maxLevel))
     .filter((u) => !group.excludeLinkUnits || !isLinkUnit(ctx.state, u))
+    .filter((u) => !group.hasKeyword || hasKeyword(u, group.hasKeyword, ctx.state))
     .filter((u) => group.maxAp === undefined || effectiveAp(u, ctx.state) <= group.maxAp)
     .map((u) => u.instanceId);
 }
@@ -529,6 +535,8 @@ export type PrimitiveCall =
       op: "grantDamageModifier";
       target: TargetRef;
       amount?: number;
+      /** W14b — GD07-102 "increase the next damage it receives by 1" */
+      increase?: number;
       immune?: boolean;
       kind?: "battle" | "effect";
       scope: "next" | "turn" | "battle";
@@ -604,6 +612,8 @@ export type PrimitiveCall =
       revealTo?: "hand" | "top" | "pairWithSelf";
       /** W12 — ST13-011 "whose Lv. is equal to or lower than this Unit" (a Unit da fonte; num Piloto, a pareada) */
       maxLevelOfSelfUnit?: boolean;
+      /** W14b — GD07-024 "You may reveal 1 to 2 … cards among them and add them to your hand" (padrão: 1) */
+      maxReveal?: number;
     }
   /**
    * "You may deploy 1 <filtro> card from your hand." disparado por gatilho
@@ -995,6 +1005,7 @@ export function compilePrimitive(call: PrimitiveCall, ctx: EffectContext): GameE
           instanceId,
           modifier: {
             amount: call.amount,
+            ...(call.increase ? { increase: call.increase } : {}),
             immune: call.immune,
             kind: call.kind,
             scope: call.scope,
@@ -1306,8 +1317,17 @@ export function compilePrimitive(call: PrimitiveCall, ctx: EffectContext): GameE
     case "lookAtTopFilterReveal": {
       const player = resolvePlayerRef(call.player, ctx.controller);
       const top = ctx.state.players[player].deck.slice(0, call.count);
-      const revealed = ctx.targets[call.revealName ?? "reveal"]?.[0];
+      const chosen = [...new Set(ctx.targets[call.revealName ?? "reveal"] ?? [])].slice(0, call.maxReveal ?? 1);
+      const revealed = chosen[0];
       const events: GameEvent[] = [];
+      // a 1ª pode ir pro topo ou ser pareada (`revealTo`); com `maxReveal`, todas vão pra mão
+      for (const extra of chosen.slice(1)) {
+        const card = top.find((c) => c.instanceId === extra);
+        if (!card || !matchesCardDefFilter(card.def, revealFilter(call, ctx.state, ctx.sourceInstanceId))) {
+          throw new Error(`lookAtTopFilterReveal: carta revelada "${extra}" não está no topo ${call.count} do deck ou não casa o filtro do efeito`);
+        }
+        events.push({ type: "MOVE_CARD", instanceId: extra, toZone: "hand" });
+      }
       if (revealed) {
         const card = top.find((c) => c.instanceId === revealed);
         if (!card) throw new Error(`lookAtTopFilterReveal: carta revelada "${revealed}" não está no topo ${call.count} do deck`);
@@ -1324,7 +1344,7 @@ export function compilePrimitive(call: PrimitiveCall, ctx: EffectContext): GameE
         } else if (call.revealTo !== "top") events.push({ type: "MOVE_CARD", instanceId: revealed, toZone: "hand" });
       }
       for (const card of top) {
-        if (card.instanceId === revealed || call.restTo === "keep") continue;
+        if (chosen.includes(card.instanceId) || call.restTo === "keep") continue;
         events.push(
           call.restTo === "trash"
             ? { type: "MOVE_CARD", instanceId: card.instanceId, toZone: "trash" }
@@ -1607,6 +1627,11 @@ export interface ReactionSpec {
   subjectFilter?: string;
   /** "by an enemy effect" / "by one of your opponent's effects": quem controla o efeito é o oponente */
   byEnemyEffect?: boolean;
+  /**
+   * W14b — "with battle damage" / "receives battle damage": não vale pro dano de efeito, e o do <Breach> é de efeito
+   * (Q151/Q539 "battle damage or damage from effects like <Breach>"). Sem isso, "with damage" (GD04-042, GD05-035/098).
+   */
+  battleDamageOnly?: boolean;
   /** "During your turn" / "During your opponent's turn" */
   turn?: "yours" | "opponents";
   /** W12 — ST12-001 "【During Pair･Lv.5 or Higher Pilot】": Lv. mínimo do Piloto pareado com a Unit da fonte (no momento do evento) */
@@ -1791,16 +1816,15 @@ export function computeLegalTargets(
                   ]
               : scope === "battlingBaseOrShield"
                 ? (() => {
-                    // GD02-011 Moebius — "Choose 1 enemy Base/enemy Shield this Unit is
-                    // battling." Só existe pool quando `sourceInstanceId` é o ATACANTE de um
-                    // combate em andamento contra o JOGADOR (não uma Unit rested) — nesse
-                    // caso a Base (se houver) e TODOS os Shields do defensor são elegíveis
-                    // (mesmo par de zonas que `resolveDamageStep` intercepta automaticamente
-                    // no dano de batalha comum: Base absorve antes, senão Shield).
+                    // GD02-011 Moebius — "Choose 1 enemy Base/enemy Shield this Unit is battling." Só existe
+                    // pool quando `sourceInstanceId` é o ATACANTE de um combate contra o JOGADOR. A Unit
+                    // batalha a 1ª carta da área de escudo, a mesma que levaria o dano no `resolveDamageStep`:
+                    // a Base, se houver; senão o escudo do topo (os 2 primeiros com <Suppression>).
                     const combat = state.combat;
                     if (!combat || !sourceInstanceId || combat.attackerId !== sourceInstanceId || combat.currentTarget !== "player") return [];
                     const defender = state.players[combat.defendingPlayer];
-                    return [...defender.baseSection, ...defender.shields];
+                    if (defender.baseSection.length > 0) return defender.baseSection.slice(0, 1);
+                    return defender.shields.slice(0, hasKeyword(findCard(state, sourceInstanceId), "Suppression", state) ? 2 : 1);
                   })()
                 : state.players[controller].resourceArea;
 

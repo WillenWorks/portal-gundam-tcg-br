@@ -196,7 +196,10 @@ function buildQueueEntry(
     const topCards = peekAndReorderDeck(state, chooser, choice.count);
     const filter = revealFilter(choice, state, sourceInstanceId);
     const revealableIds = topCards.filter((c) => matchesCardDefFilter(c.def, filter)).map((c) => c.instanceId);
-    return { ...entry, deckTopReveal: { topCards, revealableIds, count: choice.count, label: spec.sourceText } };
+    return {
+      ...entry,
+      deckTopReveal: { topCards, revealableIds, count: choice.count, label: spec.sourceText, ...(choice.maxReveal ? { max: choice.maxReveal } : {}) },
+    };
   }
 
   if (choice.op === "discardNamed") {
@@ -943,6 +946,8 @@ export function dispatchDestroyedTriggers(
       d.formerPairedPilotId || d.byEffect || d.formerPairedUnitId
         ? {
             ...(d.formerPairedPilotId ? { formerPairedPilot: [d.formerPairedPilotId] } : {}),
+            // W14b — GD07-055 【Destroyed】"If this is a Link Unit": vale o estado na destruição (o Piloto já saiu)
+            ...(d.wasLinkUnit && triggerSpecs.some((s) => specReads(s, "destroyedWasLinkUnit")) ? { destroyedLinkUnit: [d.instanceId] } : {}),
             // W8.5 — GD03-099 (Piloto): "this Unit" = a Unit com que estava pareado
             ...(d.formerPairedUnitId ? { formerPairedUnit: [d.formerPairedUnitId] } : {}),
             // W7 — GD05-053 "If this Unit is destroyed by one of your (Neo Zeon) card's effects"
@@ -999,6 +1004,9 @@ export function dispatchDestroyedTriggers(
   if (next.pendingDecision.A || next.pendingDecision.B) return attachQueuedTriggers(next, delayed);
   return drainQueuedTriggers(next, delayed, specs, { ...opts, cascadeDepth, queueBudget });
 }
+
+const specReads = (spec: EffectSpec, predicate: string) =>
+  [spec.condition, spec.condition2].some((c) => c?.predicate.split(";").includes(predicate));
 
 /** W7 — "When one of your Units is destroyed by an effect" (GD05-054): reação `destroyedByEffect`, enfileirada como os atrasados */
 function destroyedByEffectReactionEntries(
@@ -1113,6 +1121,8 @@ export interface ReactionOccurrence {
   amount?: number;
   /** W12 — Piloto pareado com a carta do evento NO momento dele (a Unit pode já ter saído de jogo, Q436) */
   subjectPairedPilotId?: string;
+  /** W14b — dano de efeito (o de <Breach> também); `ReactionSpec.battleDamageOnly` não reage */
+  effectDamage?: boolean;
 }
 
 /**
@@ -1249,6 +1259,7 @@ function reactionMatches(
   const selfUnitId = isActingAsPilot(listener) ? listener.pairedUnitId : listener.instanceId;
   if (reaction.subject === "self" && occ.subjectId !== selfUnitId && occ.subjectId !== listener.instanceId) return false;
   if (reaction.subject === "friendlyOther" && (occ.subjectId === listener.instanceId || occ.subjectId === selfUnitId)) return false;
+  if (reaction.battleDamageOnly && (occ.effectDamage || occ.effectController)) return false;
   if (reaction.byEnemyEffect && (!occ.effectController || occ.effectController === listener.owner)) return false;
   if (reaction.turn === "yours" && state.activePlayer !== listener.owner) return false;
   if (reaction.turn === "opponents" && state.activePlayer === listener.owner) return false;
@@ -1327,13 +1338,14 @@ export function dispatchReactions(
 }
 
 /** W5 — gatilhos atrasados (`grantDelayedReaction`) do lado do dono do evento, armados neste turno */
-function delayedListeners(state: GameState, occ: ReactionOccurrence, specs: EffectSpec[], targetFilterResolver?: TargetFilterResolver): AbilitySource[] {
+export function delayedListeners(state: GameState, occ: ReactionOccurrence, specs: EffectSpec[], targetFilterResolver?: TargetFilterResolver): AbilitySource[] {
   const out: AbilitySource[] = [];
   for (const entry of state.players[occ.owner].delayedReactions ?? []) {
     if (entry.turn !== state.turnNumber) continue;
     const spec = specs.find((s) => s.id === entry.specId);
     if (!spec?.reaction || spec.reaction.event !== occ.event) continue;
     if (entry.subjectId && entry.subjectId !== occ.subjectId) continue;
+    if (spec.reaction.battleDamageOnly && (occ.effectDamage || occ.effectController)) continue;
     if (spec.reaction.subjectFilter) {
       const ok = targetFilterResolver?.(spec.reaction.subjectFilter, findCard(state, occ.subjectId), {
         state,

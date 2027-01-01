@@ -1845,6 +1845,16 @@
     "Rarity": "LR",
     "preview": true
   },
+  "GD07-004": {
+    "Level": "3",
+    "Cost": "2",
+    "Color": "Blue",
+    "Attack Points": "3",
+    "Hit Points": "2",
+    "Zone": "Earth",
+    "Rarity": "R",
+    "preview": true
+  },
   "GD07-005": {
     "Level": "5",
     "Cost": "4",
@@ -1895,11 +1905,31 @@
     "Rarity": "U",
     "preview": true
   },
+  "GD07-011": {
+    "Level": "4",
+    "Cost": "3",
+    "Color": "Blue",
+    "Attack Points": "3",
+    "Hit Points": "4",
+    "Zone": "",
+    "Rarity": "U",
+    "preview": true
+  },
   "GD07-015": {
     "Level": "3",
     "Cost": "2",
     "Color": "Blue",
     "Attack Points": "2",
+    "Hit Points": "3",
+    "Zone": "",
+    "Rarity": "C",
+    "preview": true
+  },
+  "GD07-018": {
+    "Level": "3",
+    "Cost": "2",
+    "Color": "Blue",
+    "Attack Points": "3",
     "Hit Points": "3",
     "Zone": "",
     "Rarity": "C",
@@ -1925,12 +1955,42 @@
     "Rarity": "LR",
     "preview": true
   },
+  "GD07-021": {
+    "Level": "4",
+    "Cost": "2",
+    "Color": "Green",
+    "Attack Points": "4",
+    "Hit Points": "3",
+    "Zone": "Earth",
+    "Rarity": "R",
+    "preview": true
+  },
+  "GD07-022": {
+    "Level": "7",
+    "Cost": "5",
+    "Color": "Green",
+    "Attack Points": "5",
+    "Hit Points": "5",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
   "GD07-023": {
     "Level": "4",
     "Cost": "3",
     "Color": "Green",
     "Attack Points": "3",
     "Hit Points": "3",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
+  "GD07-024": {
+    "Level": "8",
+    "Cost": "7",
+    "Color": "Green",
+    "Attack Points": "5",
+    "Hit Points": "6",
     "Zone": "",
     "Rarity": "R",
     "preview": true
@@ -1985,10 +2045,20 @@
     "Rarity": "C",
     "preview": true
   },
+  "GD07-036": {
+    "Level": "7",
+    "Cost": "5",
+    "Color": "Green",
+    "Attack Points": "6",
+    "Hit Points": "4",
+    "Zone": "",
+    "Rarity": "C",
+    "preview": true
+  },
   "GD07-038": {
     "Level": "6",
     "Cost": "4",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "4",
     "Hit Points": "4",
     "Zone": "",
@@ -2008,9 +2078,19 @@
   "GD07-042": {
     "Level": "7",
     "Cost": "5",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "5",
     "Hit Points": "5",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
+  "GD07-043": {
+    "Level": "4",
+    "Cost": "3",
+    "Color": "Red",
+    "Attack Points": "3",
+    "Hit Points": "3",
     "Zone": "",
     "Rarity": "R",
     "preview": true
@@ -2018,8 +2098,18 @@
   "GD07-046": {
     "Level": "3",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "2",
+    "Hit Points": "4",
+    "Zone": "",
+    "Rarity": "U",
+    "preview": true
+  },
+  "GD07-047": {
+    "Level": "5",
+    "Cost": "3",
+    "Color": "Red",
+    "Attack Points": "4",
     "Hit Points": "4",
     "Zone": "",
     "Rarity": "U",
@@ -2028,7 +2118,7 @@
   "GD07-048": {
     "Level": "4",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "3",
     "Hit Points": "4",
     "Zone": "",
@@ -2038,7 +2128,7 @@
   "GD07-051": {
     "Level": "4",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "3",
     "Hit Points": "4",
     "Zone": "",
@@ -2048,11 +2138,31 @@
   "GD07-052": {
     "Level": "4",
     "Cost": "3",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "3",
     "Hit Points": "3",
     "Zone": "",
     "Rarity": "C",
+    "preview": true
+  },
+  "GD07-054": {
+    "Level": "3",
+    "Cost": "2",
+    "Color": "Red",
+    "Attack Points": "3",
+    "Hit Points": "2",
+    "Zone": "",
+    "Rarity": "C",
+    "preview": true
+  },
+  "GD07-055": {
+    "Level": "5",
+    "Cost": "4",
+    "Color": "Purple",
+    "Attack Points": "4",
+    "Hit Points": "4",
+    "Zone": "",
+    "Rarity": "LR",
     "preview": true
   },
   "GD07-058": {
@@ -2061,6 +2171,16 @@
     "Color": "Purple",
     "Attack Points": "4",
     "Hit Points": "3",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
+  "GD07-060": {
+    "Level": "7",
+    "Cost": "5",
+    "Color": "Purple",
+    "Attack Points": "5",
+    "Hit Points": "5",
     "Zone": "",
     "Rarity": "R",
     "preview": true
@@ -2145,6 +2265,26 @@
     "Rarity": "LR",
     "preview": true
   },
+  "GD07-076": {
+    "Level": "5",
+    "Cost": "3",
+    "Color": "White",
+    "Attack Points": "4",
+    "Hit Points": "4",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
+  "GD07-078": {
+    "Level": "6",
+    "Cost": "4",
+    "Color": "White",
+    "Attack Points": "4",
+    "Hit Points": "5",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
   "GD07-079": {
     "Level": "4",
     "Cost": "2",
@@ -2153,6 +2293,26 @@
     "Hit Points": "4",
     "Zone": "",
     "Rarity": "U",
+    "preview": true
+  },
+  "GD07-081": {
+    "Level": "5",
+    "Cost": "3",
+    "Color": "White",
+    "Attack Points": "5",
+    "Hit Points": "4",
+    "Zone": "",
+    "Rarity": "U",
+    "preview": true
+  },
+  "GD07-083": {
+    "Level": "5",
+    "Cost": "3",
+    "Color": "White",
+    "Attack Points": "3",
+    "Hit Points": "5",
+    "Zone": "",
+    "Rarity": "C",
     "preview": true
   },
   "GD07-086": {
@@ -2168,7 +2328,7 @@
   "GD07-087": {
     "Level": "2",
     "Cost": "1",
-    "Color": "Purple",
+    "Color": "White",
     "Attack Points": "2",
     "Hit Points": "3",
     "Zone": "",
@@ -2188,7 +2348,7 @@
   "GD07-091": {
     "Level": "3",
     "Cost": "2",
-    "Color": "Purple",
+    "Color": "White",
     "Attack Points": "2",
     "Hit Points": "4",
     "Zone": "",
@@ -2215,6 +2375,16 @@
     "Rarity": "C",
     "preview": true
   },
+  "GD07-095": {
+    "Level": "4",
+    "Cost": "1",
+    "Color": "Green",
+    "Attack Points": "+1",
+    "Hit Points": "+2",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
   "GD07-096": {
     "Level": "4",
     "Cost": "1",
@@ -2235,10 +2405,20 @@
     "Rarity": "C",
     "preview": true
   },
+  "GD07-098": {
+    "Level": "5",
+    "Cost": "1",
+    "Color": "Red",
+    "Attack Points": "+2",
+    "Hit Points": "+2",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
   "GD07-099": {
     "Level": "4",
     "Cost": "1",
-    "Color": "Purple",
+    "Color": "Red",
     "Attack Points": "+2",
     "Hit Points": "+1",
     "Zone": "",
@@ -2255,12 +2435,42 @@
     "Rarity": "R",
     "preview": true
   },
+  "GD07-102": {
+    "Level": "4",
+    "Cost": "1",
+    "Color": "Purple",
+    "Attack Points": "+2",
+    "Hit Points": "+1",
+    "Zone": "",
+    "Rarity": "U",
+    "preview": true
+  },
   "GD07-103": {
     "Level": "4",
     "Cost": "1",
     "Color": "Purple",
     "Attack Points": "+1",
     "Hit Points": "+2",
+    "Zone": "",
+    "Rarity": "C",
+    "preview": true
+  },
+  "GD07-104": {
+    "Level": "4",
+    "Cost": "1",
+    "Color": "White",
+    "Attack Points": "+1",
+    "Hit Points": "+2",
+    "Zone": "",
+    "Rarity": "R",
+    "preview": true
+  },
+  "GD07-105": {
+    "Level": "4",
+    "Cost": "1",
+    "Color": "White",
+    "Attack Points": "+2",
+    "Hit Points": "+1",
     "Zone": "",
     "Rarity": "C",
     "preview": true
@@ -2288,9 +2498,9 @@
   "GD07-117": {
     "Level": "4",
     "Cost": "1",
-    "Color": "Purple",
-    "Attack Points": "-",
-    "Hit Points": "-",
+    "Color": "Red",
+    "Attack Points": "+2",
+    "Hit Points": "+0",
     "Zone": "",
     "Rarity": "C",
     "preview": true
@@ -2309,8 +2519,8 @@
     "Level": "4",
     "Cost": "1",
     "Color": "Purple",
-    "Attack Points": "-",
-    "Hit Points": "-",
+    "Attack Points": "+1",
+    "Hit Points": "+1",
     "Zone": "",
     "Rarity": "C",
     "preview": true
@@ -2339,6 +2549,16 @@
     "Level": "2",
     "Cost": "1",
     "Color": "Green",
+    "Attack Points": "0",
+    "Hit Points": "5",
+    "Zone": "",
+    "Rarity": "C",
+    "preview": true
+  },
+  "GD07-128": {
+    "Level": "4",
+    "Cost": "1",
+    "Color": "Red",
     "Attack Points": "0",
     "Hit Points": "5",
     "Zone": "",

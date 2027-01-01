@@ -259,7 +259,7 @@ export interface DecisionModalStrings {
   noLegalSecondaryTargets: string;
   handChoicePrompt: string;
   noEligibleHandUnits: string;
-  deckTopRevealPrompt: (count: number) => string;
+  deckTopRevealPrompt: (count: number, max?: number) => string;
   doNotReveal: string;
   notRevealable: string;
   handDiscardPrompt: string;
@@ -297,8 +297,8 @@ export const DECISION_MODAL_STRINGS: Record<CardLanguage, DecisionModalStrings> 
     noLegalSecondaryTargets: "Nenhum alvo legal pro 2º escolhido — o efeito não faz nada.",
     handChoicePrompt: "Escolha 1 Unidade da sua mão pra implantar sem custo:",
     noEligibleHandUnits: "Nenhuma Unidade elegível na mão — o efeito não faz nada.",
-    deckTopRevealPrompt: (count) =>
-      `Topo do deck (${count}) — revele 1 Unidade (Zeon)/(Neo Zeon) ou nenhuma. O resto vai pro fundo.`,
+    deckTopRevealPrompt: (count, max = 1) =>
+      `Topo do deck (${count}): escolha ${max > 1 ? `até ${max} cartas destacadas` : "1 carta destacada"} ou nenhuma. O destino das outras está no texto da carta.`,
     doNotReveal: "Não revelar",
     notRevealable: " (não revelável)",
     handDiscardPrompt: "Escolha 1 carta da mão pra descartar:",
@@ -335,8 +335,8 @@ export const DECISION_MODAL_STRINGS: Record<CardLanguage, DecisionModalStrings> 
     noLegalSecondaryTargets: "No legal secondary targets — the effect does nothing.",
     handChoicePrompt: "Choose 1 Unit card from your hand to deploy without paying its cost:",
     noEligibleHandUnits: "No eligible Unit in hand — the effect does nothing.",
-    deckTopRevealPrompt: (count) =>
-      `Top of deck (${count}) — reveal 1 (Zeon)/(Neo Zeon) Unit card or none. The rest go to the bottom.`,
+    deckTopRevealPrompt: (count, max = 1) =>
+      `Top of deck (${count}): choose ${max > 1 ? `up to ${max} highlighted cards` : "1 highlighted card"} or none. The card text says where the others go.`,
     doNotReveal: "Do not reveal",
     notRevealable: " (not revealable)",
     handDiscardPrompt: "Choose 1 card from hand to discard:",

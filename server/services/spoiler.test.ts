@@ -25,7 +25,7 @@ const card = (over: Partial<CatalogCard>): CatalogCard => ({
 });
 
 const spoiler: SpoilerCardData = {
-  code: "GD07-010", nameEn: "Gundam Aerial", cardType: "UNIT", color: "Blue", level: 4, cost: 3, ap: 4, hp: 4, rarity: "LR",
+  code: "GD07-010", nameEn: "Gundam Aerial", cardType: "UNIT", color: "Blue", level: 4, cost: 3, ap: 4, hp: 4, pilotName: null, rarity: "LR",
   traits: ["Academy"], linkText: "[Suletta Mercury]", effectEn: "【Deploy】 Choose 1 of your (Academy) Units. It gets AP+2 during this turn.",
   effectPt: "【Deploy】 Escolha 1 das suas Unidades (Academy). Ela recebe AP+2 neste turno.", translated: false,
   language: "en", nameOriginal: null, effectOriginal: null,

@@ -833,7 +833,7 @@ export function resolveDamageStep(state: GameState): GameState {
       (e) => (e.type === "DAMAGE_SHIELD" && defSide.shields.length > 0) || (e.type === "DESTROY_CARD" && defBaseIds.has(e.instanceId)),
     );
     if (breachHitShieldArea) {
-      reactions.push({ event: "destroyedShieldInBattle", subjectId: attacker.instanceId, owner: attacker.owner });
+      reactions.push({ event: "destroyedShieldInBattle", subjectId: attacker.instanceId, owner: attacker.owner, effectDamage: true });
       reactions.push({ event: "destroyedEnemyCardWithDamage", subjectId: attacker.instanceId, owner: attacker.owner });
     }
     if (damaged(defenderId)) {

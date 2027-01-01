@@ -42,13 +42,20 @@ export const COMMANDS: Record<string, CardDef> = {
     "code": "GD07-117",
     "nameEn": "Mandala-Enjin Gokurakuojo",
     "cardType": "COMMAND",
-    "color": "purple",
+    "color": "red",
     "level": 4,
     "cost": 1,
     "traits": [
       "Gundam Fighter",
       "Special Move"
     ],
+    "pilotMode": {
+      "pilotName": "Kyral Mekirel",
+      "ap": 2,
+      "hp": 0
+    },
+    "ap": 2,
+    "hp": 0,
     "triggerKeywords": [
       "Main",
       "Action"
@@ -76,6 +83,13 @@ export const COMMANDS: Record<string, CardDef> = {
       "CB",
       "Super Soldier"
     ],
+    "pilotMode": {
+      "pilotName": "Soma Peries",
+      "ap": 1,
+      "hp": 1
+    },
+    "ap": 1,
+    "hp": 1,
     "triggerKeywords": [
       "Action"
     ]

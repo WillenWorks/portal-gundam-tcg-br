@@ -694,7 +694,8 @@
     "controllerRestedUnitWithTraitInPlay:<value>": { "description": "O controlador tem uma Unit descansada com o trait em jogo.", "since": "GD06-125 Argama" },
     "controllerDrewByEffectThisTurn": { "description": "O controlador comprou por efeito neste turno (lido do eventLog do turno; a Draw Phase não conta).", "since": "GD06-080 Kou Uraki" },
     "noEnemyAttackedThisTurn": { "description": "Nenhuma Unit inimiga atacou neste turno (lido do eventLog do turno).", "since": "GD06-102 A Miracle" },
-    "controllerPaidForUnitEffectsThisTurnAtLeast:<n>": { "description": "O controlador pagou N+ em efeitos de Units neste turno (PlayerState.paidForUnitEffectsOnTurn).", "since": "GD06-070 Eagail" }
+    "controllerPaidForUnitEffectsThisTurnAtLeast:<n>": { "description": "O controlador pagou N+ em efeitos de Units neste turno (PlayerState.paidForUnitEffectsOnTurn).", "since": "GD06-070 Eagail" },
+    "destroyedWasLinkUnit": { "description": "【Destroyed】 — a Unit era Link Unit no momento em que foi destruída (alvo implícito `destroyedLinkUnit`).", "since": "GD07-055 Cherudim Gundam" }
   },
   "targetFilters": {
     "hp<=<n>": {
@@ -866,6 +867,7 @@
       "since": "EB01-033"
     },
     "battlingFriendlyHasTrait:<value>": { "description": "Unit inimiga em batalha com uma Unit do controlador que tem o trait.", "since": "GD06-112 Rivalry with Roux" },
-    "ap<=selfUnit": { "description": "AP efetivo do candidato <= AP da Unit da fonte (num Piloto, a pareada).", "since": "GD06-092 Neo Lorrnoke" }
+    "ap<=selfUnit": { "description": "AP efetivo do candidato <= AP da Unit da fonte (num Piloto, a pareada).", "since": "GD06-092 Neo Lorrnoke" },
+    "damage>=<n>": { "description": "A Unit tem N ou mais de dano recebido (contadores de dano, não HP restante).", "since": "GD07-055 Cherudim Gundam" }
   }
 }

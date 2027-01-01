@@ -95,7 +95,7 @@ export default function PlayerPrivacyRequestPage() {
             <p className="text-xs text-slate-500">
               Guardamos só o perfil indicado, o contato e a mensagem que você escrever. Mais detalhes na{" "}
               <Link href="/privacidade" className="text-primary underline">Política de Privacidade</Link>. Também dá para pedir por e-mail:
-              admin@anaheimhub.com.
+              anaheimhub.lab@gmail.com.
             </p>
           </form>
         )}

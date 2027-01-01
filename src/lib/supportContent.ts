@@ -31,7 +31,7 @@ export function supportChannels(env: SupportEnv): SupportChannel[] {
   if (instagram) channels.push({ title: "Seguir e compartilhar", text: "Spoilers, metagame e novidades todo dia no Instagram. Compartilhar um post ajuda o site a chegar a mais jogadores.", href: instagram, cta: "Abrir o Instagram" });
   const discord = httpsOnly(env.discordUrl);
   if (discord) channels.push({ title: "Comunidade no Discord", text: "Tire dúvidas de regra, mande correções e acompanhe os spoilers com outros jogadores.", href: discord, cta: "Entrar no Discord" });
-  channels.push({ title: "Mandar correções e resultados", text: "Achou um erro numa carta, regra ou torneio? Organizou um evento? Escreva para admin@anaheimhub.com: conteúdo certo é o que mantém o site útil." });
+  channels.push({ title: "Mandar correções e resultados", text: "Achou um erro numa carta, regra ou torneio? Organizou um evento? Escreva para anaheimhub.lab@gmail.com: conteúdo certo é o que mantém o site útil." });
   return channels;
 }
 

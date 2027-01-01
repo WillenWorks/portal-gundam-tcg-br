@@ -22,6 +22,7 @@ import {
   drainQueuedTriggers,
   filterDispatchableSpecs,
   dispatchReactions,
+  delayedListeners,
   reactionListeners,
   runEndOfTurnReactions,
   queueEntryOptionsSignature,
@@ -171,7 +172,28 @@ export function applyPlayerAction(
   if (result.combat?.damageOnly && result.combat.step === "damage" && !result.pendingDecision.A && !result.pendingDecision.B && !result.gameOver) {
     result = runDamageStep(result, result.combat.attackingPlayer, specs, predicateResolver, targetFilterResolver);
   }
-  return enforceDeckOut(enforceZoneLimits(enforceLethalDamage(result, specs, predicateResolver, targetFilterResolver)));
+  const settle = (s: GameState) => enforceDeckOut(enforceZoneLimits(enforceLethalDamage(s, specs, predicateResolver, targetFilterResolver)));
+  result = settle(result);
+  // teto só de segurança: na prática uma retomada chega a um passo em que alguém age
+  for (let i = 0; i < 4 && isStalled(result); i++) result = settle(resumeStalledStep(result, specs, predicateResolver, targetFilterResolver));
+  return result;
+}
+
+/**
+ * Ninguém pode agir e o jogo não acabou: um passo ficou no meio porque a última decisão veio de um efeito EM CADEIA, que
+ * o fluxo de `resolveAbility` não reconhece pela origem. Ex. (fuzz de 31/12/2026): "at the end of your turn" pareia um
+ * Piloto → 【When Linked】 com escolha; ou destrói a Unit → 【Destroyed】 com escolha; ou põe tokens → excesso de Units.
+ */
+function isStalled(state: GameState): boolean {
+  if (state.gameOver || state.pendingDecision.A || state.pendingDecision.B) return false;
+  return state.combat?.step === "attack" || state.combat?.step === "damage" || pausedInEndStep(state);
+}
+
+/** Continua o passo parado: Attack Step → Block Step; Damage Step → fila/Battle End; End Step → próximo turno. */
+function resumeStalledStep(state: GameState, specs: EffectSpec[], predicateResolver?: PredicateResolver, targetFilterResolver?: TargetFilterResolver): GameState {
+  if (state.combat?.step === "attack") return proceedToBlockStep(state);
+  if (state.combat?.step === "damage") return finishDamageStep(state, state.combat.attackingPlayer, specs, predicateResolver, targetFilterResolver);
+  return finishEndPhaseAndAdvance(state);
 }
 
 /**
@@ -360,6 +382,7 @@ function applyPlayerActionInner(
         { predicateResolver, targetFilterResolver },
       );
       // W2a (C1) — "when one of your (other) Units attacks" (GD03-002): simultâneo ao 【Attack】
+      // W14b — "This Unit gains the following effect during this turn: ■【Attack】…" (GD07-098): gatilho atrasado
       // W13a/W13b — "When this Unit is attacked" (GD06-001): a Unit escolhida como alvo, do lado do defensor (depois das do atacante)
       const attackedTarget = next.combat && next.combat.currentTarget !== "player" ? next.combat.currentTarget.unitId : undefined;
       const defender = otherPlayer(actingPlayer);
@@ -368,6 +391,11 @@ function applyPlayerActionInner(
           owner: actingPlayer,
           trigger: "Reaction:attack",
           sources: reactionListeners(next, { event: "attack", subjectId: action.attackerId, owner: actingPlayer }, specs, targetFilterResolver),
+        },
+        {
+          owner: actingPlayer,
+          trigger: "Delayed:attack",
+          sources: delayedListeners(next, { event: "attack", subjectId: action.attackerId, owner: actingPlayer }, specs, targetFilterResolver),
         },
         {
           owner: defender,
@@ -809,6 +837,9 @@ function applyPlayerActionInner(
         }
         if (deckReveal && r.targetIds.length > 0 && !r.targetIds.every((id) => deckReveal.revealableIds.includes(id))) {
           throw new Error(`Carta inválida pra ${r.specId} — não está entre as cartas reveláveis do topo do deck.`);
+        }
+        if (deckReveal && (r.targetIds.length > (deckReveal.max ?? 1) || new Set(r.targetIds).size !== r.targetIds.length)) {
+          throw new Error(`Escolha inválida pra ${r.specId} — revele no máximo ${deckReveal.max ?? 1} carta(s), sem repetir.`);
         }
         if (handDiscard) {
           const want = Math.min(handDiscard.n, handDiscard.legalHandIds.length);

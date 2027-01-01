@@ -15,7 +15,7 @@ describe("Política de Privacidade", () => {
 
   it("identifica o controlador, o canal do titular e onde os dados ficam", () => {
     expect(fragment).toContain("Willen Leolatto");
-    expect(fragment).toContain("admin@anaheimhub.com");
+    expect(fragment).toContain("anaheimhub.lab@gmail.com");
     expect(fragment).toContain("São Paulo, Brasil");
     expect(fragment).toContain("Cloudflare");
   });

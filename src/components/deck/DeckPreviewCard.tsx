@@ -254,7 +254,7 @@ export function DeckPreviewCard({ deck, isOwner }: DeckPreviewCardProps) {
                             style={{ height: `${Math.max(pct, val > 0 ? 15 : 0)}%` }}
                           />
                         </div>
-                        <span className="text-[0.6rem] font-mono text-slate-500 leading-none">{cost}</span>
+                        <span className="text-[0.6875rem] font-mono text-slate-400 leading-none light:text-slate-600">{cost}</span>
                       </div>
                     );
                   })}

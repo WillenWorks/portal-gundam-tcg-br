@@ -15,6 +15,45 @@ _Nada ainda._
 
 ---
 
+## [2.5.0] — 2026-12-31
+
+**GD07: mais 22 cartas jogáveis.** Todas as cartas da Blazing Fist reveladas por completo até 31/12 já estão no simulador (74).
+
+### Simulador
+- **Cartas novas**: Gundam Ground Type, Ahead, GN-X III (A-Laws), Apsaras II, AGE-3 Fortress, AGE-FX, AGE-3 Orbital, Seravee, 00 Gundam, Seraphim, Cherudim, Ghirarga, Gundam Rose, AGE-2 Dark Hound, Burning Gundam (GD07-081), Jesta, Aina Sakhalin, Setsuna F. Seiei, Lockon Stratos (Lyle), Captain Ash, Nigel Garrett e Ptolemaios 2.
+- **<Breach> não é dano de batalha.** Cartas que dizem "destroys an enemy shield area card with battle damage" (ST10-001, Strike Freedom, GD05-006, GD05-034, GD03-049, GD06-002, GD06-073 e GD06-089) não ativam mais quando quem destruiu o escudo foi o <Breach>. As que dizem só "with damage" seguem ativando.
+- Ao olhar o topo do deck, a tela dizia "revele 1 Unidade (Zeon)/(Neo Zeon)" para qualquer carta. Agora a instrução vale para a carta em jogo, e dá para escolher duas quando o texto permite.
+
+---
+
+## [2.4.7] — 2026-12-31
+
+**Revisão geral**: partida que travava, cartas da GD07 conferidas uma a uma e segurança em dia.
+
+### Simulador
+- **A partida não trava mais no fim do turno.** Quando um efeito de "no fim do seu turno" gerava outro efeito com escolha (parear um Piloto que tem 【When Linked】, por exemplo), o jogo parava e ninguém conseguia agir.
+- **GD07 conferida com as cartas oficiais**: oito cartas vermelhas e duas brancas estavam como roxas; Apsaras I agora faz Link com a Aina Sakhalin; Mandala-Enjin Gokurakuojo e Marie's Memories podem ser jogadas como Piloto.
+- **Kio Asuno (GD07-096)** funciona: AP+1 a cada 4 do seu Lv.
+- **Moebius (GD02-011)**: o alvo é a carta que a Unit está batalhando (a Base ou o primeiro escudo), não qualquer escudo.
+
+### Portal
+- **Cartas de spoiler aparecem inteiras** na home, no catálogo e na página da carta. Antes saía o banner de divulgação cortado.
+- Cor, bônus de Piloto e textos das cartas reveladas de GD07 corrigidos, e os artigos delas acompanham.
+- Páginas de coleção: a mais nova vem primeiro, com tipo e descrição de verdade.
+- Cor da carta em português, e a página do Comando mostra o Piloto que ele também é.
+- Zero Terminal: a resposta da IA voltou a aparecer.
+- Contato do site: anaheimhub.lab@gmail.com.
+
+### Interno
+- Dependências sem vulnerabilidade conhecida. Era o que deixava o CI vermelho, inclusive no PR automático do meta.
+- A captura de dados troca de máquina também quando a etapa que lê o site não consegue conectar.
+- Erros internos não vão mais para o visitante e passam a chegar ao Sentry.
+- Análise do Zero System só para quem está na partida; limite de perguntas por minuto no chat.
+- Spoilers: a cor é lida da moldura da carta, não pela IA.
+- Teste do motor com decks aleatórios de todas as coleções no CI e uma rodada longa por semana.
+
+---
+
 ## [2.4.6] — 2026-12-23
 
 ### Interno
