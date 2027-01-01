@@ -39,10 +39,12 @@ describe("séries do Instagram", () => {
   it("nome do deck do simulador", () => {
     expect(deckKeyLabel("preset:zeon-aggro")).toBe("Zeon Aggro");
     expect(deckKeyLabel("Custom-A")).toBe("Lista própria");
+    expect(deckKeyLabel("Lista própria")).toBe("Lista própria");
+    expect(deckKeyLabel("Char's Zaku Ⅱ (green/purple) [GD04-017]")).toBe("Char's Zaku Ⅱ (green/purple) [GD04-017]");
   });
 
   it("Relatório de Teste: sem partidas suficientes não sai (a agenda usa o reserva)", async () => {
-    const stats = { totalMatches: 5, firstPlayerWinrate: 0.5, avgTurns: 7, winReasons: {}, deckPerformance: [], matchups: [] };
+    const stats = { totalMatches: 5, firstPlayerWinrate: 0.5, firstPlayerMatches: 5, avgTurns: 7, winReasons: {}, deckPerformance: [], matchups: [] };
     await expect(draftTestReport({} as never, noAi, { stats, cards: { totalAnalyzedMatches: 0, cards: [] } })).rejects.toBeInstanceOf(NoMaterialError);
   });
 
@@ -50,12 +52,13 @@ describe("séries do Instagram", () => {
     const stats = {
       totalMatches: 120,
       firstPlayerWinrate: 0.55,
+      firstPlayerMatches: 110,
       avgTurns: 8.2,
       winReasons: {},
       deckPerformance: [
         { deckKey: "preset:zeon-aggro", matches: 40, wins: 26, winrate: 0.65 },
         { deckKey: "preset:wing", matches: 4, wins: 4, winrate: 1 },
-        { deckKey: "Custom-A", matches: 50, wins: 30, winrate: 0.6 },
+        { deckKey: "Lista própria", matches: 50, wins: 30, winrate: 0.6 },
       ],
       matchups: [],
     };
@@ -68,6 +71,11 @@ describe("séries do Instagram", () => {
     expect(draft.slides.join("")).not.toContain("GD01-002");
     const meta = draft.metadata as { facts: string[]; sources: Array<{ url: string }> };
     expect(meta.facts.join("\n")).toContain("120");
+    expect(meta.facts.join("\n")).toContain("Vitória de quem começa: 55%");
+    expect(draft.slides.join("")).not.toContain("Lista própria");
+    // com poucas partidas em que se sabe quem começou, o número não sai
+    const semMoeda = await draftTestReport({} as never, noAi, { stats: { ...stats, firstPlayerWinrate: null, firstPlayerMatches: 0 }, cards, now: new Date("2026-12-05T15:00:00Z") });
+    expect(`${semMoeda.slides.join("")}${semMoeda.content.fullCaption}${(semMoeda.metadata as { facts: string[] }).facts.join("")}`).not.toMatch(/quem começa|null|NaN/i);
     expect(meta.sources.map((s) => s.url)).toContain("/cards/gd01-001");
     expect(draft.content.fullCaption).toMatch(/simulador/i);
   });

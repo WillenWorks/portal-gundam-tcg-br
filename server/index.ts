@@ -92,7 +92,6 @@ import {
 import { viewStateFor } from "../src/modules/simulator/engine/viewState.ts";
 import { buildBattleLog } from "../src/modules/simulator/ui/battleLog.ts";
 import { removeBugReportFromDisk, saveBugReportToDisk } from "./services/bugReportDiskService.ts";
-import { hydrateMatch } from "../src/modules/simulator/server/hydrateMatch.ts";
 import {
   createTrainingMatch,
   resolveZeroCounter,
@@ -160,6 +159,8 @@ import { registerArticleAdminRoutes } from "./routes/articleAdminRoutes.ts";
 import { attachSocialSocket } from "./socialSocket.ts";
 import { createMailer, registerAuthEmailRoutes, sendVerificationEmail, validatePasswordRequirements } from "./authEmailService.ts";
 import { recaptchaVerifier } from "./recaptchaService.ts";
+import { matchRowCreate, matchRowUpdate, storedMatchFromRow } from "./simulatorMatchRow.ts";
+import { deckArchetypeName } from "../src/modules/simulator/meta/deckArchetype.ts";
 import { applyRankedResult, OPEN_SEASON, PROVISIONAL_GAMES, rankedMatchSummary, seasonStartRating } from "./rankedRating.ts";
 import { captureServerError, initServerErrorMonitoring } from "./errorMonitoring.ts";
 import { createAuth, type AuthPayload, type RequestWithUser } from "./auth.ts";
@@ -187,19 +188,6 @@ const prisma = new PrismaClient().$extends(
 // deixa a partida sobreviver a restart/deploy/idle do Render.
 setMatchPersistence({
   async upsert(m: StoredMatch) {
-    const data = {
-      state: m.state as unknown as Prisma.InputJsonValue,
-      seats: m.seats as unknown as Prisma.InputJsonValue,
-      deckKeys: m.deckKeys as unknown as Prisma.InputJsonValue,
-      version: m.version,
-      phase: m.state.phase,
-      turnDeadlineAt: m.turnDeadlineAt != null ? BigInt(m.turnDeadlineAt) : null,
-      lastSeenAt: m.lastSeenAt as unknown as Prisma.InputJsonValue,
-      gameOver: m.state.gameOver ? (m.state.gameOver as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
-      // "partida acabou" é o status, não o `gameOver` do jogo: numa Bo3 o jogo 1 termina mas a série segue
-      // (SIDEBOARDING) — com `finishedAt` a limpeza apagaria a série no meio (server/simulatorMatchCleanup.ts)
-      finishedAt: (m.matchStatus ?? (m.state.gameOver ? "FINISHED" : null)) === "FINISHED" ? new Date() : null,
-    } as unknown as Prisma.SimulatorMatchUpdateManyMutationInput;
     // `persist()` no matchStore é fire-and-forget — dois writes rápidos podem
     // resolver fora de ordem no Postgres. O guard `version <= m.version` garante
     // que uma escrita mais antiga (version menor) nunca sobrescreva uma mais
@@ -207,11 +195,11 @@ setMatchPersistence({
     // a version — esses reescrevem a mesma version de propósito.
     const updated = await prisma.simulatorMatch.updateMany({
       where: { id: m.id, version: { lte: m.version } },
-      data,
+      data: matchRowUpdate(m),
     });
     if (updated.count === 0) {
       await prisma.simulatorMatch
-        .create({ data: { id: m.id, ...data } as unknown as Prisma.SimulatorMatchCreateInput })
+        .create({ data: matchRowCreate(m) })
         .catch((e) => {
           // P2002 = a linha já existe com version MAIOR (write fora de ordem) — ignora
           if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2002") throw e;
@@ -221,18 +209,7 @@ setMatchPersistence({
   async load(id: string): Promise<StoredMatch | null> {
     const row = await prisma.simulatorMatch.findUnique({ where: { id } });
     if (!row) return null;
-    return {
-      id: row.id,
-      // valida o blob antes de devolver pro motor (docs/44 Fase 3 §5.1) — um
-      // `state` corrompido/adulterado vira erro aqui e `loadMatch` trata como
-      // "partida não encontrada" em vez de explodir dentro do `applyPlayerAction`.
-      state: hydrateMatch(row.state),
-      seats: row.seats as StoredMatch["seats"],
-      deckKeys: row.deckKeys as StoredMatch["deckKeys"],
-      version: row.version,
-      turnDeadlineAt: row.turnDeadlineAt != null ? Number(row.turnDeadlineAt) : null,
-      lastSeenAt: row.lastSeenAt as StoredMatch["lastSeenAt"],
-    };
+    return storedMatchFromRow(row);
   },
   async remove(id: string) {
     await prisma.simulatorMatch.delete({ where: { id } }).catch(() => {});
@@ -404,6 +381,10 @@ setMatchLogSink((log) => {
         deckB: log.deckB ? (log.deckB as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
         playerAId: log.playerAId ?? null,
         playerBId: log.playerBId ?? null,
+        firstPlayer: log.firstPlayer ?? null,
+        archetypeA: deckArchetypeName(log.deckA),
+        archetypeB: deckArchetypeName(log.deckB),
+        cardsPlayed: log.cardsPlayed as unknown as Prisma.InputJsonValue,
         // `winner: null` = sem vencedor (ex. GAME_OVER por trigger_loop_guard); coluna é NOT NULL.
         winner: log.winner ?? "draw",
         winReason: log.winReason,

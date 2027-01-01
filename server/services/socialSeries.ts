@@ -445,9 +445,12 @@ export const TEST_REPORT_MIN_MATCHES = 30;
 export const TEST_REPORT_MIN_DECK_MATCHES = 10;
 export const TEST_REPORT_MIN_CARD_PLAYS = 15;
 
+const isCustomDeck = (key: string) => /^custom/i.test(key) || key === "Lista própria";
+
 /** "preset:zeon-aggro" / "Custom-A" → "Zeon Aggro" / "Lista própria". */
 export function deckKeyLabel(key: string): string {
-  if (/^custom/i.test(key)) return "Lista própria";
+  if (isCustomDeck(key)) return "Lista própria";
+  if (/\s/.test(key)) return key; // nome de arquétipo já vem pronto
   const clean = key.replace(/^[a-z]+:/i, "").replace(/[-_]+/g, " ").trim();
   return clean.replace(/\b\w/g, (c) => c.toUpperCase()) || key;
 }
@@ -467,21 +470,24 @@ export async function draftTestReport(
   const cards = deps.cards ?? (await sim.computeSimulatorCardStats(prisma, 1000));
   const { getCardDefByCode } = await import("../../src/modules/simulator/content/allCardDefs.ts");
   const nameOf = deps.cardName ?? ((code: string) => getCardDefByCode(code)?.nameEn || code);
-  const decks = stats.deckPerformance.filter((d) => d.matches >= TEST_REPORT_MIN_DECK_MATCHES && !/^custom/i.test(d.deckKey)).sort((a, b) => b.winrate - a.winrate).slice(0, 6);
+  const decks = stats.deckPerformance.filter((d) => d.matches >= TEST_REPORT_MIN_DECK_MATCHES && !isCustomDeck(d.deckKey)).sort((a, b) => b.winrate - a.winrate).slice(0, 6);
   const topCards = cards.cards.filter((c) => c.timesPlayed >= TEST_REPORT_MIN_CARD_PLAYS).sort((a, b) => b.playWinrate - a.playWinrate).slice(0, 6);
+  // com poucas partidas em que se sabe quem começou, o número não diz nada: fica de fora
+  const first = stats.firstPlayerWinrate !== null && stats.firstPlayerMatches >= TEST_REPORT_MIN_MATCHES ? pct(stats.firstPlayerWinrate) : null;
   const facts = [
     `Partidas no simulador (últimos 7 dias, 3+ turnos): ${stats.totalMatches}`,
-    `Vitória de quem começa: ${pct(stats.firstPlayerWinrate)}; turnos por partida (média): ${stats.avgTurns}`,
+    first ? `Vitória de quem começa: ${first}` : "",
+    `Turnos por partida (média): ${stats.avgTurns}`,
     ...decks.map((d) => `Deck ${deckKeyLabel(d.deckKey)}: ${pct(d.winrate)} de vitória em ${d.matches} partidas`),
     ...topCards.map((c) => `Carta ${nameOf(c.cardCode)} (${c.cardCode}): ${pct(c.playWinrate)} de vitória quando jogada, ${c.timesPlayed} vezes`),
-  ];
+  ].filter(Boolean);
   const sources: Source[] = [{ label: "Simulador", url: "/simulador" }, ...topCards.map((c) => ({ label: `${nameOf(c.cardCode)} (${c.cardCode})`, url: cardPath({ code: c.cardCode }) }))];
   const title = "Relatório de Teste · Zero System";
   const fallback = template(
     title,
     [
       `🧪 ZERO SYSTEM: ${stats.totalMatches} partidas no simulador nesta semana`,
-      `Quem começa venceu ${pct(stats.firstPlayerWinrate)} das vezes; as partidas duraram ${stats.avgTurns} turnos em média.`,
+      `${first ? `Quem começa venceu ${first} das vezes; as` : "As"} partidas duraram ${stats.avgTurns} turnos em média.`,
       decks.length ? `Melhores decks da semana:\n${decks.slice(0, 3).map((d) => `• ${deckKeyLabel(d.deckKey)}: ${pct(d.winrate)} (${d.matches} partidas)`).join("\n")}` : "",
       "São partidas do nosso simulador (jogadores e bots), não de torneio. Teste o seu deck em anaheimhub.com/simulador",
     ],
@@ -503,7 +509,7 @@ export async function draftTestReport(
       command: "zero --relatorio --dias 7",
       kpis: [
         { value: String(stats.totalMatches), label: "partidas" },
-        { value: pct(stats.firstPlayerWinrate), label: "vitória de quem começa" },
+        ...(first ? [{ value: first, label: "vitória de quem começa" }] : []),
         { value: String(stats.avgTurns), label: "turnos (média)" },
       ],
       warn: "partidas do simulador (jogadores e bots), não de torneio",

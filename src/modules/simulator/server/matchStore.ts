@@ -151,6 +151,8 @@ export interface MatchRecord {
   actionHistory: PlayerAction[];
   /** Modo da partida: casual (default), ranked ou training. */
   mode: "casual" | "ranked" | "training";
+  /** quem começou o jogo atual (o assento A é só o 1º da fila; a moeda decide quem joga primeiro) */
+  firstPlayer?: PlayerId;
   /** Formato da partida: Bo1 (default) ou Bo3 competitivo com Sideboard */
   format: MatchFormat;
   /** Status do ciclo de vida da partida */
@@ -216,6 +218,10 @@ export interface MatchLogDraft {
   deckB?: DeckList;
   playerAId?: string;
   playerBId?: string;
+  /** quem começou; ausente = partida re-hidratada de antes deste campo */
+  firstPlayer?: PlayerId;
+  /** códigos das cartas que cada lado jogou (Unit, Piloto, Base ou Command), sem repetir */
+  cardsPlayed: Record<PlayerId, string[]>;
   winner: string | null;
   winReason: string;
   turns: number;
@@ -399,8 +405,10 @@ export interface StoredMatch {
   version: number;
   turnDeadlineAt: number | null;
   lastSeenAt: MatchRecord["lastSeenAt"];
+  createdAt?: number;
   actionHistory?: PlayerAction[];
   mode?: "casual" | "ranked" | "training";
+  firstPlayer?: PlayerId;
   format?: MatchFormat;
   matchStatus?: MatchStatus;
   bo3Score?: { A: number; B: number };
@@ -436,8 +444,10 @@ function toStored(match: MatchRecord): StoredMatch {
     version: match.version,
     turnDeadlineAt: match.turnDeadlineAt,
     lastSeenAt: match.lastSeenAt,
+    createdAt: match.createdAt,
     actionHistory: match.actionHistory,
     mode: match.mode,
+    firstPlayer: match.firstPlayer,
     format: match.format,
     matchStatus: match.matchStatus,
     bo3Score: match.bo3Score,
@@ -487,13 +497,14 @@ export async function loadMatch(matchId: string): Promise<MatchRecord | undefine
     state: stored.state,
     seats: stored.seats,
     deckKeys: stored.deckKeys,
-    createdAt: now,
+    createdAt: stored.createdAt ?? now,
     updatedAt: now,
     version: stored.version,
     turnDeadlineAt: null,
     lastSeenAt: stored.lastSeenAt,
     actionHistory: stored.actionHistory ?? [],
     mode: stored.mode ?? "casual",
+    firstPlayer: stored.firstPlayer,
     format: stored.format ?? "bo1",
     matchStatus: stored.matchStatus ?? (stored.state.gameOver ? "FINISHED" : (stored.seats.A && stored.seats.B ? "PLAYING" : "WAITING_PLAYERS")),
     bo3Score: stored.bo3Score ?? { A: 0, B: 0 },
@@ -567,6 +578,7 @@ export function createMatch(opts: CreateMatchOptions): MatchRecord {
     lastSeenAt: {},
     actionHistory: [],
     mode: opts.mode ?? "casual",
+    firstPlayer,
     format,
     matchStatus: "WAITING_PLAYERS",
     bo3Score: { A: 0, B: 0 },
@@ -1523,6 +1535,7 @@ export function startNextBo3Game(match: MatchRecord, chooserFirstPlayer?: Player
     : createGame(deckA, deckB, { seed, firstPlayer, interactiveMulligan: true, validateDeckSize });
 
   match.state = newState;
+  match.firstPlayer = firstPlayer;
   // jogo novo do Bo3: a abertura toca de novo nas duas telas
   match.sceneOpeningCounted = false;
   match.currentGameIndex = (match.currentGameIndex ?? 1) + 1;
@@ -1552,6 +1565,24 @@ export function subscribeAllMatches(listener: GlobalMatchListener): () => void {
 
 /** IDs de partida cujo fim de jogo já foi registrado no log — evita repetir a cada `notify`. */
 const gameOverLogged = new Set<string>();
+
+/** Códigos das cartas jogadas por cada lado, tirados do log do motor (a jogada só guarda o id da peça, que muda a cada partida). */
+export function cardsPlayedIn(state: GameState): Record<PlayerId, string[]> {
+  const codeById = new Map<string, string>();
+  for (const p of PLAYER_IDS) {
+    const pl = state.players[p];
+    for (const zone of [pl.deck, pl.hand, pl.shields, pl.battleArea, pl.baseSection, pl.trash, pl.exile]) {
+      for (const card of zone) codeById.set(card.instanceId, card.def.code);
+    }
+  }
+  const played: Record<PlayerId, Set<string>> = { A: new Set(), B: new Set() };
+  for (const event of state.eventLog) {
+    if (event.type !== "CARD_PLAYED") continue;
+    const code = codeById.get(event.instanceId);
+    if (code) played[event.player].add(code);
+  }
+  return { A: [...played.A], B: [...played.B] };
+}
 
 /**
  * "Toma nota" do vencedor/perdedor e do motivo (pedido do Willen) — um
@@ -1585,6 +1616,8 @@ function logGameOverOnce(match: MatchRecord): void {
       deckB: match.deckLists?.B,
       playerAId: match.seats.A?.userId,
       playerBId: match.seats.B?.userId,
+      firstPlayer: match.firstPlayer,
+      cardsPlayed: cardsPlayedIn(match.state),
       winner: over.winner ?? "DRAW",
       winReason: over.reason,
       turns: match.state.turnNumber,

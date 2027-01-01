@@ -601,6 +601,7 @@ export function archetypesIndexBody(rows: ArchetypeRowContent[], sample: { tourn
 export type ArchetypeContent = {
   name: string;
   colors: string[];
+  otherNames?: string[];
   lists: number;
   share: number;
   wins: number;
@@ -617,7 +618,7 @@ export function archetypeBody(a: ArchetypeContent): string {
   const period = a.sample.from && a.sample.to ? ` entre ${a.sample.from} e ${a.sample.to}` : "";
   return pageShell({
     title: `${a.name} — arquétipo de Gundam Card Game`,
-    lead: `${a.name} (${colorsPt(a.colors) || "sem cor definida"}) apareceu em ${a.lists} listas de ${a.sample.tournaments} torneios${period}: ${pct(a.share)} do metagame, ${a.wins} ${a.wins === 1 ? "título" : "títulos"} e ${pct(a.top8Share)} das listas no top 8.${core.length ? ` Base do deck: ${core.join(", ")}.` : ""}`,
+    lead: `${a.name} (${colorsPt(a.colors) || "sem cor definida"}) apareceu em ${a.lists} listas de ${a.sample.tournaments} torneios${period}: ${pct(a.share)} do metagame, ${a.wins} ${a.wins === 1 ? "título" : "títulos"} e ${pct(a.top8Share)} das listas no top 8.${a.otherNames?.length ? ` Também aparece nos torneios como ${a.otherNames.join(", ")}.` : ""}${core.length ? ` Base do deck: ${core.join(", ")}.` : ""}`,
     crumbs: [{ name: "Arquétipos", path: "/arquetipos" }],
     sections: [
       section(

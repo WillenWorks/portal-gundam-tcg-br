@@ -1,6 +1,8 @@
 import { HostedEventMatchResult, HostedEventStatus, type PrismaClient } from "@prisma/client";
 import { NON_STATS_CARD_TYPES } from "../src/lib/deck-legality.ts";
 import { normalizeDeckColors } from "../src/lib/gundam-catalog.ts";
+import type { GameColor } from "../src/lib/veda/types.ts";
+import { archetypeLabelName, archetypeRef } from "./vedaCore.ts";
 import type { MetagameProvenance, TournamentProvenanceItem } from "./metagameTrendsService.ts";
 
 export interface PowerRankingSignatureCard {
@@ -108,6 +110,46 @@ function resolveArchetypeColors(
   return normalizeDeckColors(chosen);
 }
 
+type NamedRow = { archetype: string | null; deckSnapshot: { items: Array<{ quantity: number; card: { color: string | null } }> } | null };
+
+/**
+ * Nome de cada deck nas estatísticas: o mesmo do Veda (um só por deck, seja qual for a fonte) e nunca o mesmo nome para
+ * decks de cores diferentes — a Egman não põe as cores no nome, e "Strike Freedom Gundam" somava azul/branco com azul/vermelho.
+ * Nome repetido: o mais jogado fica com ele puro e os outros levam as cores.
+ */
+function archetypeNames<T extends NamedRow>(rows: readonly T[]): { of: (row: T) => string | undefined; colors: (name: string) => string[] } {
+  const refs = new Map<T, { slug: string; name: string; colors: string[] }>();
+  const count = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.archetype?.trim()) continue;
+    const weights = new Map<string, number>();
+    for (const item of row.deckSnapshot?.items ?? []) {
+      const color = item.card?.color;
+      if (color && color !== "-") weights.set(color, (weights.get(color) ?? 0) + (item.quantity || 1));
+    }
+    const ref = archetypeRef(row.archetype, resolveArchetypeColors(row.archetype, weights) as GameColor[])!;
+    refs.set(row, ref);
+    count.set(ref.slug, (count.get(ref.slug) ?? 0) + 1);
+  }
+  const bySlug = new Map([...refs.values()].map((ref) => [ref.slug, ref]));
+  const display = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const ref of [...bySlug.values()].sort((a, b) => count.get(b.slug)! - count.get(a.slug)! || a.slug.localeCompare(b.slug))) {
+    // sem cor conhecida (rótulo sem cores e sem lista) não dá para separar: soma com o mais jogado do mesmo nome
+    const name = taken.has(ref.name) && ref.colors.length ? `${ref.name} (${ref.colors.join(" / ")})` : ref.name;
+    taken.add(ref.name);
+    display.set(ref.slug, name);
+  }
+  const colors = new Map([...bySlug.values()].filter((ref) => ref.colors.length).map((ref) => [display.get(ref.slug)!, ref.colors]));
+  return {
+    of: (row) => {
+      const ref = refs.get(row);
+      return ref && display.get(ref.slug);
+    },
+    colors: (name) => colors.get(name) ?? [],
+  };
+}
+
 /** Escolhe a carta-assinatura de uma decklist congelada: prioriza unidade LR/Rare de
  *  maior custo e estampa regular oficial. */
 function pickSignatureCard(items: NonNullable<ArchetypeEntryRow["deckSnapshot"]>["items"]): PowerRankingSignatureCard | null {
@@ -202,8 +244,9 @@ export async function getPowerRankingsWithProvenance(
   if (!scoped.length) return { rankings: [], provenance: emptyProvenance };
 
   const byArchetype = new Map<string, ArchetypeEntryRow[]>();
+  const names = archetypeNames(scoped);
   for (const row of scoped) {
-    const key = (row.archetype || "").trim();
+    const key = names.of(row);
     if (!key) continue;
     const list = byArchetype.get(key) || [];
     list.push(row);
@@ -241,13 +284,7 @@ export async function getPowerRankingsWithProvenance(
     const adjustedWinRate = (wins + 1) / (recordedMatches + 2);
 
     const relevantItems = bestEntryForSignature?.deckSnapshot?.items.filter((item) => !NON_STATS_CARD_TYPES.includes(item.card.cardType as any)) || [];
-    const colorWeights = new Map<string, number>();
-    for (const item of relevantItems) {
-      if (item.card.color && item.card.color !== "-") {
-        colorWeights.set(item.card.color, (colorWeights.get(item.card.color) ?? 0) + (item.quantity || 1));
-      }
-    }
-    const colors = resolveArchetypeColors(archetype, colorWeights);
+    const colors = names.colors(archetype);
     const signatureCard = relevantItems.length ? pickSignatureCard(relevantItems) : null;
 
     const tournamentPlacements: PowerRankingTournamentPlacement[] = entries
@@ -577,6 +614,7 @@ export async function getWeeklyTrends(
   const sortedWeeks = Array.from(weekBuckets.values()).sort((a, b) => a.start.getTime() - b.start.getTime());
 
   const globalArchetypeCounts = new Map<string, number>();
+  const names = archetypeNames(rows);
 
   const weekPoints: WeeklyTrendPoint[] = sortedWeeks.map((bucket) => {
     const totalLists = bucket.entries.length;
@@ -587,7 +625,6 @@ export async function getWeeklyTrends(
 
     const archMap = new Map<string, {
       name: string;
-      colorWeights: Map<string, number>;
       lists: number;
       wins: number;
       losses: number;
@@ -595,14 +632,13 @@ export async function getWeeklyTrends(
     }>();
 
     for (const entry of bucket.entries) {
-      const archName = (entry.archetype || "Desconhecido").trim();
+      const archName = names.of(entry) ?? "Desconhecido";
       globalArchetypeCounts.set(archName, (globalArchetypeCounts.get(archName) || 0) + 1);
 
       let archItem = archMap.get(archName);
       if (!archItem) {
         archItem = {
           name: archName,
-          colorWeights: new Map(),
           lists: 0,
           wins: 0,
           losses: 0,
@@ -615,13 +651,6 @@ export async function getWeeklyTrends(
       archItem.wins += entry.wins ?? 0;
       archItem.losses += entry.losses ?? 0;
       archItem.draws += entry.draws ?? 0;
-
-      for (const item of entry.deckSnapshot?.items || []) {
-        const c = item.card?.color;
-        if (c && c !== "-") {
-          archItem.colorWeights.set(c, (archItem.colorWeights.get(c) ?? 0) + ((item as any).quantity || 1));
-        }
-      }
     }
 
     const archetypes: WeeklyArchetypeTrend[] = Array.from(archMap.values())
@@ -630,7 +659,7 @@ export async function getWeeklyTrends(
         const winRate = matches > 0 ? Number(((a.wins + 1) / (matches + 2)).toFixed(4)) : null;
         return {
           name: a.name,
-          colors: resolveArchetypeColors(a.name, a.colorWeights),
+          colors: names.colors(a.name),
           lists: a.lists,
           share: totalLists > 0 ? Number((a.lists / totalLists).toFixed(4)) : 0,
           winRate,
@@ -742,8 +771,8 @@ export async function getMatchupMatrix(
   };
 
   for (const match of usable) {
-    const archA = match.participantA.archetype!.trim();
-    const archB = match.participantB!.archetype!.trim();
+    const archA = archetypeLabelName(match.participantA.archetype)!;
+    const archB = archetypeLabelName(match.participantB!.archetype)!;
     archetypeSet.add(archA);
     archetypeSet.add(archB);
 

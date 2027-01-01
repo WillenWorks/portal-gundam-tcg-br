@@ -1,5 +1,4 @@
 import type { PrismaClient } from "@prisma/client";
-import type { PlayerAction } from "../engine/actions";
 
 /**
  * Interface permissiva/defensiva para clientes Prisma com acesso a simulatorMatchLog,
@@ -15,10 +14,14 @@ export type PrismaWithSimulatorLogs = (PrismaClient & {
 
 export interface SimulatorMetaStats {
   totalMatches: number;
-  firstPlayerWinrate: number;
+  /** vitórias de quem jogou primeiro; `null` se nenhuma partida do recorte tem essa informação */
+  firstPlayerWinrate: number | null;
+  /** partidas que entraram em `firstPlayerWinrate` (com vencedor e com quem começou gravado) */
+  firstPlayerMatches: number;
   avgTurns: number;
   winReasons: Record<string, number>;
   deckPerformance: Array<{
+    /** arquétipo do meta, deck pronto do site ou `CUSTOM_DECK` — nunca o nome ou o id do deck de alguém */
     deckKey: string;
     matches: number;
     wins: number;
@@ -53,6 +56,17 @@ export interface MetaStatsFilter {
   since?: Date;
 }
 
+/** decks que não parecem com nenhum arquétipo de torneio entram todos aqui */
+export const CUSTOM_DECK = "Lista própria";
+/** chave dos decks prontos do site (ST01, GD01-NEWTYPE, META-GD02-QUBELEY, TEST-SHUFFLE-ALLIANCE) */
+const PRESET_KEY = /^(?:(?:ST|GD|EB)\d{2}(?:-[A-Z0-9]+)*|(?:META|TEST)(?:-[A-Z0-9]+)+)$/;
+
+/** rótulo público do deck: o nome que o jogador deu e o id do deck salvo não saem daqui */
+export function deckStatKey(archetype: string | null | undefined, deckKey: string | null | undefined): string {
+  if (archetype) return archetype;
+  return deckKey && PRESET_KEY.test(deckKey) ? deckKey : CUSTOM_DECK;
+}
+
 /**
  * Computa estatísticas agregadas de metagame a partir de SimulatorMatchLog.
  */
@@ -82,6 +96,9 @@ export async function computeSimulatorMetaStats(
       id: true,
       deckKeyA: true,
       deckKeyB: true,
+      archetypeA: true,
+      archetypeB: true,
+      firstPlayer: true,
       winner: true,
       winReason: true,
       turns: true,
@@ -94,7 +111,8 @@ export async function computeSimulatorMetaStats(
   if (logs.length === 0) {
     return {
       totalMatches: 0,
-      firstPlayerWinrate: 0,
+      firstPlayerWinrate: null,
+      firstPlayerMatches: 0,
       avgTurns: 0,
       winReasons: {},
       deckPerformance: [],
@@ -103,6 +121,7 @@ export async function computeSimulatorMetaStats(
   }
 
   let firstPlayerWins = 0;
+  let firstPlayerMatches = 0;
   let turnsSum = 0;
   const winReasons: Record<string, number> = {};
   const deckWins: Record<string, { matches: number; wins: number }> = {};
@@ -112,12 +131,14 @@ export async function computeSimulatorMetaStats(
     turnsSum += log.turns;
     winReasons[log.winReason] = (winReasons[log.winReason] ?? 0) + 1;
 
-    if (log.winner === "A") {
-      firstPlayerWins += 1;
+    // o assento A é só quem entrou primeiro na fila; quem começa sai na moeda
+    if (log.firstPlayer && (log.winner === "A" || log.winner === "B")) {
+      firstPlayerMatches += 1;
+      if (log.winner === log.firstPlayer) firstPlayerWins += 1;
     }
 
-    const keyA = log.deckKeyA || "Custom-A";
-    const keyB = log.deckKeyB || "Custom-B";
+    const keyA = deckStatKey(log.archetypeA, log.deckKeyA);
+    const keyB = deckStatKey(log.archetypeB, log.deckKeyB);
 
     // Estatísticas por deck
     if (!deckWins[keyA]) deckWins[keyA] = { matches: 0, wins: 0 };
@@ -161,7 +182,8 @@ export async function computeSimulatorMetaStats(
 
   return {
     totalMatches: logs.length,
-    firstPlayerWinrate: Number((firstPlayerWins / logs.length).toFixed(3)),
+    firstPlayerWinrate: firstPlayerMatches > 0 ? Number((firstPlayerWins / firstPlayerMatches).toFixed(3)) : null,
+    firstPlayerMatches,
     avgTurns: Number((turnsSum / logs.length).toFixed(1)),
     winReasons,
     deckPerformance: deckPerformance.sort((a, b) => b.matches - a.matches),
@@ -183,7 +205,7 @@ export async function computeSimulatorCardStats(
     select: {
       id: true,
       winner: true,
-      actions: true,
+      cardsPlayed: true,
     },
     orderBy: { createdAt: "desc" },
     take: limitMatches,
@@ -191,39 +213,17 @@ export async function computeSimulatorCardStats(
 
   const cardStatsMap = new Map<string, { timesPlayed: number; wins: number; losses: number }>();
 
+  let analyzed = 0;
   for (const log of logs) {
-    const rawActions = log.actions;
-    if (!Array.isArray(rawActions)) continue;
-
-    // Rastreia cartas únicas jogadas por cada jogador nesta partida
-    const playedByPlayer: Record<"A" | "B", Set<string>> = { A: new Set(), B: new Set() };
-
-    for (const action of rawActions as PlayerAction[]) {
-      if (!action || typeof action !== "object") continue;
-      // Extrai código ou id de carta jogada (deploy / command)
-      let cardCode: string | undefined;
-      let playerSeat: "A" | "B" | undefined;
-
-      if (action.kind === "deployCard") {
-        // cardInstanceId costuma ser "A-X" ou def.code
-        cardCode = action.cardInstanceId;
-      }
-
-      if (cardCode) {
-        // Se puder inferir o seat:
-        if (cardCode.startsWith("A-")) playerSeat = "A";
-        else if (cardCode.startsWith("B-")) playerSeat = "B";
-
-        if (playerSeat) {
-          playedByPlayer[playerSeat].add(cardCode);
-        }
-      }
-    }
+    // códigos gravados no fim da partida (`cardsPlayedIn`); partida de antes disso só tem o id da peça, que não diz a carta
+    const played = log.cardsPlayed as Partial<Record<"A" | "B", string[]>> | null | undefined;
+    if (!played || (log.winner !== "A" && log.winner !== "B")) continue;
+    analyzed += 1;
 
     // Consolida vitórias/derrotas
     for (const seat of ["A", "B"] as const) {
       const isWinner = log.winner === seat;
-      for (const card of playedByPlayer[seat]) {
+      for (const card of new Set(played[seat] ?? [])) {
         let entry = cardStatsMap.get(card);
         if (!entry) {
           entry = { timesPlayed: 0, wins: 0, losses: 0 };
@@ -247,7 +247,7 @@ export async function computeSimulatorCardStats(
     .sort((a, b) => b.timesPlayed - a.timesPlayed);
 
   return {
-    totalAnalyzedMatches: logs.length,
+    totalAnalyzedMatches: analyzed,
     cards,
   };
 }
