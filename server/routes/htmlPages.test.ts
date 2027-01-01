@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createIndexHtmlReader, homeHeroPreload, registerHtmlPages, tournamentEventJsonLd } from "./htmlPages.ts";
+import { HTML_PAGE_ROUTE, WARM_STATIC_PATHS, createHtmlDetailLoaders, createIndexHtmlReader, homeHeroPreload, registerHtmlPages, tournamentEventJsonLd } from "./htmlPages.ts";
 import { HOME_HERO_SIZES, articleImageSources } from "../../src/lib/articleImageSources.ts";
 import type { DetailLoaders } from "../htmlMeta.ts";
 
@@ -32,6 +32,15 @@ describe("createIndexHtmlReader", () => {
     fs.writeFileSync(file, "v2");
     fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
     expect(read()).toBe("v2");
+  });
+});
+
+describe("série que tinha o nome repetido", () => {
+  const loaders = (found: unknown) => createHtmlDetailLoaders({ taxonomyEntry: { findFirst: async () => found } } as never);
+
+  it("o endereço antigo leva para o atual; desconhecido segue 404", async () => {
+    expect(await loaders(null).series("mobile-suit-z-gundam")).toMatchObject({ redirect: "/series/mobile-suit-zeta-gundam" });
+    expect(await loaders(null).series("nao-existe")).toBeNull();
   });
 });
 

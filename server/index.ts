@@ -21,6 +21,8 @@ import { IMAGE_EXTENSION_BY_TYPE, sniffImageType, type SniffedImageType } from "
 import { tournamentCreateSchema, tournamentUpdateSchema } from "./tournamentInput.ts";
 import { tournamentListLimit } from "./tournamentsList.ts";
 import { parseCardEffects } from "../src/lib/gundam-card-effects.ts";
+import { EFFECT_KEYWORDS, TRIGGER_KEYWORDS, keywordFilterName } from "../src/lib/cardKeywords.ts";
+import { canonicalSeriesName } from "../src/lib/seriesNames.ts";
 import { LATEST_SEASON, normalizeSeasonCode } from "../src/lib/seasons.ts";
 import { isDeckLayoutEmpty, sanitizeDeckLayout } from "../src/lib/deck-layout.ts";
 import { DECK_MAIN_SIZE, DECK_RESOURCE_SIZE, DECK_MAX_COLORS, DECK_MAX_COPIES_DEFAULT, NON_STATS_SECTIONS, computeDeckLegality, type DeckLegalityData } from "../src/lib/deck-legality.ts";
@@ -893,9 +895,9 @@ function normalizeCardEffectPayload(card: CardInput) {
   };
 
   return {
-    triggerKeywords: Array.from(new Set([...(Array.isArray(card.triggerKeywords) ? card.triggerKeywords : []), ...parsed.triggerKeywords])),
+    triggerKeywords: TRIGGER_KEYWORDS.filter((name) => parsed.triggerKeywords.includes(name) || (Array.isArray(card.triggerKeywords) && card.triggerKeywords.includes(name))),
     effectKeywords: Array.from(new Set([...(Array.isArray(card.effectKeywords) ? card.effectKeywords : []), ...parsed.effectKeywords])),
-    keywordTags: Array.from(new Set([...(Array.isArray(card.keywordTags) ? card.keywordTags : []), ...parsed.keywordTags])),
+    keywordTags: EFFECT_KEYWORDS.filter((name) => parsed.keywordTags.includes(name) || (Array.isArray(card.keywordTags) && card.keywordTags.includes(name))),
     textSectionsJson: (mergedSections as Prisma.InputJsonValue) ?? Prisma.JsonNull,
     metadataJson: (metadataJson as Prisma.InputJsonValue) ?? Prisma.JsonNull,
     hasBurst: Boolean(card.hasBurst || parsed.hasBurst),
@@ -993,8 +995,8 @@ async function upsertCards(items: CardInput[], setMap = new Map<string, string>(
         rarity: card.rarity || null,
         trait: card.trait || traits.join(" | ") || null,
         traits,
-        series: card.series || null,
-        sourceTitle: card.sourceTitle || card.series || null,
+        series: card.series ? canonicalSeriesName(card.series) : null,
+        sourceTitle: card.sourceTitle || card.series ? canonicalSeriesName(card.sourceTitle || card.series || "") : null,
         zone: card.zone || null,
         linkText: card.linkText || inferredLinkText || null,
         pilotName: card.pilotName || null,
@@ -2305,8 +2307,9 @@ app.get("/api/taxonomies/admin", authRequired, roleRequired([UserRole.ADMIN, Use
 
 app.post("/api/taxonomies", authRequired, roleRequired([UserRole.ADMIN, UserRole.EDITOR]), async (req, res) => {
   const kind = normalizeTaxonomyKind(req.body.kind);
-  const name = String(req.body.name || "").trim();
-  if (!name) return res.status(400).json({ error: "Nome é obrigatório." });
+  const typedName = String(req.body.name || "").trim();
+  if (!typedName) return res.status(400).json({ error: "Nome é obrigatório." });
+  const name = kind === TaxonomyKind.SOURCE_TITLE ? canonicalSeriesName(typedName) : typedName;
   const item = await prisma.taxonomyEntry.upsert({
     where: { kind_name: { kind, name } },
     // Reativa sempre (isActive/deletedAt) -- sem isso, recadastrar um nome que já tinha
@@ -2411,9 +2414,11 @@ app.get("/api/cards", async (req, res) => {
   const q = normalizeQueryValue(req.query.q ?? req.query.search);
   const colors = normalizeMultiQueryValue(req.query.color);
   const cardType = normalizeQueryValue(req.query.cardType);
-  const media = normalizeQueryValue(req.query.media ?? req.query.series);
+  const mediaQuery = normalizeQueryValue(req.query.media ?? req.query.series);
+  const media = mediaQuery && canonicalSeriesName(mediaQuery); // link antigo com o outro nome da série continua valendo
   const traits = normalizeMultiQueryValue(req.query.trait);
-  const keyword = normalizeQueryValue(req.query.keyword);
+  const keywordQuery = normalizeQueryValue(req.query.keyword);
+  const keyword = keywordQuery && keywordFilterName(keywordQuery);
   const setCode = normalizeQueryValue(req.query.setCode);
   // Expande rótulos canônicos (ex.: "Legend Rare" ou "LR" -> ["Legend Rare", "LR", "LR+", "LR++"])
   // garantindo compatibilidade com buscas diretas via link ou expansão já feita pelo cliente.
@@ -2481,7 +2486,7 @@ app.get("/api/cards", async (req, res) => {
     media ? { OR: [{ sourceTitle: media }, { series: media }] } : {},
     // trait exata: "contains" no texto fazia "Zeon" trazer Neo Zeon e "UN" trazer qualquer carta com "un" (Gundam…)
     traits.length ? { traits: { hasSome: traits } } : {},
-    keyword ? { keywordTags: { has: keyword } } : {},
+    keyword ? { OR: [{ keywordTags: { has: keyword } }, { triggerKeywords: { has: keyword } }] } : {},
     status ? { legalityStatus: status } : {},
     ap !== undefined ? { ap } : {},
     hp !== undefined ? { hp } : {},
@@ -2624,24 +2629,23 @@ app.get("/api/cards/filters", async (_req, res) => {
   // — não precisa mais de distinct manual pra evitar contar reimpressão como pendência
   // separada, como era necessário antes da migração pra CardModel.
   const countMissingByCode = async (cardType: CardType | CardType[]) => prisma.cardModel.count({ where: missingRelationWhere(cardType) });
-  const [colorsRaw, typesRaw, raritiesRaw, statusesRaw, mediaRows, traitRows, mediaTaxonomies, sets, keywordRows, pilotsMissing, unitsMissing, commandsMissing] = await Promise.all([
+  const [colorsRaw, typesRaw, raritiesRaw, statusesRaw, mediaRows, traitRows, sets, keywordRows, pilotsMissing, unitsMissing, commandsMissing] = await Promise.all([
     prisma.card.findMany({ where: activeCards, select: { color: true }, distinct: ["color"], orderBy: { color: "asc" } }),
     prisma.card.findMany({ where: activeCards, select: { cardType: true }, distinct: ["cardType"], orderBy: { cardType: "asc" } }),
     prisma.card.findMany({ where: { ...activeCards, rarity: { not: null } }, select: { rarity: true }, distinct: ["rarity"], orderBy: { rarity: "asc" } }),
     prisma.card.findMany({ where: { ...activeCards, legalityStatus: { not: null } }, select: { legalityStatus: true }, distinct: ["legalityStatus"], orderBy: { legalityStatus: "asc" } }),
     prisma.card.findMany({ where: activeCards, select: { sourceTitle: true, series: true } }),
     prisma.card.findMany({ where: activeCards, select: { traits: true } }),
-    prisma.taxonomyEntry.findMany({ where: { isActive: true, kind: TaxonomyKind.SOURCE_TITLE }, select: { name: true }, orderBy: { name: "asc" } }),
     prisma.cardSet.findMany({ where: { isActive: true }, select: { code: true, namePt: true, nameEn: true, releaseDate: true }, orderBy: { code: "asc" } }),
-    prisma.card.findMany({ where: activeCards, select: { keywordTags: true } }),
+    prisma.card.findMany({ where: activeCards, select: { keywordTags: true, triggerKeywords: true } }),
     countMissingByCode(CardType.PILOT),
     countMissingByCode(CardType.UNIT),
     countMissingByCode([CardType.COMMAND, CardType.COMMAND_PILOT]),
   ]);
 
-  const media = Array.from(new Set([...mediaTaxonomies.map((item) => item.name), ...mediaRows.flatMap((item) => [item.sourceTitle, item.series]).filter(Boolean) as string[]])).sort();
-  const keywordSet = new Set<string>();
-  keywordRows.forEach((row) => row.keywordTags.forEach((tag) => keywordSet.add(tag)));
+  // só série que tem carta, um nome por série (cadastro sem carta virava opção vazia)
+  const media = Array.from(new Set(mediaRows.flatMap((item) => [item.sourceTitle, item.series]).filter((name): name is string => Boolean(name)).map(canonicalSeriesName))).sort();
+  const keywordSet = new Set(keywordRows.flatMap((row) => [...row.keywordTags, ...row.triggerKeywords]));
 
   res.json({
     colors: colorsRaw.map((item) => item.color).filter(Boolean),
@@ -2653,7 +2657,7 @@ app.get("/api/cards/filters", async (_req, res) => {
     // só trait que existe em carta ativa: nome de taxonomia sem carta ("Celestial Being", a carta usa "CB") e o "-" de
     // carta sem trait viravam opção que não trazia nada
     traits: Array.from(new Set(traitRows.flatMap((item) => item.traits))).filter((trait) => trait.trim() && trait.trim() !== "-").sort(),
-    keywords: Array.from(keywordSet).sort(),
+    keywords: [...[...EFFECT_KEYWORDS].sort(), ...TRIGGER_KEYWORDS].filter((name) => keywordSet.has(name)),
     sets,
     missingRelationCounts: { PILOT: pilotsMissing, UNIT: unitsMissing, COMMAND: commandsMissing },
   });
@@ -2943,7 +2947,7 @@ app.get("/api/stats/metagame", async (req, res) => {
   const setId = typeof req.query.setId === "string" && req.query.setId ? req.query.setId : undefined;
   const color = typeof req.query.color === "string" && req.query.color ? req.query.color : undefined;
   const trait = typeof req.query.trait === "string" && req.query.trait ? req.query.trait : undefined;
-  const series = typeof req.query.series === "string" && req.query.series ? req.query.series : undefined;
+  const series = typeof req.query.series === "string" && req.query.series ? canonicalSeriesName(req.query.series) : undefined;
   const startDate = typeof req.query.startDate === "string" && req.query.startDate ? new Date(req.query.startDate) : undefined;
   const endDate = typeof req.query.endDate === "string" && req.query.endDate ? new Date(req.query.endDate) : undefined;
 
@@ -3096,6 +3100,7 @@ app.put("/api/cards/:id", authRequired, roleRequired([UserRole.ADMIN, UserRole.E
   if (model) {
     const body = req.body as Record<string, unknown>;
     const modelData = Object.fromEntries(MODEL_FIELDS_FROM_CARD.map((field) => [field, body[field] ?? (model as any)[field]]));
+    for (const field of ["series", "sourceTitle"]) if (typeof modelData[field] === "string") modelData[field] = canonicalSeriesName(modelData[field]);
     // restrictedCopies/banGroupId são decisão editorial (curadoria de banimento), não campo
     // de identidade de jogo derivado da impressão — fica de fora do MODEL_FIELDS_FROM_CARD
     // de propósito, senão syncCardModelForCode apagaria isso a cada edição de impressão

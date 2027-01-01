@@ -17,6 +17,7 @@ import { translateRuleTitle } from "@/lib/ruleLabels";
 import type { RuleEntry } from "@/modules/core/types";
 import { useCardLanguage } from "@/i18n/useCardLanguage";
 import { ALL_KEYWORDS, getKeywordDefinition } from "@/i18n/keywords";
+import { keywordFilterName } from "@/lib/cardKeywords";
 import type { KeywordCategory } from "@/i18n/types";
 import { KeywordTooltip } from "@/i18n/KeywordTooltip";
 
@@ -221,7 +222,7 @@ function CanonicalKeywordBanner({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/cards?keyword=${encodeURIComponent(def.name.split(" ")[0])}`}
+            href={`/cards?keyword=${encodeURIComponent(keywordFilterName(def.name))}`}
             className="inline-flex items-center gap-1.5 rounded-none border border-primary/40 bg-primary/20 px-3 py-1.5 text-xs uppercase tracking-[0.16em] text-primary transition hover:bg-primary/30"
           >
             <span>{isPt ? "Ver cartas com esta keyword" : "View cards with this keyword"}</span>
@@ -354,7 +355,7 @@ function GlossarySection({
                       <ChevronRight className="size-3" />
                     </button>
                     <Link
-                      href={`/cards?keyword=${encodeURIComponent(item.name.split(" ")[0])}`}
+                      href={`/cards?keyword=${encodeURIComponent(keywordFilterName(item.name))}`}
                       className="text-xs uppercase tracking-[0.14em] text-slate-400 hover:text-white"
                       title={isPt ? "Ver cartas com esta keyword" : "View cards"}
                     >

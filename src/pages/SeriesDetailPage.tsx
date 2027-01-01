@@ -13,6 +13,7 @@ import { api, type SeriesMetadata, type TaxonomyEntry } from "@/lib/api";
 import { usePageMeta } from "@/lib/pageMeta";
 import { uploadImageProps } from "@/lib/resizedImage";
 import { cardPath } from "@/lib/cardPath";
+import { movedSeriesSlug } from "@/lib/seriesNames";
 
 export default function SeriesDetailPage() {
   const [, params] = useRoute<{ slug: string }>("/series/:slug");
@@ -28,7 +29,7 @@ export default function SeriesDetailPage() {
   useEffect(() => {
     if (!params?.slug) return;
     api.listTaxonomies("SOURCE_TITLE")
-      .then((list) => setEntry(list.find((item) => item.slug === params.slug) ?? null))
+      .then((list) => setEntry(list.find((item) => item.slug === params.slug) ?? list.find((item) => item.slug === movedSeriesSlug(params.slug)) ?? null))
       .catch(() => setEntry(null));
   }, [params?.slug]);
 

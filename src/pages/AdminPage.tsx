@@ -1490,7 +1490,7 @@ export default function AdminPage() {
           <div className="flex items-center justify-between border-t border-white/8 pt-4">
             <p className="text-xs text-slate-600">
               {(effectPreview.triggerKeywords.length + effectPreview.effectKeywords.length) > 0
-                ? `${effectPreview.keywordTags.length} keyword${effectPreview.keywordTags.length !== 1 ? "s" : ""} detectada${effectPreview.keywordTags.length !== 1 ? "s" : ""}`
+                ? `${effectPreview.keywordMeta.length} keyword${effectPreview.keywordMeta.length !== 1 ? "s" : ""} detectada${effectPreview.keywordMeta.length !== 1 ? "s" : ""}`
                 : "Nenhuma keyword detectada"}
             </p>
             <div className="flex gap-3">

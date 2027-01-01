@@ -57,9 +57,7 @@ export const GUNDAM_SERIES_CATALOG: SeriesInfo[] = [
   },
   {
     id: "zeta-gundam",
-    // Grafia exata do dataset oficial (sourceTitle em data/gcg-official-cards.json) -- "Zeta"
-    // por extenso nunca bate com carta nenhuma, o link "Ver Cartas" ficava sempre vazio.
-    dbName: "Mobile Suit Z Gundam",
+    dbName: "Mobile Suit Zeta Gundam",
     name: "Mobile Suit Zeta Gundam",
     jpName: "機動戦士Ζガンダム",
     timeline: "Universal Century (U.C. 0087)",
@@ -71,7 +69,7 @@ export const GUNDAM_SERIES_CATALOG: SeriesInfo[] = [
       "Sete anos após a Guerra de Um Ano, a tropa militarista de elite Titans oprime as colônias espaciais. Kamille Bidan junta-se à resistência AEUG ao lado de Quattro Bajeena (Char Aznable).",
     tcgStyle: "Morfologia transformável Wave Rider, Bio-Sensor ativado sob pressão crítica e alto poder de contra-ataque.",
     colorAccent: "border-sky-500/40 hover:border-sky-400 text-sky-300",
-    loreSlug: "mobile-suit-z-gundam",
+    loreSlug: "mobile-suit-zeta-gundam",
   },
   {
     id: "gundam-zz",

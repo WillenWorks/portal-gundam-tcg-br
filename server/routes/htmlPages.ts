@@ -18,6 +18,7 @@ import {
   decklistBody, metagameStatsBody, regionalMetaBody, setBody, setsIndexBody, tournamentBody, tournamentsIndexBody, type CardRow,
 } from "../htmlContent.ts";
 import { ALL_KEYWORDS } from "../../src/i18n/keywords.ts";
+import { movedSeriesSlug } from "../../src/lib/seriesNames.ts";
 import { ABOUT_CONTACT, ABOUT_LEAD, ABOUT_SECTIONS, ABOUT_TITLE, ABOUT_UPDATED } from "../../src/lib/aboutContent.ts";
 import { SUPPORT_LEAD, SUPPORT_TIER_PERKS, SUPPORT_TITLE, SUPPORT_WHY, SUPPORTERS_LEAD, SUPPORTERS_TITLE, groupSupportersByTier, supportChannels } from "../../src/lib/supportContent.ts";
 import { GAME_COLOR_LABEL_PT } from "../../src/lib/gundam-catalog.ts";
@@ -175,7 +176,10 @@ export function createHtmlDetailLoaders(prisma: PrismaClient): DetailLoaders {
     },
     series: async (key) => {
       const series = await prisma.taxonomyEntry.findFirst({ where: { kind: "SOURCE_TITLE", slug: key, isActive: true }, select: { name: true, description: true, coverImage: true, officialUrl: true } });
-      if (!series) return null;
+      if (!series) {
+        const moved = movedSeriesSlug(key);
+        return moved ? { title: "Página movida", redirect: `/series/${moved}` } : null;
+      }
       const cards = await cardRowsFor(prisma, { OR: [{ sourceTitle: series.name }, { series: series.name }] });
       return {
         title: series.name,

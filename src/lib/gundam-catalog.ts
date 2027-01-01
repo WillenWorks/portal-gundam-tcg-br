@@ -146,10 +146,10 @@ export const AP_HP_OPTIONS = ["-", "0", "1", "2", "3", "4", "5", "6", "7", "8", 
 export const SOURCE_TITLE_OPTIONS = [
   "Mobile Suit Gundam",
   "Mobile Suit Gundam Wing",
-  "Mobile Suit Gundam UC",
+  "Mobile Suit Gundam Unicorn",
   "Mobile Suit Gundam SEED",
-  "Mobile Suit Gundam: The Witch from Mercury",
-  "∀ Gundam",
+  "Mobile Suit Gundam the Witch from Mercury",
+  "Turn A Gundam",
   "Mobile Suit Gundam 00",
   "Mobile Suit Zeta Gundam",
 ] as const;
