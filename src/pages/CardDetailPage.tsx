@@ -256,7 +256,7 @@ export default function CardDetailPage() {
 
     if (!card) return [] as string[];
 
-    const flags = [card.hasBurst && "Burst", card.hasMain && "Main", card.hasAction && "Action", card.oncePerTurn && "Once per turn"].filter(Boolean) as string[];
+    const flags = [card.hasBurst && "Burst", card.hasMain && "Main", card.hasAction && "Action", card.oncePerTurn && "Once per Turn"].filter(Boolean) as string[];
 
     return Array.from(new Set([...(card.triggerKeywords || []), ...(card.effectKeywords || []), ...flags]));
 

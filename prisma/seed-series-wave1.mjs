@@ -21,7 +21,7 @@ function slugify(value) {
 /** @type {Array<{ name: string; description: string; coverImage?: string; officialUrl?: string; metadataJson: object }>} */
 const seriesWave1 = [
   {
-    name: "Mobile Suit Z Gundam",
+    name: "Mobile Suit Zeta Gundam",
     description:
       "Ano U.C. 0087. Um ano após a Guerra de Um Ano, a facção militar radical Titans oprime as colônias espaciais com mão de ferro. O jovem Kamille Bidan se envolve por acaso na fuga do protótipo Gundam Mk-II e acaba se juntando à AEUG, movimento de resistência liderado por Bright Noa, numa guerra que vai revelar até onde a humanidade está disposta a ir para provar sua evolução como Newtype.",
     coverImage: "/images/unicorn_blueprint_banner.png",

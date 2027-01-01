@@ -55,9 +55,12 @@ function parseBlocks(lines: string[]): Block[] {
   return blocks;
 }
 
+/** `_Nada ainda._` é o recado do "[Não lançado]" vazio para quem edita o arquivo, não conteúdo. */
+const isPlaceholder = (block: Block) => block.kind === "p" && /^_[^_]+_$/.test(block.text.trim());
+
 /** Agrupa o arquivo inteiro em seções por `##` (cada versão vira 1 seção); o texto
- * antes da 1ª `##` é a intro (mostrada solta, sem card). */
-function parseChangelog(source: string): { intro: Block[]; sections: Section[] } {
+ * antes da 1ª `##` é a intro (mostrada solta, sem card). Seção sem conteúdo fica de fora. */
+export function parseChangelog(source: string): { intro: Block[]; sections: Section[] } {
   const lines = source.split("\n");
   const introLines: string[] = [];
   const rawSections: Array<{ heading: string; lines: string[] }> = [];
@@ -72,7 +75,9 @@ function parseChangelog(source: string): { intro: Block[]; sections: Section[] }
   }
   return {
     intro: parseBlocks(introLines),
-    sections: rawSections.map((s) => ({ heading: s.heading, blocks: parseBlocks(s.lines) })),
+    sections: rawSections
+      .map((s) => ({ heading: s.heading, blocks: parseBlocks(s.lines).filter((block) => !isPlaceholder(block)) }))
+      .filter((s) => s.blocks.length > 0),
   };
 }
 
@@ -169,7 +174,7 @@ function VersionCard({ section }: { section: Section }) {
         <div className="flex items-center gap-3">
           {unreleased ? <Sparkles className="size-5 text-amber-400" aria-hidden /> : isVersionCard ? <Rocket className="size-5 text-primary" aria-hidden /> : null}
           <h2 className="font-heading text-2xl uppercase leading-none dark:text-white light:text-slate-900">
-            {isVersionCard ? `v${label}` : label}
+            {/^\d/.test(label) ? `v${label}` : label}
           </h2>
         </div>
         {meta ? (

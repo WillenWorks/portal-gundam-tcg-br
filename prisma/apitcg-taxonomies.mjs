@@ -18,7 +18,7 @@ export const CURATED_SOURCE_TITLES = [
   { name: "Mobile Suit Gundam Unicorn" },
   { name: "Mobile Suit Gundam" },
   { name: "Mobile Suit Gundam Wing" },
-  { name: "Mobile Suit Gundam: The Witch from Mercury" },
+  { name: "Mobile Suit Gundam the Witch from Mercury", aliases: ["Mobile Suit Gundam: The Witch from Mercury"] },
   { name: "Mobile Suit Gundam: Iron-Blooded Orphans", aliases: ["Mobile Suit Gundam IRON-BLOODED ORPHANS"] },
   { name: "Mobile Suit Gundam GQuuuuuuX" },
   { name: "Mobile Suit Gundam: Hathaway's Flash" },

@@ -1,0 +1,25 @@
+{
+  "effect": {
+    "Repair": "\\bRepair\\s+\\d+\\b",
+    "Breach": "\\bBreach\\s+\\d+\\b",
+    "Support": "\\bSupport\\s+\\d+\\b",
+    "Blocker": "\\bBlocker\\b",
+    "First Strike": "\\bFirst Strike\\b",
+    "High-Maneuver": "\\bHigh[- ]Man\\w+ver\\b",
+    "Suppression": "\\bSuppression\\b"
+  },
+  "trigger": {
+    "Burst": "[\\[【]\\s*Burst\\s*[\\]】]",
+    "Deploy": "[\\[【]\\s*Deploy\\b",
+    "Attack": "[\\[【]\\s*Attack\\s*[\\]】]",
+    "Destroyed": "[\\[【]\\s*Destroyed\\s*[\\]】]",
+    "When Paired": "[\\[【]\\s*When Paired",
+    "During Pair": "[\\[【]\\s*During Pair",
+    "When Linked": "[\\[【]\\s*When Linked",
+    "During Link": "[\\[【]\\s*During Link",
+    "Main": "[\\[【]\\s*Main\\s*[\\]】]",
+    "Action": "[\\[【]\\s*Action\\s*[\\]】]",
+    "Activate": "[\\[【]\\s*Activate",
+    "Once per Turn": "[\\[【]\\s*Once per Turn"
+  }
+}

@@ -1,5 +1,7 @@
 /* Parser v9.4 — interpreta tags de carta, identidade visual/semântica e metadados úteis para simulador. */
 
+import { effectKeywordsIn, triggerKeywordsIn } from "./cardKeywords.ts";
+
 export type ParsedKeyword = {
   raw: string;
   normalized: string;
@@ -46,6 +48,8 @@ const BASE_KEYWORDS = [
   "Once per Turn",
 ] as const;
 
+const KNOWN_KEYWORDS = new Set<string>(BASE_KEYWORDS);
+
 const TRIGGER_SET = new Set([
   "Burst",
   "Deploy",
@@ -59,6 +63,7 @@ const TRIGGER_SET = new Set([
   "Action",
   "Activate Main",
   "Activate Action",
+  "Once per Turn",
 ]);
 
 const ANGLE_EFFECT_SET = new Set([
@@ -79,7 +84,9 @@ function normalizeKeywordToken(raw: string) {
     .replace(/[･·]/g, " · ")
     .replace(/[_-]+/g, "-")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    // "Activate･Main" é uma keyword só; o ponto separa qualificador apenas nas outras ("During Pair･(Zeon) Pilot")
+    .replace(/^Activate\s*·\s*(Main|Action)/i, "Activate $1");
 
   const upper = cleaned.toUpperCase();
   if (!upper) return "";
@@ -173,6 +180,8 @@ function extractKeywordsFromText(text: string): ParsedKeyword[] {
       const normalized = normalizeKeywordToken(rawInside);
       if (!normalized) return null;
       const { base, value, qualifier } = splitKeywordValueAndQualifier(normalized);
+      // colchete também marca nome de Piloto ("[Asemu Asuno]", "[Pilot]"): não é keyword
+      if (!KNOWN_KEYWORDS.has(base)) return null;
       const style = getKeywordStyle(base, delimiter);
       return {
         raw: rawInside.trim(),
@@ -253,9 +262,11 @@ export function parseCardEffects(effectText: string, burstText: string) {
     })),
   );
 
-  const triggerKeywords = uniqueStrings(allKeywords.filter((item) => item.kind === "trigger").map((item) => item.normalized));
+  const text = `${burstText}\n${effectText}`;
+  const triggerKeywords = triggerKeywordsIn(text);
   const effectKeywords = uniqueStrings(allKeywords.filter((item) => item.kind === "effect").map((item) => item.normalized));
-  const keywordTags = uniqueStrings(allKeywords.map((item) => item.normalized));
+  const keywordTags = effectKeywordsIn(text);
+  const bases = new Set(allKeywords.map((item) => item.base));
   const nativeKeywordTags = uniqueStrings(nativeKeywords.map((item) => item.normalized));
   const conditionalKeywordTags = uniqueStrings(conditionalKeywords.map((item) => item.normalized));
   const linkRequirements = buildLinkRequirementSummary(allKeywords);
@@ -277,10 +288,10 @@ export function parseCardEffects(effectText: string, burstText: string) {
       conditional: !item.native,
       style: item.style,
     })),
-    hasBurst: burstText.trim().length > 0 || keywordTags.some((item) => item.startsWith("Burst")),
-    hasMain: keywordTags.some((item) => item === "Main" || item.startsWith("Activate Main")),
-    hasAction: keywordTags.some((item) => item === "Action" || item.startsWith("Activate Action")),
-    oncePerTurn: keywordTags.some((item) => item.startsWith("Once per Turn")),
+    hasBurst: burstText.trim().length > 0 || bases.has("Burst"),
+    hasMain: bases.has("Main") || bases.has("Activate Main"),
+    hasAction: bases.has("Action") || bases.has("Activate Action"),
+    oncePerTurn: bases.has("Once per Turn"),
     sections: [
       ...(burstText.trim() ? [{ kind: "burst", label: "Burst", textPt: burstText.trim(), textEn: "" }] : []),
       ...(effectText.trim() ? [{ kind: "effect", label: "Effect", textPt: effectText.trim(), textEn: "" }] : []),

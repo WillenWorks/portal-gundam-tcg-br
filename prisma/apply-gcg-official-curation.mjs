@@ -35,35 +35,12 @@
  */
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { normalizeSourceTitle } from "./series-names.mjs";
 
 const APPLY = process.argv.includes("--apply");
 
 const officialPath = fileURLToPath(new URL("../data/gcg-official-cards.json", import.meta.url));
 const ourDatasetPath = fileURLToPath(new URL("../data/apitcg-gundam.json", import.meta.url));
-
-// --- normalização do Source Title (corrige variação de grafia do scrape e alinha com os
-//     nomes já usados no projeto em prisma/apitcg-taxonomies.mjs) ---
-const TITLE_FIXES = {
-  "Mobile Suit Gundam IRON-BLOODED ORPHANS": "Mobile Suit Gundam: Iron-Blooded Orphans",
-  "Mobile Suit Gundam SEED DESTINY": "Mobile Suit Gundam SEED Destiny",
-  "Mobile Suit Gundam: Char's Counterattack": "Mobile Suit Gundam Char's Counterattack",
-  "Mobile Suit V Gundam": "Mobile Suit Victory Gundam",
-  "∀ Gundam": "Turn A Gundam",
-  "Mobile Suit Z Gundam": "Mobile Suit Zeta Gundam",
-};
-
-export function normalizeSourceTitle(raw) {
-  if (!raw || raw === "-") return null;
-  let clean = raw.replace(/[\u2018\u2019\u201c\u201d]/g, "'").replace(/"/g, "'").trim();
-  // linhas com bug de concatenação no scrape (vários títulos grudados numa carta genérica
-  // tipo EX Resource/EX Base) — não dá pra confiar num valor ambíguo, melhor deixar nulo
-  // e revisar manualmente do que gravar errado.
-  if ((clean.match(/Mobile Suit Gundam/g) || []).length > 1 && clean.length > 55) return null;
-  if (clean.startsWith("Mobile Suit Gundam Mobile Suit Gundam")) {
-    clean = clean.replace("Mobile Suit Gundam Mobile Suit Gundam", "Mobile Suit Gundam").trim();
-  }
-  return TITLE_FIXES[clean] || clean;
-}
 
 async function loadOfficialCards() {
   const raw = JSON.parse(await readFile(officialPath, "utf8"));

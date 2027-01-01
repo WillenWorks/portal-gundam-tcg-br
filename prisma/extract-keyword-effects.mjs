@@ -23,58 +23,21 @@
  *   node prisma/extract-keyword-effects.mjs --apply       -> aplica de verdade.
  */
 import { PrismaClient } from "@prisma/client";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const APPLY = process.argv.includes("--apply");
 
-// Ordem importa pouco aqui (cada keyword tem padrão proprio), mas manter a mesma ordem
-// da secao 13 do Comprehensive Rules pra facilitar auditoria futura.
-const KEYWORD_PATTERNS = [
-  { name: "Repair", regex: /\bRepair\s+\d+\b/i },
-  { name: "Breach", regex: /\bBreach\s+\d+\b/i },
-  { name: "Support", regex: /\bSupport\s+\d+\b/i },
-  { name: "Blocker", regex: /\bBlocker\b/i },
-  { name: "First Strike", regex: /\bFirst Strike\b/i },
-  { name: "High-Maneuver", regex: /\bHigh-Maneuver\b/i },
-  { name: "Suppression", regex: /\bSuppression\b/i },
-];
+// Mesma tabela do site (src/lib/cardKeywords.ts): gatilho só entre colchetes, como no texto impresso — "Deploy this card"
+// e "when this Unit attacks" no texto corrido não contam.
+const patterns = JSON.parse(readFileSync(new URL("../src/lib/cardKeywordPatterns.json", import.meta.url), "utf8"));
+const compile = (source) => Object.entries(source).map(([name, pattern]) => ({ name, regex: new RegExp(pattern, "i") }));
+const KEYWORD_PATTERNS = compile(patterns.effect);
+const TRIGGER_KEYWORD_PATTERNS = compile(patterns.trigger);
 
-// Keywords de GATILHO (quando o efeito ativa, nao o que ele faz) -- lista oficial tem
-// tambem "Attack" e "Destroyed" soltos, mas essas duas palavras aparecem demais em
-// texto de efeito comum fora do papel de keyword ("when this Unit attacks",
-// "if this Unit is destroyed" como condicao, nao como marcador formal) -- risco de
-// falso positivo alto demais pra regex simples sem mais exemplo real pra calibrar.
-// "Attack" so entra quando vem logo depois de "During Link"/"During Pair" (padrao
-// visto nos cards reais dessa sessao: badges concatenados sem separador no inicio do
-// texto). "Destroyed" fica de fora por enquanto -- fica documentado, nao e esquecimento.
-const TRIGGER_KEYWORD_PATTERNS = [
-  { name: "Deploy", regex: /\bDeploy\b/i },
-  { name: "Burst", regex: /\[Burst\]|\bBurst\b/i },
-  { name: "Once per Turn", regex: /\bOnce per Turn\b/i },
-  { name: "During Link", regex: /\bDuring Link\b/i },
-  { name: "During Pair", regex: /\bDuring Pair\b/i },
-  { name: "When Paired", regex: /\bWhen Paired\b/i },
-  { name: "Attack", regex: /\bDuring (?:Link|Pair)\s+Attack\b/i },
-  { name: "Activate", regex: /\bActivate[·:]/i },
-];
-
-export function extractTriggerKeywords(effectText) {
-  if (!effectText) return [];
-  const found = [];
-  for (const { name, regex } of TRIGGER_KEYWORD_PATTERNS) {
-    if (regex.test(effectText)) found.push(name);
-  }
-  return found;
-}
-
-export function extractKeywords(effectText) {
-  if (!effectText) return [];
-  const found = [];
-  for (const { name, regex } of KEYWORD_PATTERNS) {
-    if (regex.test(effectText)) found.push(name);
-  }
-  return found;
-}
+const namesIn = (list, effectText) => (effectText ? list.filter(({ regex }) => regex.test(effectText)).map(({ name }) => name) : []);
+export const extractTriggerKeywords = (effectText) => namesIn(TRIGGER_KEYWORD_PATTERNS, effectText);
+export const extractKeywords = (effectText) => namesIn(KEYWORD_PATTERNS, effectText);
 
 async function main() {
   const prisma = new PrismaClient();

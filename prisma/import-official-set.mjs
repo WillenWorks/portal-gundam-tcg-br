@@ -20,6 +20,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { normalizeForCatalog } from "../scripts/translate-card-effects.mjs";
 import { extractKeywords, extractTriggerKeywords } from "./extract-keyword-effects.mjs";
+import { normalizeSourceTitle } from "./series-names.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const readJson = (rel) => JSON.parse(readFileSync(path.join(ROOT, rel), "utf8"));
@@ -53,7 +54,7 @@ export function buildCatalogRows(setCode, { cards, stats, products, translations
   const productName = product.title.replace(/\s*\[[A-Z0-9]+\]\s*$/, "");
   const setCards = cards.filter((c) => c.setCode === setCode).sort((a, b) => a.code.localeCompare(b.code));
   if (!setCards.length) throw new Error(`${setCode}: nenhuma carta em data/gcg-official-cards.json`);
-  const sourceTitles = [...new Set(setCards.map((c) => c.sourceTitle).filter((t) => t && t !== "-"))];
+  const sourceTitles = [...new Set(setCards.map((c) => normalizeSourceTitle(c.sourceTitle)).filter(Boolean))];
   const isStarter = /^ST\d+$/.test(setCode);
   const set = {
     code: setCode,
@@ -87,8 +88,8 @@ export function buildCatalogRows(setCode, { cards, stats, products, translations
       hp: int(st["Hit Points"]),
       trait: c.traits.join(" | ") || null,
       traits: c.traits,
-      series: c.sourceTitle && c.sourceTitle !== "-" ? c.sourceTitle : null,
-      sourceTitle: c.sourceTitle && c.sourceTitle !== "-" ? c.sourceTitle : null,
+      series: normalizeSourceTitle(c.sourceTitle),
+      sourceTitle: normalizeSourceTitle(c.sourceTitle),
       zone: st.Zone && st.Zone !== "-" ? st.Zone : null,
       linkText: c.link ?? "-",
       pilotName,

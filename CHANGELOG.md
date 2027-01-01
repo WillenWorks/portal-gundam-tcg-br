@@ -15,6 +15,19 @@ _Nada ainda._
 
 ---
 
+## [2.5.1] — 2026-12-31
+
+**Filtros do catálogo** trazendo todas as cartas.
+
+### Portal
+- **Uma opção por série.** "SEED DESTINY" e "SEED Destiny", "∀ Gundam" e "Turn A Gundam" e outras apareciam duas vezes, cada uma com parte das cartas.
+- **Keywords certas no filtro.** "Breach" agora traz também as cartas de GD07; "Deploy", "Attack" e os outros gatilhos trazem todas as coleções, não só GD07. Nome de Piloto e trait saíram da lista.
+- "Ver cartas" da Zeta Gundam abria uma lista vazia. As páginas de série repetidas viraram uma só, e o endereço antigo leva para a atual.
+- Os links "Ver cartas com esta keyword", nas Regras, levam à keyword certa.
+- A página Novidades não mostra mais um bloco vazio no topo.
+
+---
+
 ## [2.5.0] — 2026-12-31
 
 **GD07: mais 22 cartas jogáveis.** Todas as cartas da Blazing Fist reveladas por completo até 31/12 já estão no simulador (74).
