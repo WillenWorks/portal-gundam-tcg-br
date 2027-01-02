@@ -16,7 +16,7 @@ import { createTrainingMatch } from "./trainingMatch";
 import { driveBotTurn } from "../../../../services/sim-bot/driveBotTurn.mjs";
 import { buildSt01DeckList } from "../fixtures/st01Deck";
 import { buildSt02DeckList } from "../fixtures/st02Deck";
-import { computeSimulatorMetaStats } from "./matchStats";
+import { computeSimulatorCardStats, computeSimulatorMetaStats, CUSTOM_DECK, deckStatKey } from "./matchStats";
 import { createGame } from "../engine/setup";
 import { advanceToMainPhase } from "../engine/phases";
 import { applyPlayerAction, type PlayerAction } from "../engine/actions";
@@ -145,6 +145,7 @@ describe("Simulator Match Logging e Telemetria", () => {
         id: "1",
         deckKeyA: "ST01",
         deckKeyB: "ST02",
+        firstPlayer: "B",
         winner: "A",
         winReason: "noShieldsBattleDamage",
         turns: 12,
@@ -154,13 +155,14 @@ describe("Simulator Match Logging e Telemetria", () => {
         id: "2",
         deckKeyA: "ST01",
         deckKeyB: "ST02",
+        firstPlayer: "B",
         winner: "B",
         winReason: "noShieldsBattleDamage",
         turns: 14,
         durationMs: 500000,
       },
       {
-        id: "3",
+        id: "3", // de antes de gravar quem começa
         deckKeyA: "ST02",
         deckKeyB: "ST03",
         winner: "A",
@@ -179,7 +181,9 @@ describe("Simulator Match Logging e Telemetria", () => {
     const stats = await computeSimulatorMetaStats(mockPrisma);
 
     expect(stats.totalMatches).toBe(3);
-    expect(stats.firstPlayerWinrate).toBeCloseTo(2 / 3, 2); // 2 vitórias de A em 3 partidas
+    // B começou as duas partidas em que isso se sabe e venceu uma; o assento A (que venceu 2 de 3) não quer dizer nada
+    expect(stats.firstPlayerWinrate).toBe(0.5);
+    expect(stats.firstPlayerMatches).toBe(2);
     expect(stats.avgTurns).toBeCloseTo((12 + 14 + 20) / 3, 1);
     expect(stats.winReasons.noShieldsBattleDamage).toBe(2);
     expect(stats.winReasons.deckOut).toBe(1);
@@ -189,6 +193,50 @@ describe("Simulator Match Logging e Telemetria", () => {
     expect(st01!.matches).toBe(2);
     expect(st01!.wins).toBe(1);
     expect(st01!.winrate).toBe(0.5);
+  });
+
+  it("estatística pública mostra o arquétipo ou o deck do site, nunca o nome ou o id do deck do jogador", () => {
+    expect(deckStatKey("Nu Gundam (blue/green)", "cmyd40i8x003amm7dydayuwdi")).toBe("Nu Gundam (blue/green)");
+    expect(deckStatKey(null, "GD01-NEWTYPE")).toBe("GD01-NEWTYPE");
+    expect(deckStatKey(null, "ST01")).toBe("ST01");
+    expect(deckStatKey(null, "cmyd40i8x003amm7dydayuwdi")).toBe(CUSTOM_DECK);
+    expect(deckStatKey(null, "Deck secreto do regional")).toBe(CUSTOM_DECK);
+    expect(deckStatKey(null, null)).toBe(CUSTOM_DECK);
+  });
+
+  it("estatística por carta usa o código da carta, não o id da peça; partida sem essa informação fica de fora", async () => {
+    const logs = [
+      { id: "1", winner: "A", cardsPlayed: { A: ["ST01-001", "ST01-005"], B: ["ST01-001"] } },
+      { id: "2", winner: "B", cardsPlayed: { A: ["ST01-001"], B: [] } },
+      { id: "3", winner: "A", cardsPlayed: null },
+    ];
+    const stats = await computeSimulatorCardStats({ simulatorMatchLog: { findMany: async () => logs } });
+    expect(stats.totalAnalyzedMatches).toBe(2);
+    expect(stats.cards[0]).toEqual({ cardCode: "ST01-001", timesPlayed: 3, wins: 1, losses: 2, playWinrate: 0.333 });
+    expect(stats.cards.map((c) => c.cardCode)).toEqual(["ST01-001", "ST01-005"]);
+  });
+
+  it("o registro leva quem começou e os códigos das cartas jogadas (Unit, Piloto e Command)", async () => {
+    let log: MatchLogDraft | null = null;
+    setMatchLogSink((draft) => {
+      log = draft;
+    });
+    const match = createMatch({ deckA: buildSt01DeckList(), deckB: buildSt02DeckList(), seed: 7, firstPlayer: "B", mode: "ranked" });
+    joinMatch(match.id, "A", USER_A);
+    joinMatch(match.id, "B", USER_B);
+    for (let i = 0; i < 60 && !match.state.gameOver; i += 1) {
+      const seat = decisionOwner(match.state)!;
+      await driveBotTurn({ initialState: match.state, seat, level: "facil", seed: i + 1, commit: (action) => applyAction(match.id, match.seats[seat]!.userId, action as never).state });
+    }
+    if (!match.state.gameOver) resignMatch(match.id, USER_A.userId);
+
+    expect(log!.firstPlayer).toBe("B");
+    const codes = [...log!.cardsPlayed.A, ...log!.cardsPlayed.B];
+    expect(codes.length).toBeGreaterThan(4);
+    for (const code of codes) expect(code).toMatch(/^(ST|GD)\d{2}-\d{3}$/);
+    expect(new Set(log!.cardsPlayed.A).size).toBe(log!.cardsPlayed.A.length);
+    const deployed = log!.actions.filter((a) => a.kind === "deployCard" || a.kind === "playCommand").length;
+    expect(codes.length).toBeLessThanOrEqual(deployed);
   });
 
   it("permite ao jogador logado jogar partida solo de treino contra o bot com regras autoritativas", async () => {

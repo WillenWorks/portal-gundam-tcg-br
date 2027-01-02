@@ -293,6 +293,9 @@ jobs:
         run: |
           node scripts/meta-sources/site-export.mjs --out=meta-raw-site.json
           node scripts/gundam-meta-cores.mjs --raw=meta-raw-site.json
+      - name: Decks que parecem o mesmo com dois nomes (só aponta no resumo)
+        continue-on-error: true
+        run: node scripts/meta-sources/nomes-parecidos.mjs --raw=meta-raw-site.json >> "$GITHUB_STEP_SUMMARY"
       - name: PR com o meta novo (se mudou além da data)
         env:
           # PAT com Pull requests: write (o repo bloqueia o GITHUB_TOKEN de criar PR); sem ele, tenta o do Actions

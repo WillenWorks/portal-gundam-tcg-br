@@ -3,6 +3,7 @@ import { classifyMetaCard, computePairwiseLift, computeSlotRigidity } from "../s
 import { NON_STATS_SECTIONS, NON_STATS_CARD_TYPES } from "../src/lib/deck-legality.ts";
 import { VALIDATED_DECKS } from "../src/modules/simulator/content/validatedDecks.ts";
 import type { MetagameProvenance, TournamentProvenanceItem } from "./metagameTrendsService.ts";
+import { archetypeLabelName } from "./vedaCore.ts";
 
 export interface SignatureCardInfo {
   id: string;
@@ -218,7 +219,7 @@ async function loadEligibleDecks(prisma: PrismaClient): Promise<RawDeckData[]> {
 
       eligible.push({
         id: te.deckSnapshotId || te.id,
-        name: te.archetype ? `${te.archetype} (${te.tournament.name})` : te.tournament.name,
+        name: te.archetype ? `${archetypeLabelName(te.archetype)} (${te.tournament.name})` : te.tournament.name,
         author: te.playerName || "Piloto Competitivo",
         date: te.tournament.dateStart ? new Date(te.tournament.dateStart).toLocaleDateString("pt-BR") : undefined,
         tournamentId: te.tournament.id,

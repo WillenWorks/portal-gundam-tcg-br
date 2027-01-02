@@ -177,6 +177,23 @@ describe("vedaCore — respostas", () => {
     expect(d.sampleDecklists[0]).toMatchObject({ entryId: "e1", tournamentId: "sp" });
   });
 
+  it("o mesmo deck com dois nomes vira um arquétipo só, com o endereço antigo valendo", () => {
+    const card = (id: string, color: string): [string, RawCard] => [id, { cardModelId: id, code: id, nameEn: id, namePt: null, cardType: "UNIT", color, level: 3, cost: 3, imageUrl: null }];
+    const ix = new VedaIndex({
+      seasons: [{ code: "GD05", name: "GD05", isCurrent: true }],
+      tournaments: [t("a"), t("b")],
+      entries: [e("e1", "a", "Ana", 1, "Shining Gundam", "s1"), e("e2", "a", "Beto", 2, "Red / White MF", "s1"), e("e3", "b", "Caio", 1, "Red / White ZZ / Aerial Ping", "s1")],
+      snapshots: new Map([["s1", [{ cardId: "r", quantity: 4 }, { cardId: "w", quantity: 4 }]]]),
+      cards: new Map([card("r", "Red"), card("w", "White")]),
+    });
+    const rows = archetypeRows(ix, { season: "GD05" });
+    expect(rows.map((r) => [r.archetype.slug, r.archetype.name, r.lists, r.otherNames])).toEqual([
+      ["red-white-shining-gundam", "Shining Gundam", 2, ["Red / White MF"]],
+      ["red-white-zz-aerial-ping", "Red / White ZZ / Aerial Ping", 1, undefined],
+    ]);
+    expect(archetypeDetail(ix, "red-white-mf", { season: "GD05" })?.row).toMatchObject({ lists: 2, archetype: { slug: "red-white-shining-gundam" } });
+  });
+
   it("uso da carta em torneios junta impressões diferentes do mesmo código", () => {
     const u = cardUsage(ix, "m-ST12-006", { season: "GD05" })!;
     expect(u).toMatchObject({ lists: 3, inclusion: 1 });

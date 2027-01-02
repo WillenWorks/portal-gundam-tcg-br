@@ -1,6 +1,7 @@
 /* Relatório de Piloto (formulário da comunidade): ver server/services/pilotReports.ts. */
 import type { Express, Request, RequestHandler, Response } from "express";
 import { UserRole, type PrismaClient } from "@prisma/client";
+import { movedArchetypeSlug } from "../../src/lib/veda/archetypeNames.ts";
 import { questionsFor, type PilotItemType } from "../../src/lib/pilotReportQuestions.ts";
 import {
   currentPilotSeason,
@@ -43,7 +44,8 @@ export function registerPilotReportRoutes(app: Express, deps: Deps) {
         .catch(() => null);
       return print?.cardModel?.code ? { itemType, itemKey: print.cardModel.code } : null;
     }
-    return (await deps.archetypeExists(itemKey)) ? { itemType, itemKey } : null;
+    const slug = movedArchetypeSlug(itemKey) ?? itemKey;
+    return (await deps.archetypeExists(slug)) ? { itemType, itemKey: slug } : null;
   }
 
   app.get("/api/pilot-reports/:itemType/:itemKey", deps.authOptional, async (req: Request, res: Response) => {

@@ -60,7 +60,7 @@ function parseArgs(argv) {
 }
 
 function resolveDeckList(deckData, deckKey) {
-  if (deckData && typeof deckData === "object" && Array.isArray(deckData.deck)) {
+  if (deckData && typeof deckData === "object" && Array.isArray(deckData.main)) {
     return deckData;
   }
   const key = typeof deckKey === "string" ? deckKey.toUpperCase() : "";
@@ -107,10 +107,16 @@ export async function generateDatasetFromLogs(options = {}) {
         continue;
       }
 
+      // sem saber quem começou, metade das partidas online seria refeita com a mão do jogador errado
+      if (log.firstPlayer !== "A" && log.firstPlayer !== "B") {
+        failedMatches += 1;
+        continue;
+      }
+
       const seed = Number(log.seed);
       let state;
       try {
-        state = createGame(deckA, deckB, { seed, firstPlayer: "A", interactiveMulligan: true });
+        state = createGame(deckA, deckB, { seed, firstPlayer: log.firstPlayer, interactiveMulligan: true });
       } catch {
         failedMatches += 1;
         continue;

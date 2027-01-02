@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
-import { Link, useRoute } from "wouter";
+import { Link, useLocation, useRoute } from "wouter";
 import {
   Calendar,
   ChevronLeft,
@@ -35,6 +35,7 @@ function formatDatePtBr(raw?: string | null): string {
 
 export default function VedaArchetypeDetailPage() {
   const [, params] = useRoute<{ slug: string }>("/arquetipos/:slug");
+  const [, navigate] = useLocation();
   const archetypeSlug = params?.slug ? decodeURIComponent(params.slug) : "";
 
   const [detail, setDetail] = useState<VedaArchetypeDetail | null>(null);
@@ -54,6 +55,9 @@ export default function VedaArchetypeDetailPage() {
         season: selectedSeason || undefined,
       });
       setDetail(result);
+      // endereço de um nome antigo do deck: fica o atual na barra
+      const current = result.row.archetype.slug;
+      if (current !== archetypeSlug) navigate(`/arquetipos/${current}`, { replace: true });
     } catch (err: any) {
       setNotFound(isNotFoundError(err));
       setError(err?.message || "Arquétipo não encontrado.");
@@ -149,6 +153,9 @@ export default function VedaArchetypeDetailPage() {
               <h1 className="font-heading text-2xl sm:text-4xl uppercase text-slate-900 dark:text-white tracking-wide">
                 {row.archetype.name}
               </h1>
+              {row.otherNames?.length ? (
+                <p className="text-xs text-slate-600 dark:text-slate-400">Também aparece nos torneios como {row.otherNames.join(", ")}.</p>
+              ) : null}
             </div>
 
             {/* Filtro Rápido de Temporada */}

@@ -63,6 +63,14 @@ function waitFor<T = unknown>(socket: ClientSocket, event: string, timeoutMs = 3
   });
 }
 
+/** Entrar na partida manda a visão duas vezes (presença e snapshot); com compressão, a segunda pode chegar depois. */
+async function waitForView<V extends { view: { version: number } }>(socket: ClientSocket, version: number): Promise<V> {
+  for (;;) {
+    const update = await waitFor<V>(socket, "match:view_update");
+    if (update.view.version >= version) return update;
+  }
+}
+
 function connected(socket: ClientSocket): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timeout no connect")), 3000);
@@ -92,6 +100,13 @@ describe("handshake", () => {
   it("aceita JWT válido em auth.token", async () => {
     const c = connect({ token: token("u1", "Willen") });
     await expect(connected(c)).resolves.toBeUndefined();
+  });
+
+  it("negocia compressão: a visão da partida repete quase tudo a cada jogada", async () => {
+    const a = connect({ token: token("u1", "Char") });
+    await connected(a);
+    const { clients: open } = io.engine as unknown as { clients: Record<string, { transport: { socket: { extensions: string } } }> };
+    expect(Object.values(open)[0].transport.socket.extensions).toContain("permessage-deflate");
   });
 
   it("convidado sem token recebe um guestId efêmero assinado", async () => {
@@ -171,7 +186,7 @@ describe("match:action — idempotência por actionSeq (docs/39 §3.2)", () => {
     const baseVersion = first.view.version;
 
     a.emit("match:action", { matchId: match.id, action: { kind: "finishTurn" }, actionSeq: 1 });
-    const afterAction = await waitFor<{ view: { version: number; view: { phase: string } } }>(a, "match:view_update");
+    const afterAction = await waitForView<{ view: { version: number; view: { phase: string } } }>(a, baseVersion + 1);
     expect(afterAction.view.version).toBe(baseVersion + 1);
     expect(afterAction.view.view.phase).toBe("end");
 
